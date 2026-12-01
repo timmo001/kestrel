@@ -123,75 +123,75 @@ checksum = "sha256:3c081c73865e7a3453a9d514cc2ba3d699880621bcf67bb17241ff5194cb1
 url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-x64-baseline.zip"
 
 [[tools."github:AlexxIT/go2rtc"]]
-version = "1.9.15"
+version = "1.10.0"
 backend = "github:AlexxIT/go2rtc"
-specifiers = ["1.9.15"]
+specifiers = ["1.10.0"]
 
 [tools."github:AlexxIT/go2rtc"."platforms.linux-arm64"]
-checksum = "sha256:af416f22b21a24ab83b8d78642190b4932ae695b4e386853f11d1b0319781763"
+checksum = "sha256:8951fda217fd637969b9936c8fc49ab2392e87fea6979b2ee99b755a70a8399d"
 checksum_source = "mise-versions"
-url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.9.15/go2rtc_linux_arm64"
-url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/674996355"
+url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809780530"
 
 [tools."github:AlexxIT/go2rtc"."platforms.linux-arm64-musl"]
-checksum = "sha256:af416f22b21a24ab83b8d78642190b4932ae695b4e386853f11d1b0319781763"
+checksum = "sha256:8951fda217fd637969b9936c8fc49ab2392e87fea6979b2ee99b755a70a8399d"
 checksum_source = "mise-versions"
-url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.9.15/go2rtc_linux_arm64"
-url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/674996355"
+url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809780530"
 
 [tools."github:AlexxIT/go2rtc"."platforms.linux-x64"]
-checksum = "sha256:20b46c6910734cb05ecefb234066f36868ff19b42ba1418a7a32e13a3e035712"
+checksum = "sha256:345d02a82ccd36028d98ef821cdc50cedabe919710c0d7506a86ed0e397d179b"
 checksum_source = "mise-versions"
-url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.9.15/go2rtc_linux_amd64"
-url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/674996190"
+url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809778198"
 
 [tools."github:AlexxIT/go2rtc"."platforms.linux-x64-baseline"]
-checksum = "sha256:20b46c6910734cb05ecefb234066f36868ff19b42ba1418a7a32e13a3e035712"
+checksum = "sha256:345d02a82ccd36028d98ef821cdc50cedabe919710c0d7506a86ed0e397d179b"
 checksum_source = "mise-versions"
-url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.9.15/go2rtc_linux_amd64"
-url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/674996190"
+url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809778198"
 
 [tools."github:AlexxIT/go2rtc"."platforms.linux-x64-musl"]
-checksum = "sha256:20b46c6910734cb05ecefb234066f36868ff19b42ba1418a7a32e13a3e035712"
+checksum = "sha256:345d02a82ccd36028d98ef821cdc50cedabe919710c0d7506a86ed0e397d179b"
 checksum_source = "mise-versions"
-url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.9.15/go2rtc_linux_amd64"
-url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/674996190"
+url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809778198"
 
 [tools."github:AlexxIT/go2rtc"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:20b46c6910734cb05ecefb234066f36868ff19b42ba1418a7a32e13a3e035712"
+checksum = "sha256:345d02a82ccd36028d98ef821cdc50cedabe919710c0d7506a86ed0e397d179b"
 checksum_source = "mise-versions"
-url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.9.15/go2rtc_linux_amd64"
-url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/674996190"
+url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809778198"
 
 [tools."github:AlexxIT/go2rtc"."platforms.macos-arm64"]
-checksum = "sha256:d0cf858a71803dce2377423bc830639137ee96c335f88e9912e7f7898374266d"
+checksum = "sha256:637090072bef360f373de716e5db8764f609282b871e2efaf942d2e5504fac2b"
 checksum_source = "mise-versions"
-url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.9.15/go2rtc_mac_arm64.zip"
-url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/674996840"
+url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809774548"
 
 [tools."github:AlexxIT/go2rtc"."platforms.macos-x64"]
-checksum = "sha256:7ca6075421b824eebe0383d20bd42a6f6a7ec7591a60931d42290f1d375169b9"
+checksum = "sha256:a3beaa83b66c66f53e8558e345928486bc44c211723be4933db7606d36480d59"
 checksum_source = "mise-versions"
-url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.9.15/go2rtc_mac_amd64.zip"
-url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/674996713"
+url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809774265"
 
 [tools."github:AlexxIT/go2rtc"."platforms.macos-x64-baseline"]
-checksum = "sha256:7ca6075421b824eebe0383d20bd42a6f6a7ec7591a60931d42290f1d375169b9"
+checksum = "sha256:a3beaa83b66c66f53e8558e345928486bc44c211723be4933db7606d36480d59"
 checksum_source = "mise-versions"
-url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.9.15/go2rtc_mac_amd64.zip"
-url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/674996713"
+url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809774265"
 
 [tools."github:AlexxIT/go2rtc"."platforms.windows-x64"]
-checksum = "sha256:98f639d9b3c1bf36242e5c745d87fb6875dfbe8c78bb3d7086c77445e486896b"
+checksum = "sha256:dbb22e172b73b9b4d772294eaf7a94ca05f3429460b65515917d8207ec05634c"
 checksum_source = "mise-versions"
-url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.9.15/go2rtc_win32.zip"
-url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/674997089"
+url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_win32.zip"
+url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809784068"
 
 [tools."github:AlexxIT/go2rtc"."platforms.windows-x64-baseline"]
-checksum = "sha256:98f639d9b3c1bf36242e5c745d87fb6875dfbe8c78bb3d7086c77445e486896b"
+checksum = "sha256:dbb22e172b73b9b4d772294eaf7a94ca05f3429460b65515917d8207ec05634c"
 checksum_source = "mise-versions"
-url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.9.15/go2rtc_win32.zip"
-url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/674997089"
+url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_win32.zip"
+url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809784068"
 
 [[tools."github:yt-dlp/yt-dlp"]]
 version = "2026.11.23"
