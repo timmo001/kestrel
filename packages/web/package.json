@@ -22,7 +22,7 @@
     "@timmo001/groundwork-ui": "0.53.0",
     "@timmo001/kestrel-core": "workspace:*",
     "@timmo001/kestrel-server": "workspace:*",
-    "effect": "4.1.7"
+    "effect": "4.2.0"
   },
   "devDependencies": {
     "@effect/tsgo": "0.74.1",

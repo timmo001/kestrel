@@ -13,10 +13,10 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "effect": "4.1.7"
+    "effect": "4.2.0"
   },
   "devDependencies": {
-    "@effect/platform-bun": "4.1.7",
+    "@effect/platform-bun": "4.2.0",
     "@effect/tsgo": "0.74.1",
     "@oxlint/plugins": "1.96.0",
     "@timmo001/oxlint-rules": "0.7.1",

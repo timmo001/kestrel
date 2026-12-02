@@ -13,9 +13,9 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@effect/platform-node-shared": "4.1.7",
+    "@effect/platform-node-shared": "4.2.0",
     "@timmo001/kestrel-core": "workspace:*",
-    "effect": "4.1.7"
+    "effect": "4.2.0"
   },
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
