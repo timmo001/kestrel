@@ -1,12 +1,8 @@
-The Home Assistant integration now meets Home Assistant's Gold quality level: it starts its less useful entities turned off, and its docs cover setup, updates, supported devices, examples, known limitations and troubleshooting.
+The Home Assistant integration now reaches Platinum on Home Assistant's quality scale: its code is checked with Home Assistant's strict type settings. Nothing changes in how it behaves.
 
 ## Home Assistant integration
 
-- **Entities that start off:** Memory used, CPU used, each server job's sensor and the picture settings (brightness, contrast and so on) start turned off on a new setup, as most people don't need them. Turn one on from the entity's settings. Entities you already have keep their current state.
-- **Quality:** the integration's manifest now says Gold, and its `quality_scale.yaml` marks every Bronze, Silver and Gold rule done or exempt. Its tests cover 99% of the integration.
-
-## Docs
-
-- The Home Assistant page explains the address and pairing code that setup asks for, and how to reconfigure a server that moved.
-- A table of supported devices shows what each kind of source gets: live video, detections and alerts, recordings and controls.
-- New sections on how often each part updates, use cases, automation examples (a person at the door, a disk alarm, sending a camera to a preset), known limitations and troubleshooting.
+- The integration is type-checked with mypy under Home Assistant's own strict settings, and CI runs the check alongside its lints and tests.
+- Every method that replaces one of Home Assistant's is marked as an override, so a rename in Home Assistant shows up as an error rather than a quietly dead method.
+- The camera controls and server activity readings are typed as possibly empty until their first read succeeds, which setup doesn't wait for. The code already handled that case; now the types say so too.
+- The manifest now gives the integration's quality scale as Platinum.
