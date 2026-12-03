@@ -10,6 +10,9 @@
     ".agents/**",
     "packages/desktop/.hutch/**",
     "packages/desktop/build/**",
+    // The Python connector's environment and caches
+    "**/.venv/**",
+    "**/.pytest_cache/**",
     // Copied from the release notes, which have no heading
     "home-assistant/app/CHANGELOG.md",
   ],
