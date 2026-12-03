@@ -39,6 +39,7 @@ import * as Restore from "./backup/Restore.ts";
 import { cookieOptions, Devices, tokenOf } from "./Devices.ts";
 import { Go2rtc } from "./go2rtc/Go2rtc.ts";
 import * as Proxy from "./go2rtc/Proxy.ts";
+import { Rtsp } from "./go2rtc/Rtsp.ts";
 import { routes } from "./Handlers.ts";
 import { Identity, loopback } from "./Identity.ts";
 import { Jobs } from "./Jobs.ts";
@@ -47,6 +48,7 @@ import { Push } from "./Push.ts";
 import * as Recording from "./Recording.ts";
 import { Restart } from "./Restart.ts";
 import { Sources } from "./Sources.ts";
+import * as Supervisor from "./Supervisor.ts";
 import * as Sync from "./Sync.ts";
 import { Uploads } from "./Uploads.ts";
 import { Usage } from "./Usage.ts";
@@ -438,7 +440,9 @@ export const layer = (options: ServeOptions) =>
     Layer.merge(Recording.layer),
     Layer.merge(Sync.layer),
     Layer.merge(Announce.layer(options)),
+    Layer.merge(Supervisor.layer(options)),
     Layer.provide(Backups.layer),
+    Layer.provide(Rtsp.layer(options)),
     Layer.provide([
       Go2rtc.layer,
       Attention.layer,

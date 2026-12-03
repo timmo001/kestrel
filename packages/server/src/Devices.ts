@@ -168,6 +168,18 @@ export class Devices extends Context.Service<
       token: string,
     ) => Effect.Effect<Option.Option<SignedIn>>;
     readonly list: Effect.Effect<ReadonlyArray<Device>>;
+    /**
+     * A device the server pairs for itself, to hand to a program it trusts,
+     * such as Home Assistant when it runs as the Home Assistant app. Its
+     * token is kept in `file` in the state folder, so it's the same each
+     * start; a new device is paired, without a code, when there's none or
+     * its device was unpaired.
+     */
+    readonly own: (
+      kind: DeviceKind,
+      name: string,
+      file: string,
+    ) => Effect.Effect<{ readonly device: Device; readonly token: string }>;
     /** Unpairs a device, so its token and its window's cookie stop working. */
     readonly revoke: (id: string) => Effect.Effect<void, UnknownDevice>;
   }
@@ -422,6 +434,66 @@ export class Devices extends Context.Service<
         Effect.map((stored) => stored.devices.map(publicDevice)),
       );
 
+      const own = Effect.fn("Devices.own")(function* (
+        kind: DeviceKind,
+        name: string,
+        file: string,
+      ) {
+        const at = path.join(directory, file);
+
+        const kept = yield* fs.readFileString(at).pipe(
+          Effect.map((text) => text.trim()),
+          Effect.option,
+        );
+
+        const stored = yield* Ref.get(state);
+
+        const found = Option.flatMap(kept, (token) =>
+          Option.fromUndefinedOr(
+            stored.devices.find((each) => each.token === hashOf(token)),
+          ).pipe(Option.map((device) => ({ device, token }))),
+        );
+
+        if (Option.isSome(found)) {
+          return {
+            device: publicDevice(found.value.device),
+            token: found.value.token,
+          };
+        }
+
+        const token = newToken();
+        const now = new Date(yield* Clock.currentTimeMillis).toISOString();
+
+        const device: StoredDevice = {
+          id: randomBytes(9).toString("base64url"),
+          name,
+          kind,
+          pairedAt: now,
+          lastSeen: now,
+          token: hashOf(token),
+        };
+
+        yield* Ref.update(state, (all) =>
+          withDevices(all, [...all.devices, device]),
+        );
+
+        yield* save;
+
+        yield* fs
+          .writeFileString(at, `${token}\n`, { mode: 0o600 })
+          .pipe(
+            Effect.catch((error) =>
+              Effect.logWarning(
+                `Couldn't keep ${name}'s token, so it pairs again next start: ${error.message}`,
+              ),
+            ),
+          );
+
+        yield* Effect.logInfo(`Paired ${name} (${kind}) for itself`);
+
+        return { device: publicDevice(device), token };
+      });
+
       const revoke = Effect.fn("Devices.revoke")(function* (id: string) {
         const stored = yield* Ref.get(state);
         const device = stored.devices.find((each) => each.id === id);
@@ -451,6 +523,7 @@ export class Devices extends Context.Service<
         connect,
         authenticate,
         list,
+        own,
         revoke,
       });
     }),

@@ -20,6 +20,9 @@ ingress_port: 8099
 # Streams request bodies to the app, so a large backup uploads through Home
 # Assistant without the Supervisor holding it all in memory
 ingress_stream: true
+# Offers the server to the Kestrel integration, paired without a code
+discovery:
+  - kestrel
 panel_icon: mdi:cctv
 panel_title: Kestrel
 watchdog: http://[HOST]:7380/api/health

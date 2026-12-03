@@ -465,6 +465,7 @@ export const DeviceKind = Schema.Literals([
   "desktop",
   "cli",
   "android",
+  "home-assistant",
 ]);
 
 export type DeviceKind = typeof DeviceKind.Type;
@@ -484,12 +485,15 @@ export interface Device extends Schema.Schema.Type<typeof Device> {}
 
 /**
  * The server, as a device sees it: an id that stays the same when its
- * address changes, its name, and its version, which a client must match.
+ * address changes, its name, its version, which a client must match, and
+ * the port it serves live streams on over RTSP, `null` when it doesn't.
+ * Servers before the RTSP gate leave `rtsp` out.
  */
 export const ServerInfo = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   version: Schema.String,
+  rtsp: Schema.optionalKey(Schema.NullOr(Schema.Int)),
 });
 
 export interface ServerInfo extends Schema.Schema.Type<typeof ServerInfo> {}

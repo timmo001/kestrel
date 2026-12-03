@@ -73,7 +73,8 @@ ENV KESTREL_PORT=7380 \
     KESTREL_RECORDINGS=/data/recordings \
     KESTREL_GO2RTC_PORT=11984
 
-EXPOSE 7380
+# The API and page, and live streams over RTSP for paired devices
+EXPOSE 7380 7382
 
 ENTRYPOINT ["/usr/local/bin/kestrel"]
 

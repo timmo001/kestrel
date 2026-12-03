@@ -163,6 +163,8 @@ export class Go2rtc extends Context.Service<
   {
     /** The port go2rtc listens on, on 127.0.0.1. */
     readonly port: number;
+    /** The port go2rtc's RTSP server listens on, on 127.0.0.1. */
+    readonly rtspPort: number;
     /**
      * The go2rtc stream to record a camera from: the one its source reads
      * itself where it has one, otherwise its main stream.
@@ -345,6 +347,7 @@ export class Go2rtc extends Context.Service<
 
       return Go2rtc.of({
         port,
+        rtspPort,
         // Not before go2rtc has its first config, so a camera isn't recorded
         // from its main stream only for want of knowing it has its own
         recordFrom: (camera) =>

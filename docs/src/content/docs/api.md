@@ -111,8 +111,8 @@ token too.
 A device pairs once with a code from `POST /api/devices/code`, such as
 `ABCD-EFGH`, which works once, for five minutes. Ten wrong codes in five
 minutes cancel every open one. `POST /api/devices/pair` takes
-`{ code, name, kind }`, where `kind` is `browser`, `desktop`, `cli` or
-`android`. A browser gets an `HttpOnly` cookie, `kestrel_session`; every
+`{ code, name, kind }`, where `kind` is `browser`, `desktop`, `cli`,
+`android` or `home-assistant`. A browser gets an `HttpOnly` cookie, `kestrel_session`; every
 other kind gets its `token` in the reply, once, and sends it as
 `Authorization: Bearer <token>`. A wrong, used or late code returns 403
 with `PairingRefused`. The code's `link` is the page that pairs with it,
@@ -129,12 +129,20 @@ read that folder owns the server. `POST /api/devices/link` returns a path,
 such as the desktop app's window: opening it sets the cookie and goes to the
 page.
 
+In the Home Assistant app, the server pairs a `home-assistant` device for
+itself, keeps its token in `home-assistant.token` in the state folder, and
+offers it to Home Assistant through the Supervisor's discovery, so the
+Kestrel integration sets up without a code. Remove that device and the
+app's next start pairs a new one.
+
 ## Finding servers
 
 A server listening beyond this machine announces itself on the home
 network over mDNS as `_kestrel._tcp`, named after the machine (or
 `KESTREL_NAME`), with its `id` and `version` in the TXT record.
-`KESTREL_ANNOUNCE=false` keeps it quiet.
+`KESTREL_ANNOUNCE=false` keeps it quiet. `GET /api/devices/server` gives
+the same `id`, `name` and `version`, and `rtsp`, the port it serves
+[RTSP](#rtsp) on, or `null` when it doesn't.
 
 ## Versions
 
@@ -209,6 +217,18 @@ nothing on it, and an MSE player that asks for audio waits for it forever, so
 its `sound` is `false`. The page uses go2rtc's own `video-rtc.js` player,
 with `media` set to `video,audio` where `sound` is `true` and to `video`
 otherwise, so do the same in other players.
+
+### RTSP
+
+A server listening on the network also serves every stream over RTSP, for
+players that read a stream address, such as Home Assistant's, on
+`KESTREL_RTSP_PORT` (7382 by default):
+`rtsp://<device id>:<token>@<server>:7382/swann_1`. The login is a paired
+device's id and token, sent with Basic authentication, so removing the
+device stops its streams too. Without a working login, each request is
+answered 401. RTSP sends the login as plain text, as plain HTTP sends a
+bearer token, so it's only as private as your network. Use TCP: the streams
+come over the same connection.
 
 ## Moving a camera
 

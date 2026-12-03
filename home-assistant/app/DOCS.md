@@ -21,6 +21,10 @@ Remove a device in **Settings > Devices** and it's signed out at once.
 
 The server speaks plain HTTP, so a paired device's sign-in is only as private as your network. Version for version, every device must run the same Kestrel as this app, and says how to update when it doesn't.
 
+## Home Assistant itself
+
+The app offers the server to Home Assistant, so the Kestrel integration shows up under **Settings > Devices & services** as discovered, and sets up without a code. It pairs as **Home Assistant** in **Settings > Devices**; remove it there and the app pairs it again the next time it starts.
+
 ## The sidebar
 
 Kestrel takes the whole screen: Home Assistant hides its sidebar and header while it's open. Select the menu button at the start of the app bar to show the sidebar again; on a phone, it's in the app bar's menu instead. To keep the sidebar, turn off the `hide_sidebar` option.

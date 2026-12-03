@@ -40,6 +40,7 @@ import { Backups, type Download } from "./Backups.ts";
 import { cookieOptions, Devices, tokenOf } from "./Devices.ts";
 import { Identity } from "./Identity.ts";
 import { streamNames, viewsOf } from "./go2rtc/Go2rtc.ts";
+import { Rtsp } from "./go2rtc/Rtsp.ts";
 import { Jobs } from "./Jobs.ts";
 import { Library } from "./Library.ts";
 import { capability, Sources } from "./Sources.ts";
@@ -369,7 +370,14 @@ const DevicesHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const devices = yield* Devices;
     const identity = yield* Identity;
-    const server = { id: identity.id, name: identity.name, version };
+    const rtsp = yield* Rtsp;
+
+    const server = {
+      id: identity.id,
+      name: identity.name,
+      version,
+      rtsp: Option.getOrNull(rtsp.port),
+    };
 
     return handlers
       .handle("server", () => Effect.succeed(server))

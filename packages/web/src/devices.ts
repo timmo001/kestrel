@@ -20,6 +20,7 @@ const kindNames: Record<Device["kind"], string> = {
   desktop: "Desktop app",
   cli: "Command line",
   android: "Android app",
+  "home-assistant": "Home Assistant",
 };
 
 const when = (time: string | undefined) =>

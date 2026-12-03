@@ -143,6 +143,40 @@ test("a removed device's token stops working, and only its hash is kept", async 
   expect(result.file).not.toContain(result.token);
 });
 
+test("a device the server keeps for itself keeps its token until it's unpaired", async () => {
+  const result = await run(
+    Effect.gen(function* () {
+      const devices = yield* Devices;
+
+      const own = () =>
+        devices.own("home-assistant", "Home Assistant", "home-assistant.token");
+
+      const first = yield* own();
+      const again = yield* own();
+
+      yield* devices.revoke(first.device.id);
+
+      const after = yield* own();
+
+      return {
+        first,
+        again,
+        after,
+        signsIn: yield* devices.authenticate(after.token),
+        kept: (yield* saved("home-assistant.token")).trim(),
+      };
+    }),
+  );
+
+  expect(result.again.token).toBe(result.first.token);
+  expect(result.again.device.id).toBe(result.first.device.id);
+  expect(result.after.token).not.toBe(result.first.token);
+  expect(result.kept).toBe(result.after.token);
+  expect(Option.map(result.signsIn, (who) => who.kind)).toEqual(
+    Option.some("home-assistant"),
+  );
+});
+
 test("the owner token signs in as the owner, and a sign-in link works once", async () => {
   const result = await run(
     Effect.gen(function* () {
