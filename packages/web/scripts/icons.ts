@@ -55,6 +55,7 @@ const names = [
   "speaker-slash",
   "squares-four",
   "stop",
+  "subtitles",
   "x",
 ];
 

@@ -27,6 +27,14 @@ import { keep, keptAt } from "@timmo001/groundwork-ui/kept.ts";
 import { Option, Schema } from "effect";
 import { SavedCamera } from "./addresses.ts";
 import { serverUrl } from "./api.ts";
+import {
+  captionButton,
+  captionKey,
+  eachFrame,
+  pictureBox,
+  placeCaption,
+  showCaptions,
+} from "./caption.ts";
 import { cameraLabel, fileName } from "./cameras.ts";
 import {
   phCamera,
@@ -288,6 +296,8 @@ const kept = () => {
     lenses: Option.getOrElse(decodeKeptLenses(values?.["lenses"]), () => ({})),
     /** Each camera's sound, for a camera with a microphone. */
     sounds: Option.getOrElse(decodeKeptSounds(values?.["sounds"]), () => ({})),
+    /** Whether the cameras' names show over them, or only their buttons. */
+    captions: values?.["captions"] !== false,
   };
 };
 
@@ -395,6 +405,22 @@ export const livePage = (): LivePage => {
   let picked = saved.layout === 1 ? saved.picked : undefined;
   /** Where to go back to from one camera alone, by Enter or a double click. */
   let solo: { readonly layout: Layout; readonly page: number } | undefined;
+
+  /** Whether the cameras' names show over them, or only their buttons; kept in this browser. */
+  let captionsShown = saved.captions;
+
+  /** Set below: puts each camera's name clear of its picture, once a frame. */
+  let placeCaptions: () => void = () => undefined;
+
+  /** Shows the cameras' names, or hides them down to their buttons, and back. */
+  const toggleCaptions = () => {
+    captionsShown = !captionsShown;
+    remember({ captions: captionsShown });
+
+    if (stage !== null) showCaptions(stage, captionsShown);
+
+    placeCaptions();
+  };
 
   /** Where Live was before the address showed some cameras alone, to go back to. */
   let before:
@@ -1129,6 +1155,7 @@ export const livePage = (): LivePage => {
     }
 
     squeezeTile(tile);
+    placeCaptions();
   };
 
   /** Shows one of a camera's views, such as its telephoto lens, kept for next time. */
@@ -1278,7 +1305,13 @@ export const livePage = (): LivePage => {
           figure.append(picture);
         }
 
-        figure.append(hold, element("figcaption", cameraLabel(stream.id)));
+        // Its name, in a button that hides every camera's down to an icon
+        const caption = element("figcaption");
+        const name = captionButton(toggleCaptions);
+
+        name.show([cameraLabel(stream.id)]);
+        caption.append(name.button);
+        figure.append(hold, caption);
 
         figure.addEventListener("click", () => pick(stream.id));
 
@@ -1349,6 +1382,10 @@ export const livePage = (): LivePage => {
     showTileProblems();
     showPicked();
     showControls();
+
+    if (stage !== null) showCaptions(stage, captionsShown);
+
+    placeCaptions();
   };
 
   const setLayout = (next: Layout) => {
@@ -1794,10 +1831,48 @@ export const livePage = (): LivePage => {
       if (tile !== undefined) pick(tile.stream.id);
     },
     steers: (tile, gesture) => steer.steers(tile.figure, gesture),
-    onChange: keepViews,
+    onChange: () => {
+      keepViews();
+      placeCaptions();
+    },
   });
 
   showZoom = zoom.show;
+
+  // Each camera's name clear of its picture as it shows, zoomed or not
+  placeCaptions = eachFrame(() => {
+    for (const tile of tiles) {
+      const caption = tile.figure.querySelector("figcaption");
+      const shown = tile.picture ?? tile.player;
+
+      if (caption === null) continue;
+
+      placeCaption(
+        caption,
+        [
+          shown === null
+            ? undefined
+            : pictureBox(shown, zoomTileOf(tile).size(), tile.figure),
+        ],
+        // A camera's other view sits in its bottom corner
+        false,
+      );
+    }
+  });
+
+  if (grid !== null) {
+    const resized = new ResizeObserver(placeCaptions);
+
+    resized.observe(grid);
+
+    if (area !== null) resized.observe(area);
+
+    // A picture's size known or changed, which media events tell only the
+    // video, and a still's once it loads
+    for (const type of ["loadedmetadata", "resize", "load"]) {
+      grid.addEventListener(type, placeCaptions, { capture: true });
+    }
+  }
 
   const keys = new Map<string, () => void>([
     [" ", togglePause],
@@ -1832,6 +1907,7 @@ export const livePage = (): LivePage => {
     ["z", zoom.toggleFill],
     ["f", () => fullscreenButton?.click()],
     ["?", help.toggle],
+    [captionKey, toggleCaptions],
     // A digit key for each count up to 9, and A for All
     ...Array.from(
       { length: keyedLayouts },
@@ -1868,6 +1944,7 @@ export const livePage = (): LivePage => {
     ["l", "lens"],
     ["f", "fullscreen"],
     ["?", "help"],
+    [captionKey, "caption"],
   ]);
 
   /** The arrow keys, which steer the camera in Move mode while they're held. */
