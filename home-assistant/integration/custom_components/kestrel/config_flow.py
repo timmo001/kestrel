@@ -210,13 +210,17 @@ class KestrelConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Pair again with a new code."""
+        """Pair again with a new code, with the same server."""
         errors: dict[str, str] = {}
         entry = self._get_reauth_entry()
         if user_input is not None:
-            data, errors = await self._async_pair(user_input[CONF_CODE])
+            errors = await self._async_find(self._url)
             if not errors:
-                return self.async_update_reload_and_abort(entry, data=data)
+                await self.async_set_unique_id(self._server.id)
+                self._abort_if_unique_id_mismatch(reason="wrong_server")
+                data, errors = await self._async_pair(user_input[CONF_CODE])
+                if not errors:
+                    return self.async_update_reload_and_abort(entry, data=data)
 
         return self.async_show_form(
             step_id="reauth_confirm",

@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 from ipaddress import ip_address
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 from homeassistant.config_entries import SOURCE_HASSIO, SOURCE_USER, SOURCE_ZEROCONF
 from homeassistant.const import CONF_HOST, CONF_TOKEN, CONF_URL
@@ -84,7 +84,7 @@ async def test_user_then_pair(hass: HomeAssistant, mock_client: MagicMock) -> No
 
 async def test_wrong_code(hass: HomeAssistant, mock_client: MagicMock) -> None:
     """A wrong code says so and lets you try another."""
-    mock_client.pair = AsyncMock(side_effect=AuthenticationError("refused"))
+    mock_client.pair.side_effect = AuthenticationError("refused")
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
@@ -96,6 +96,13 @@ async def test_wrong_code(hass: HomeAssistant, mock_client: MagicMock) -> None:
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_CODE: "invalid_code"}
+
+    mock_client.pair.side_effect = None
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CODE: "ABCD-EFGH"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == SERVER.id
 
 
 async def test_zeroconf_updates_a_known_server(
@@ -349,6 +356,43 @@ async def test_reauth(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
     assert config_entry.data[CONF_TOKEN] == "paired-token"
+
+
+async def test_reauth_unreachable_then_paired(
+    hass: HomeAssistant, mock_client: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """A server that doesn't answer while pairing again says so, and the next try pairs."""
+    config_entry.add_to_hass(hass)
+    result = await config_entry.start_reauth_flow(hass)
+
+    mock_client.server.side_effect = KestrelConnectionError("refused")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CODE: "ABCD-EFGH"}
+    )
+    assert result["errors"] == {"base": "cannot_connect"}
+    mock_client.pair.assert_not_awaited()
+
+    mock_client.server.side_effect = None
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CODE: "ABCD-EFGH"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+
+
+async def test_reauth_with_another_server(
+    hass: HomeAssistant, mock_client: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """A different server at the entry's address isn't paired with."""
+    config_entry.add_to_hass(hass)
+    mock_client.server.return_value = replace(SERVER, id="other-server")
+    result = await config_entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CODE: "ABCD-EFGH"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_server"
+    mock_client.pair.assert_not_awaited()
 
 
 async def test_reconfigure(
