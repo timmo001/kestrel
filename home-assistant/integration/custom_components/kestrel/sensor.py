@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import override
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -120,6 +121,7 @@ class StorageSensor(KestrelSourceEntity[KestrelCoordinator], SensorEntity):
         super().__init__(coordinator, coordinator, source, "storage")
 
     @property
+    @override
     def native_value(self) -> str | None:
         """`ok` when every disk is fine, else `problem`."""
         details = self.coordinator.data.details.get(self.source_id)
@@ -128,6 +130,7 @@ class StorageSensor(KestrelSourceEntity[KestrelCoordinator], SensorEntity):
         return "ok" if all(disk.ok for disk in details.storage) else "problem"
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, str]:
         """Each disk's state, in the source's words."""
         details = self.coordinator.data.details.get(self.source_id)
@@ -152,6 +155,7 @@ class UsageSensor(KestrelServerEntity[KestrelActivityCoordinator], SensorEntity)
         self.entity_description = description
 
     @property
+    @override
     def native_value(self) -> float | int | None:
         """The reading now."""
         if self.coordinator.data is None:
@@ -187,17 +191,20 @@ class JobSensor(KestrelServerEntity[KestrelActivityCoordinator], SensorEntity):
         return self.coordinator.data.jobs.get(self._job_id)
 
     @property
+    @override
     def available(self) -> bool:
         """Whether the server still lists the job."""
         return super().available and self.job is not None
 
     @property
+    @override
     def native_value(self) -> str | None:
         """Its state."""
         job = self.job
         return None if job is None else job.state
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, str | None]:
         """What it's doing, its last run and its last error."""
         job = self.job

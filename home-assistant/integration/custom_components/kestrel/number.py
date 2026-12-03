@@ -1,5 +1,7 @@
 """A camera's lens zoom and its picture settings, each as a share of its range."""
 
+from typing import override
+
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import PERCENTAGE, EntityCategory
 from homeassistant.core import HomeAssistant
@@ -50,6 +52,7 @@ class ShareNumber(ControlEntity, NumberEntity):
         raise NotImplementedError
 
     @property
+    @override
     def native_value(self) -> float | None:
         """The setting now, as a percentage."""
         share = self.share()
@@ -70,6 +73,7 @@ class ZoomNumber(ShareNumber):
         """Follow a camera's zoom."""
         super().__init__(coordinator, main, camera, "zoom")
 
+    @override
     def share(self) -> float | None:
         """Return the zoom now."""
         ptz = (
@@ -79,6 +83,7 @@ class ZoomNumber(ShareNumber):
         )
         return None if ptz is None else ptz.zoom
 
+    @override
     async def async_set_native_value(self, value: float) -> None:
         """Zoom the lens."""
         await self.send(
@@ -106,6 +111,7 @@ class PictureNumber(ShareNumber):
         self._setting = setting
         self._attr_translation_key = setting
 
+    @override
     def share(self) -> float | None:
         """Return the setting now."""
         picture = (
@@ -115,6 +121,7 @@ class PictureNumber(ShareNumber):
         )
         return None if picture is None else picture.values.get(self._setting)
 
+    @override
     async def async_set_native_value(self, value: float) -> None:
         """Change the setting, leaving the others."""
         await self.send(

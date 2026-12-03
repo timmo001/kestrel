@@ -1,5 +1,7 @@
 """Detections on each camera, live, and whether cameras, sources and the server are all right."""
 
+from typing import override
+
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
@@ -97,15 +99,18 @@ class DetectionSensor(KestrelCameraEntity[KestrelCoordinator], BinarySensorEntit
         self._attr_translation_key = TRANSLATION_KEYS[kind]
 
     @property
+    @override
     def available(self) -> bool:
         """Whether the camera is there and live events are coming in."""
         return super().available and self._detections.connected
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """Whether the camera sees it now, or none until it says."""
         return self._detections.active.get((self.camera_id, self._kind))
 
+    @override
     async def async_added_to_hass(self) -> None:
         """Follow live events."""
         await super().async_added_to_hass()
@@ -136,6 +141,7 @@ class SignalSensor(KestrelCameraEntity[KestrelCoordinator], BinarySensorEntity):
         super().__init__(coordinator, coordinator, camera, "signal")
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """Whether it has a picture, or none when its source can't tell."""
         camera = self.camera
@@ -154,12 +160,14 @@ class ConnectedSensor(KestrelSourceEntity[KestrelCoordinator], BinarySensorEntit
         super().__init__(coordinator, coordinator, source, "connected")
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """Whether it's connected."""
         source = self.source
         return None if source is None else source.connected
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, str | None]:
         """Why it isn't connected, when it isn't."""
         source = self.source
@@ -177,11 +185,13 @@ class ProblemSensor(KestrelServerEntity[KestrelCoordinator], BinarySensorEntity)
         super().__init__(coordinator, coordinator, "attention")
 
     @property
+    @override
     def is_on(self) -> bool:
         """Whether there's an alert."""
         return any(each.level == "alert" for each in self.coordinator.data.attention)
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, list[str]]:
         """What needs you, alerts and passive notes apart."""
         attention = self.coordinator.data.attention

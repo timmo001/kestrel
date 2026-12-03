@@ -1,5 +1,7 @@
 """Event entities for automations: one per camera, fired as each detection starts, and one per source for its other events, such as video loss or a disk alarm."""
 
+from typing import override
+
 from homeassistant.components.event import EventDeviceClass, EventEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -56,6 +58,7 @@ class _LiveEvent(KestrelEntity[KestrelCoordinator], EventEntity):
     _detections: Detections
 
     @property
+    @override
     def available(self) -> bool:
         """Whether its camera or source is there and live events are coming in."""
         return super().available and self._detections.connected
@@ -63,6 +66,7 @@ class _LiveEvent(KestrelEntity[KestrelCoordinator], EventEntity):
     def _matches(self, event: CameraEvent) -> bool:
         raise NotImplementedError
 
+    @override
     async def async_added_to_hass(self) -> None:
         """Follow live events."""
         await super().async_added_to_hass()
@@ -107,6 +111,7 @@ class DetectionEvent(KestrelCameraEntity[KestrelCoordinator], _LiveEvent):
         self._detections = detections
         self._attr_event_types = [_event_type(kind) for kind in DETECTIONS]
 
+    @override
     def _matches(self, event: CameraEvent) -> bool:
         return event.camera == self.camera_id and event.kind in DETECTIONS
 
@@ -127,5 +132,6 @@ class AlertEvent(KestrelSourceEntity[KestrelCoordinator], _LiveEvent):
         self._detections = detections
         self._attr_event_types = [_event_type(kind) for kind in ALERTS]
 
+    @override
     def _matches(self, event: CameraEvent) -> bool:
         return event.source == self.source_id and event.kind in ALERTS

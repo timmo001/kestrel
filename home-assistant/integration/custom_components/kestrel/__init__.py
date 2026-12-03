@@ -23,7 +23,7 @@ from .coordinator import (
     KestrelCoordinator,
 )
 from .detections import Detections, follow
-from .entity import source_facts
+from .entity import SourceFacts, source_facts
 from .services import async_setup_services
 from .views import KestrelVideoView
 
@@ -201,9 +201,11 @@ def _remove_stale(hass: HomeAssistant, entry: KestrelConfigEntry) -> None:
         if not keys or keep.intersection(keys):
             continue
         own = keys[0].removeprefix(f"{server}_")
-        source, _, camera = own.partition("/")
+        source_id, _, camera_id = own.partition("/")
         # A camera is only gone once its source is connected and doesn't list it
-        if camera and not (source in state.sources and state.sources[source].connected):
+        if camera_id and not (
+            source_id in state.sources and state.sources[source_id].connected
+        ):
             continue
         registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
 
@@ -246,7 +248,9 @@ def _link_devices(hass: HomeAssistant, entry: KestrelConfigEntry) -> None:
         ):
             registry.async_update_device(child.id, via_device_id=parent.id)
 
-    described = [(server, {"sw_version": state.server.version})]
+    described: list[tuple[str, SourceFacts]] = [
+        (server, SourceFacts(sw_version=state.server.version))
+    ]
     described += [
         (f"{server}_{source.id}", source_facts(coordinator, source))
         for source in state.sources.values()

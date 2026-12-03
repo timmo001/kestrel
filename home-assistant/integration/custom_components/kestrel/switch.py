@@ -1,6 +1,6 @@
 """Turning a camera on or off, a moving camera's tracking, and a source's clip uploads."""
 
-from typing import Any
+from typing import Any, override
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
@@ -64,6 +64,7 @@ class EnabledSwitch(KestrelCameraEntity[KestrelCoordinator], SwitchEntity):
         super().__init__(coordinator, coordinator, camera, "enabled")
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """Whether the camera is on."""
         camera = self.camera
@@ -76,10 +77,12 @@ class EnabledSwitch(KestrelCameraEntity[KestrelCoordinator], SwitchEntity):
             raise _failed(error) from error
         await self.coordinator.async_request_refresh()
 
+    @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the camera on."""
         await self._set(True)
 
+    @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the camera off."""
         await self._set(False)
@@ -100,6 +103,7 @@ class TrackingSwitch(ControlEntity, SwitchEntity):
         super().__init__(coordinator, main, camera, "tracking")
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """Whether it's tracking."""
         ptz = (
@@ -109,12 +113,14 @@ class TrackingSwitch(ControlEntity, SwitchEntity):
         )
         return None if ptz is None else ptz.tracking
 
+    @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Start tracking."""
         await self.send(
             self.coordinator.client.steer(self.camera_id, {"_tag": "Track", "on": True})
         )
 
+    @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Stop tracking."""
         await self.send(
@@ -135,12 +141,14 @@ class UploadsSwitch(KestrelSourceEntity[KestrelCoordinator], SwitchEntity):
         super().__init__(coordinator, coordinator, source, "uploads")
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """Whether its cameras send their clips now."""
         uploads = self.coordinator.data.uploads.get(self.source_id)
         return None if uploads is None else uploads.on
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, str | None]:
         """When the last clip came."""
         uploads = self.coordinator.data.uploads.get(self.source_id)
@@ -159,10 +167,12 @@ class UploadsSwitch(KestrelSourceEntity[KestrelCoordinator], SwitchEntity):
             )
         await self.coordinator.async_request_refresh()
 
+    @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Point the source's cameras at Kestrel."""
         await self._set(True)
 
+    @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Stop the source's cameras sending."""
         await self._set(False)

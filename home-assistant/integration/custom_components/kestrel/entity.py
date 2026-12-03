@@ -5,6 +5,7 @@ its source's, once they're registered (see `link_devices` in `__init__`).
 """
 
 from collections.abc import Callable, Iterable
+from typing import Any, TypedDict, override
 
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -25,19 +26,29 @@ def server_device(coordinator: KestrelCoordinator) -> DeviceInfo:
     return DeviceInfo(identifiers={(DOMAIN, coordinator.data.server.id)})
 
 
-def source_facts(coordinator: KestrelCoordinator, source: SourceInfo) -> dict[str, str]:
+class SourceFacts(TypedDict, total=False):
+    """A source's model, firmware and hardware, as its device shows them."""
+
+    model: str
+    sw_version: str
+    hw_version: str
+
+
+def source_facts(coordinator: KestrelCoordinator, source: SourceInfo) -> SourceFacts:
     """Return what a source's details say of its model, firmware and hardware, where they say.
 
     Without a model of its own, its model is its kind, such as `raysharp`.
     """
     details = coordinator.data.details.get(source.id)
     facts = details.facts if details is not None else {}
-    found = {
-        "model": facts.get("Model", source.kind),
-        "sw_version": facts.get("Firmware"),
-        "hw_version": facts.get("Hardware"),
-    }
-    return {key: value for key, value in found.items() if value}
+    found = SourceFacts()
+    if model := facts.get("Model", source.kind):
+        found["model"] = model
+    if firmware := facts.get("Firmware"):
+        found["sw_version"] = firmware
+    if hardware := facts.get("Hardware"):
+        found["hw_version"] = hardware
+    return found
 
 
 def source_device(coordinator: KestrelCoordinator, source: SourceInfo) -> DeviceInfo:
@@ -61,7 +72,7 @@ def camera_device(coordinator: KestrelCoordinator, camera: Camera) -> DeviceInfo
     )
 
 
-class KestrelEntity[T: DataUpdateCoordinator](CoordinatorEntity[T]):
+class KestrelEntity[T: DataUpdateCoordinator[Any]](CoordinatorEntity[T]):
     """An entity of a Kestrel server, named after its device."""
 
     _attr_has_entity_name = True
@@ -80,7 +91,7 @@ class KestrelEntity[T: DataUpdateCoordinator](CoordinatorEntity[T]):
         self._attr_device_info = device
 
 
-class KestrelCameraEntity[T: DataUpdateCoordinator](KestrelEntity[T]):
+class KestrelCameraEntity[T: DataUpdateCoordinator[Any]](KestrelEntity[T]):
     """An entity of one camera."""
 
     def __init__(
@@ -98,6 +109,7 @@ class KestrelCameraEntity[T: DataUpdateCoordinator](KestrelEntity[T]):
         return self._main.data.cameras.get(self.camera_id)
 
     @property
+    @override
     def available(self) -> bool:
         """Whether the server lists the camera, with its source connected."""
         camera = self.camera
@@ -107,7 +119,7 @@ class KestrelCameraEntity[T: DataUpdateCoordinator](KestrelEntity[T]):
         return super().available and source is not None and source.connected
 
 
-class KestrelSourceEntity[T: DataUpdateCoordinator](KestrelEntity[T]):
+class KestrelSourceEntity[T: DataUpdateCoordinator[Any]](KestrelEntity[T]):
     """An entity of one source."""
 
     def __init__(
@@ -125,6 +137,7 @@ class KestrelSourceEntity[T: DataUpdateCoordinator](KestrelEntity[T]):
         return self._main.data.sources.get(self.source_id)
 
     @property
+    @override
     def available(self) -> bool:
         """Whether the server lists the source."""
         return (
@@ -134,7 +147,7 @@ class KestrelSourceEntity[T: DataUpdateCoordinator](KestrelEntity[T]):
         )
 
 
-class KestrelServerEntity[T: DataUpdateCoordinator](KestrelEntity[T]):
+class KestrelServerEntity[T: DataUpdateCoordinator[Any]](KestrelEntity[T]):
     """An entity of the server itself."""
 
     def __init__(self, coordinator: T, main: KestrelCoordinator, key: str) -> None:

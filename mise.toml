@@ -149,8 +149,8 @@ run = [
 ]
 
 [tasks.typecheck]
-description = "Type-check every package, the OpenCode plugin and the Python connector"
-depends = ["install", "install:plugin", "typecheck:connector"]
+description = "Type-check every package, the OpenCode plugin, the Python connector and the Home Assistant integration"
+depends = ["install", "install:plugin", "typecheck:connector", "typecheck:integration"]
 run = [
   "bun run --filter './packages/*' typecheck",
   "bun run --cwd opencode-plugin typecheck",
@@ -215,6 +215,12 @@ description = "Lint the Home Assistant integration with Ruff, and check its form
 depends = ["install:integration"]
 dir = "home-assistant/integration"
 run = ["uv run --no-sync ruff check .", "uv run --no-sync ruff format --check ."]
+
+[tasks."typecheck:integration"]
+description = "Type-check the Home Assistant integration with mypy, as strictly as Home Assistant does"
+depends = ["install:integration"]
+dir = "home-assistant/integration"
+run = "uv run --no-sync mypy custom_components/kestrel"
 
 [tasks."test:integration"]
 description = "Run the Home Assistant integration's tests"

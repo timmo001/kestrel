@@ -2,7 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -89,6 +89,7 @@ class KestrelCoordinator(DataUpdateCoordinator[KestrelState]):
         )
         self.client = client
 
+    @override
     async def _async_update_data(self) -> KestrelState:
         """Read everything but the controls and activity."""
         try:
@@ -126,8 +127,11 @@ class KestrelCoordinator(DataUpdateCoordinator[KestrelState]):
         return state
 
 
-class KestrelControlsCoordinator(DataUpdateCoordinator[ControlsState]):
-    """Reads each camera's PTZ and picture settings, which reach the camera, so less often."""
+class KestrelControlsCoordinator(DataUpdateCoordinator[ControlsState | None]):
+    """Reads each camera's PTZ and picture settings, which reach the camera, so less often.
+
+    Its data is none until its first read succeeds, which setup doesn't wait for.
+    """
 
     config_entry: KestrelConfigEntry
 
@@ -149,6 +153,7 @@ class KestrelControlsCoordinator(DataUpdateCoordinator[ControlsState]):
         self.client = client
         self._main = main
 
+    @override
     async def _async_update_data(self) -> ControlsState:
         """Read the controls of each camera that has them."""
         state = ControlsState()
@@ -165,8 +170,11 @@ class KestrelControlsCoordinator(DataUpdateCoordinator[ControlsState]):
         return state
 
 
-class KestrelActivityCoordinator(DataUpdateCoordinator[ActivityState]):
-    """Reads the server's jobs and how much of the machine it uses."""
+class KestrelActivityCoordinator(DataUpdateCoordinator[ActivityState | None]):
+    """Reads the server's jobs and how much of the machine it uses.
+
+    Its data is none until its first read succeeds, which setup doesn't wait for.
+    """
 
     config_entry: KestrelConfigEntry
 
@@ -183,6 +191,7 @@ class KestrelActivityCoordinator(DataUpdateCoordinator[ActivityState]):
         )
         self.client = client
 
+    @override
     async def _async_update_data(self) -> ActivityState:
         """Read the jobs and usage."""
         try:
