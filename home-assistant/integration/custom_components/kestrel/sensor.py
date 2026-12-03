@@ -40,6 +40,7 @@ USAGE: tuple[UsageDescription, ...] = (
         suggested_unit_of_measurement=UnitOfInformation.MEBIBYTES,
         suggested_display_precision=0,
         entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
         value=lambda usage: usage.memory,
     ),
     UsageDescription(
@@ -49,6 +50,7 @@ USAGE: tuple[UsageDescription, ...] = (
         native_unit_of_measurement=PERCENTAGE,
         suggested_display_precision=1,
         entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
         value=lambda usage: usage.cpu,
     ),
     UsageDescription(
@@ -164,6 +166,7 @@ class JobSensor(KestrelServerEntity[KestrelActivityCoordinator], SensorEntity):
     _attr_options = JOB_STATES
     _attr_translation_key = "job"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
 
     def __init__(
         self,

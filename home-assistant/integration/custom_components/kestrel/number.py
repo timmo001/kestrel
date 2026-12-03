@@ -92,6 +92,7 @@ class PictureNumber(ShareNumber):
     """One of a camera's picture settings, such as its brightness."""
 
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_registry_enabled_default = False
 
     def __init__(
         self,

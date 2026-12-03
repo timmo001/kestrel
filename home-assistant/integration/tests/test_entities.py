@@ -38,6 +38,7 @@ from .conftest import CAMERA, PERSON, SERVER, settle, setup_integration
 pytestmark = pytest.mark.usefixtures("kestrel")
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 @pytest.mark.parametrize("platform", PLATFORMS)
 async def test_entities(
     hass: HomeAssistant,
@@ -54,6 +55,29 @@ async def test_entities(
         await setup_integration(hass, config_entry)
         await settle(hass)
         await snapshot_platform(hass, entity_registry, snapshot, config_entry.entry_id)
+
+
+async def test_entities_that_start_off(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """The server's CPU and memory, its jobs and the picture settings start turned off."""
+    await setup_integration(hass, config_entry)
+    off = {
+        entry.entity_id
+        for entry in er.async_entries_for_config_entry(
+            entity_registry, config_entry.entry_id
+        )
+        if entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    }
+    assert off == {
+        "sensor.kestrel_cpu_used",
+        "sensor.kestrel_memory_used",
+        "sensor.kestrel_record_front",
+        "number.drive_brightness",
+        "number.drive_contrast",
+    }
 
 
 async def test_live_detection(
@@ -106,6 +130,7 @@ async def test_live_alert(
     assert hass.states.get("event.front_detection").attributes["event_type"] is None
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 @pytest.mark.parametrize(
     ("domain", "service", "entity_id", "data", "method", "args"),
     [
