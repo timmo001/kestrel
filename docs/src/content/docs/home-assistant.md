@@ -42,7 +42,9 @@ repair when the server is older than it needs.
 ## What it adds
 
 The server is a device, each source a device under it, and each camera a
-device under its source.
+device under its source. A source's device shows its model, firmware and
+hardware version where the source says them, and the server's its Kestrel
+version.
 
 | Entity                                                       | What it is                                                                                           |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |

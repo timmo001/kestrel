@@ -25,6 +25,21 @@ def server_device(coordinator: KestrelCoordinator) -> DeviceInfo:
     return DeviceInfo(identifiers={(DOMAIN, coordinator.data.server.id)})
 
 
+def source_facts(coordinator: KestrelCoordinator, source: SourceInfo) -> dict[str, str]:
+    """Return what a source's details say of its model, firmware and hardware, where they say.
+
+    Without a model of its own, its model is its kind, such as `raysharp`.
+    """
+    details = coordinator.data.details.get(source.id)
+    facts = details.facts if details is not None else {}
+    found = {
+        "model": facts.get("Model", source.kind),
+        "sw_version": facts.get("Firmware"),
+        "hw_version": facts.get("Hardware"),
+    }
+    return {key: value for key, value in found.items() if value}
+
+
 def source_device(coordinator: KestrelCoordinator, source: SourceInfo) -> DeviceInfo:
     """Return a source's device, such as a recorder, under the server."""
     server = coordinator.data.server.id
@@ -32,7 +47,7 @@ def source_device(coordinator: KestrelCoordinator, source: SourceInfo) -> Device
         identifiers={(DOMAIN, f"{server}_{source.id}")},
         name=source.name,
         manufacturer=MANUFACTURER,
-        model=source.kind,
+        **source_facts(coordinator, source),
     )
 
 

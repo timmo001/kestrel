@@ -1,0 +1,92 @@
+"""Tests for setting up a Kestrel server: what stops it, and the devices it makes."""
+
+from dataclasses import replace
+from unittest.mock import MagicMock
+
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from kestrelconnector import AuthenticationError, KestrelConnectionError
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.kestrel.const import DOMAIN
+
+from .conftest import SERVER, setup_integration
+
+pytestmark = pytest.mark.usefixtures("kestrel")
+
+
+async def test_setup_and_unload(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """A reachable server sets up, and unloads."""
+    await setup_integration(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.LOADED
+
+    await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_unreachable_server_retries(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """A server that can't be reached is tried again later."""
+    kestrel.server.side_effect = KestrelConnectionError("refused")
+    await setup_integration(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_too_old_server_raises_an_issue(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    kestrel: MagicMock,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """A server older than the integration needs waits, with a repair saying to update it."""
+    kestrel.server.return_value = replace(SERVER, version="0.6.9")
+    await setup_integration(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert issue_registry.async_get_issue(
+        DOMAIN, f"server_too_old_{config_entry.entry_id}"
+    )
+
+
+async def test_lost_sign_in_starts_reauth(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """A server that no longer takes the token asks to pair again."""
+    kestrel.sources.side_effect = AuthenticationError("unpaired")
+    await setup_integration(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
+
+
+async def test_devices(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """The server, the source under it with its model and firmware, and the camera under the source."""
+    await setup_integration(hass, config_entry)
+
+    def device(key: str) -> dr.DeviceEntry:
+        found = device_registry.async_get_device_by_identifier(
+            (DOMAIN, key), config_entry.entry_id
+        )
+        assert found is not None
+        return found
+
+    server = device(SERVER.id)
+    source = device(f"{SERVER.id}_hub")
+    camera = device(f"{SERVER.id}_hub/1")
+    assert server.sw_version == SERVER.version
+    assert (source.model, source.sw_version, source.hw_version) == (
+        "Home Hub",
+        "v3.3",
+        "H1",
+    )
+    assert source.via_device_id == server.id
+    assert camera.via_device_id == source.id

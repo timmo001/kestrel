@@ -23,6 +23,7 @@ from .coordinator import (
     KestrelCoordinator,
 )
 from .detections import Detections, follow
+from .entity import source_facts
 from .services import async_setup_services
 from .views import KestrelVideoView
 
@@ -212,9 +213,12 @@ def _link_devices(hass: HomeAssistant, entry: KestrelConfigEntry) -> None:
     """Put each source's device under the server's, and each camera's under its source's.
 
     By registry id, which every supported Home Assistant takes, rather than
-    `via_device` in the device info, which newer ones are phasing out.
+    `via_device` in the device info, which newer ones are phasing out. It also
+    keeps the server's version, and each source's model, firmware and
+    hardware, up to date.
     """
-    state = entry.runtime_data.coordinator.data
+    coordinator = entry.runtime_data.coordinator
+    state = coordinator.data
     server = state.server.id
     registry = dr.async_get(hass)
     devices = {
@@ -241,6 +245,15 @@ def _link_devices(hass: HomeAssistant, entry: KestrelConfigEntry) -> None:
             and child.via_device_id != parent.id
         ):
             registry.async_update_device(child.id, via_device_id=parent.id)
+
+    described = [(server, {"sw_version": state.server.version})]
+    described += [
+        (f"{server}_{source.id}", source_facts(coordinator, source))
+        for source in state.sources.values()
+    ]
+    for key, facts in described:
+        if (device := device_of(key)) is not None:
+            registry.async_update_device(device.id, **facts)
 
 
 async def async_remove_config_entry_device(
