@@ -1,24 +1,12 @@
-Camera names and the time under a recording now stay off the picture, and you can hide them. In full screen, Recordings keeps its speed control. The Home Assistant integration gets alarm inputs, an Alert event for each source, device details, and a media browser that lists only the days a camera recorded.
-
-## Recordings and Live
-
-- **Captions clear of the picture:** on Recordings, the caption (camera, day, and from and to) moves into the empty space above, beside or below the picture when there's room for it, and goes over the picture only when the picture fills the screen. With several cameras, it keeps clear of all of them. When the controls sit over the picture, it keeps clear of them and their tab too.
-- **Hide the caption:** press the caption, or press **D**, and it shrinks to a small subtitles button in the same spot. Press it again to bring the caption back. Live and Recordings each remember the setting. In full screen, the button hides along with the controls.
-- **Speed in full screen:** when the controls are over the picture, speed sits in the first row beside the clock, so it's always there without opening the bar.
+The Home Assistant integration now meets Home Assistant's Gold quality level: it starts its less useful entities turned off, and its docs cover setup, updates, supported devices, examples, known limitations and troubleshooting.
 
 ## Home Assistant integration
 
-- **Alarm inputs:** an Alarm input sensor for each camera whose source reports one.
-- **Alert:** an event entity for each source, fired on video loss, an alarm input, or a disk or recording report. It names the camera where there is one.
-- **Device details:** each source's device shows its model, firmware and hardware version where the source reports them, and the server's device shows its Kestrel version and keeps it up to date.
-- **Recordings:** the media browser lists only the days a camera actually recorded, not every day any camera on its source did.
-- **Removing:** the docs now explain how to remove the integration and unpair Home Assistant in Kestrel.
+- **Entities that start off:** Memory used, CPU used, each server job's sensor and the picture settings (brightness, contrast and so on) start turned off on a new setup, as most people don't need them. Turn one on from the entity's settings. Entities you already have keep their current state.
+- **Quality:** the integration's manifest now says Gold, and its `quality_scale.yaml` marks every Bronze, Silver and Gold rule done or exempt. Its tests cover 99% of the integration.
 
-## Server
+## Docs
 
-- The recorded days list can now be filtered to one camera with `camera`, for Raysharp, Reolink and Bambu sources.
-- Groundwork 0.56.0 for the web app, desktop app and server.
-
-## Fixes
-
-- Home Assistant's detections, Detection and Alert entities go unavailable while the server's live events are cut off, so a missed end can't leave one stuck on. They pick up from the server again once events come back.
+- The Home Assistant page explains the address and pairing code that setup asks for, and how to reconfigure a server that moved.
+- A table of supported devices shows what each kind of source gets: live video, detections and alerts, recordings and controls.
+- New sections on how often each part updates, use cases, automation examples (a person at the door, a disk alarm, sending a camera to a preset), known limitations and troubleshooting.
