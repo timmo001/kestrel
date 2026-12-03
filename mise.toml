@@ -136,13 +136,13 @@ description = "Stop the background server"
 run = "pitchfork stop server"
 
 [tasks.test]
-description = "Run every package's tests, and the Python connector's"
-depends = ["install", "test:connector"]
+description = "Run every package's tests, and the Python connector's and Home Assistant integration's"
+depends = ["install", "test:connector", "test:integration"]
 run = "bun run --filter './packages/*' test"
 
 [tasks.lint]
-description = "Lint every package and the OpenCode plugin with the shared Oxlint rules, and the Python connector"
-depends = ["install", "install:plugin", "lint:connector"]
+description = "Lint every package and the OpenCode plugin with the shared Oxlint rules, and the Python connector and Home Assistant integration"
+depends = ["install", "install:plugin", "lint:connector", "lint:integration"]
 run = [
   "bun run --filter './packages/*' lint",
   "bun run --cwd opencode-plugin lint",
@@ -194,6 +194,32 @@ run = "uv run --no-sync mypy kestrelconnector"
 description = "Run the Python connector's tests"
 depends = ["install:connector"]
 dir = "connector/python"
+run = "uv run --no-sync pytest"
+
+# The Home Assistant integration, published to timmo001/ha-integration-kestrel
+# with each release. Its tests run against the connector here.
+[tasks."install:integration"]
+description = "Install the Home Assistant integration's test dependencies into home-assistant/integration/.venv"
+dir = "home-assistant/integration"
+sources = ["pyproject.toml", "uv.lock", "../../connector/python/pyproject.toml"]
+run = "uv sync --frozen"
+
+[tasks."format:integration"]
+description = "Fix lint findings and format the Home Assistant integration with Ruff"
+depends = ["install:integration"]
+dir = "home-assistant/integration"
+run = ["uv run --no-sync ruff check --fix .", "uv run --no-sync ruff format ."]
+
+[tasks."lint:integration"]
+description = "Lint the Home Assistant integration with Ruff, and check its formatting"
+depends = ["install:integration"]
+dir = "home-assistant/integration"
+run = ["uv run --no-sync ruff check .", "uv run --no-sync ruff format --check ."]
+
+[tasks."test:integration"]
+description = "Run the Home Assistant integration's tests"
+depends = ["install:integration"]
+dir = "home-assistant/integration"
 run = "uv run --no-sync pytest"
 
 [tasks."build:connector"]

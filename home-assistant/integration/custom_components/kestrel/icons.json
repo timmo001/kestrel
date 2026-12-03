@@ -1,0 +1,120 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "pir": {
+        "default": "mdi:motion-sensor-off",
+        "state": {
+          "on": "mdi:motion-sensor"
+        }
+      },
+      "person": {
+        "default": "mdi:account-off-outline",
+        "state": {
+          "on": "mdi:account"
+        }
+      },
+      "vehicle": {
+        "default": "mdi:car-off",
+        "state": {
+          "on": "mdi:car"
+        }
+      },
+      "animal": {
+        "default": "mdi:paw-off-outline",
+        "state": {
+          "on": "mdi:paw"
+        }
+      },
+      "signal": {
+        "default": "mdi:video-off-outline",
+        "state": {
+          "on": "mdi:video-outline"
+        }
+      }
+    },
+    "button": {
+      "home": {
+        "default": "mdi:home-import-outline"
+      },
+      "stop": {
+        "default": "mdi:stop"
+      },
+      "reset_picture": {
+        "default": "mdi:image-refresh-outline"
+      }
+    },
+    "event": {
+      "detection": {
+        "default": "mdi:cctv"
+      }
+    },
+    "number": {
+      "zoom": {
+        "default": "mdi:magnify-plus-outline"
+      },
+      "hue": {
+        "default": "mdi:palette-outline"
+      },
+      "brightness": {
+        "default": "mdi:brightness-6"
+      },
+      "contrast": {
+        "default": "mdi:contrast-box"
+      },
+      "saturation": {
+        "default": "mdi:invert-colors"
+      },
+      "sharpness": {
+        "default": "mdi:image-filter-center-focus"
+      }
+    },
+    "select": {
+      "preset": {
+        "default": "mdi:map-marker-outline"
+      }
+    },
+    "sensor": {
+      "memory": {
+        "default": "mdi:memory"
+      },
+      "cpu": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "disk_free": {
+        "default": "mdi:harddisk"
+      },
+      "recordings_size": {
+        "default": "mdi:filmstrip-box-multiple"
+      },
+      "storage": {
+        "default": "mdi:harddisk",
+        "state": {
+          "problem": "mdi:harddisk-remove"
+        }
+      },
+      "job": {
+        "default": "mdi:progress-clock",
+        "state": {
+          "running": "mdi:progress-helper",
+          "failed": "mdi:progress-alert"
+        }
+      }
+    },
+    "switch": {
+      "enabled": {
+        "default": "mdi:cctv"
+      },
+      "tracking": {
+        "default": "mdi:target-account"
+      },
+      "uploads": {
+        "default": "mdi:cloud-upload-outline"
+      }
+    }
+  },
+  "services": {
+    "ptz_move": {
+      "service": "mdi:pan"
+    }
+  }
+}

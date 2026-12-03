@@ -1,0 +1,17 @@
+{
+  "domain": "kestrel",
+  "name": "Kestrel",
+  "after_dependencies": ["hassio", "media_source"],
+  "categories": ["security_safety.cameras"],
+  "codeowners": ["@timmo001"],
+  "config_flow": true,
+  "dependencies": ["http"],
+  "documentation": "https://kestrel.timmo.dev/home-assistant",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/timmo001/kestrel/issues",
+  "loggers": ["kestrelconnector"],
+  "requirements": ["kestrel-connector==0.0.0"],
+  "version": "0.0.0",
+  "zeroconf": ["_kestrel._tcp.local."]
+}

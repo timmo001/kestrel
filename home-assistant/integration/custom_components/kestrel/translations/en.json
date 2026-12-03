@@ -1,0 +1,268 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Add a Kestrel server",
+        "description": "Enter the address of your Kestrel server.",
+        "data": {
+          "host": "Address"
+        },
+        "data_description": {
+          "host": "Such as kestrel.local, or 192.168.1.20:7380. Kestrel listens on port 7380 unless you've changed it."
+        }
+      },
+      "pair": {
+        "title": "Pair with {name}",
+        "description": "In Kestrel at {url}, open **Settings > Devices**, select **Pair a device**, and enter the code it shows. A code works once, for five minutes.",
+        "data": {
+          "code": "Pairing code"
+        },
+        "data_description": {
+          "code": "Such as ABCD-EFGH."
+        }
+      },
+      "hassio_confirm": {
+        "title": "Kestrel app",
+        "description": "Add the server from the {app} app? It has already paired Home Assistant, so there's no code to enter."
+      },
+      "reauth_confirm": {
+        "title": "Pair with {name} again",
+        "description": "Kestrel no longer takes Home Assistant's sign-in, such as after it was removed from its devices. In Kestrel at {url}, open **Settings > Devices**, select **Pair a device**, and enter the code it shows.",
+        "data": {
+          "code": "Pairing code"
+        },
+        "data_description": {
+          "code": "Such as ABCD-EFGH."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the server's address",
+        "description": "Enter the Kestrel server's new address.",
+        "data": {
+          "host": "Address"
+        },
+        "data_description": {
+          "host": "Such as kestrel.local, or 192.168.1.20:7380."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Couldn't reach a Kestrel server there.",
+      "invalid_code": "That code is wrong, used, or out of time. Make a new one in Kestrel and try again.",
+      "unknown": "Something unexpected went wrong."
+    },
+    "abort": {
+      "already_configured": "This Kestrel server is already added.",
+      "app_pairing_expired": "Kestrel no longer takes the app's sign-in. Restart the Kestrel app, then try again.",
+      "cannot_connect": "Couldn't reach the Kestrel server.",
+      "not_kestrel": "That isn't a Kestrel server.",
+      "reauth_successful": "Paired again.",
+      "reconfigure_successful": "The address is changed.",
+      "unknown": "Something unexpected went wrong.",
+      "wrong_server": "That's a different Kestrel server. Add it as a new one instead."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "motion": {
+        "name": "Motion"
+      },
+      "pir": {
+        "name": "PIR"
+      },
+      "person": {
+        "name": "Person"
+      },
+      "vehicle": {
+        "name": "Vehicle"
+      },
+      "animal": {
+        "name": "Animal"
+      },
+      "signal": {
+        "name": "Signal"
+      },
+      "connected": {
+        "name": "Connected",
+        "state_attributes": {
+          "error": {
+            "name": "Error"
+          }
+        }
+      },
+      "attention": {
+        "name": "Needs attention",
+        "state_attributes": {
+          "alerts": {
+            "name": "Alerts"
+          },
+          "notes": {
+            "name": "Notes"
+          }
+        }
+      }
+    },
+    "button": {
+      "home": {
+        "name": "Go home"
+      },
+      "stop": {
+        "name": "Stop moving"
+      },
+      "reset_picture": {
+        "name": "Reset picture"
+      }
+    },
+    "event": {
+      "detection": {
+        "name": "Detection",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "motion": "Motion",
+              "pir": "PIR",
+              "person": "Person",
+              "vehicle": "Vehicle",
+              "animal": "Animal"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "zoom": {
+        "name": "Zoom"
+      },
+      "hue": {
+        "name": "Hue"
+      },
+      "brightness": {
+        "name": "Brightness"
+      },
+      "contrast": {
+        "name": "Contrast"
+      },
+      "saturation": {
+        "name": "Saturation"
+      },
+      "sharpness": {
+        "name": "Sharpness"
+      }
+    },
+    "select": {
+      "preset": {
+        "name": "Preset"
+      }
+    },
+    "sensor": {
+      "memory": {
+        "name": "Memory used"
+      },
+      "cpu": {
+        "name": "CPU used"
+      },
+      "disk_free": {
+        "name": "Recordings disk free"
+      },
+      "recordings_size": {
+        "name": "Recordings size"
+      },
+      "storage": {
+        "name": "Storage",
+        "state": {
+          "ok": "OK",
+          "problem": "Problem"
+        }
+      },
+      "job": {
+        "name": "{name}",
+        "state": {
+          "idle": "Idle",
+          "running": "Running",
+          "waiting": "Waiting",
+          "failed": "Failed"
+        },
+        "state_attributes": {
+          "detail": {
+            "name": "Detail"
+          },
+          "since": {
+            "name": "Since"
+          },
+          "last_run": {
+            "name": "Last run"
+          },
+          "last_error": {
+            "name": "Last error"
+          }
+        }
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "Enabled"
+      },
+      "tracking": {
+        "name": "Tracking"
+      },
+      "uploads": {
+        "name": "Clip uploads",
+        "state_attributes": {
+          "last_clip": {
+            "name": "Last clip"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Couldn't reach the Kestrel server: {error}"
+    },
+    "cannot_move": {
+      "message": "This camera can't pan or tilt."
+    },
+    "command_failed": {
+      "message": "Kestrel couldn't do that: {error}"
+    },
+    "invalid_auth": {
+      "message": "Kestrel no longer takes Home Assistant's sign-in."
+    },
+    "server_not_loaded": {
+      "message": "That Kestrel server isn't set up."
+    },
+    "server_too_old": {
+      "message": "{name} runs Kestrel {version}, and the integration needs {needed} or later."
+    },
+    "unknown_media": {
+      "message": "Unknown recording: {identifier}"
+    }
+  },
+  "issues": {
+    "server_too_old": {
+      "title": "Kestrel {version} is too old for the integration",
+      "description": "{name} runs Kestrel {version}, and the Kestrel integration needs {needed} or later. Update Kestrel: the Kestrel app under **Settings > Apps**, or the package or container it runs from. The integration starts again once it's updated."
+    }
+  },
+  "services": {
+    "ptz_move": {
+      "name": "Move camera",
+      "description": "Turns a camera that pans or tilts for a while, then stops it.",
+      "fields": {
+        "pan": {
+          "name": "Pan",
+          "description": "How fast to turn sideways, from -1 (left) to 1 (right)."
+        },
+        "tilt": {
+          "name": "Tilt",
+          "description": "How fast to turn up or down, from -1 (up) to 1 (down)."
+        },
+        "seconds": {
+          "name": "Seconds",
+          "description": "How long to move for."
+        }
+      }
+    }
+  }
+}
