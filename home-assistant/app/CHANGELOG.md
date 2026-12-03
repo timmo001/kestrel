@@ -1,15 +1,10 @@
-Kestrel gets ready for its Home Assistant integration: Home Assistant can pair with the server as a device of its own, and paired devices can play every camera's live streams over RTSP. The integration itself follows in a later release ([#39](https://github.com/timmo001/kestrel/issues/39)).
+Moves live streams over RTSP to port 7383, so they no longer clash with a server that uses 7382 for Home Assistant's ingress.
 
 ## Server
 
-- Live streams over RTSP: a server listening on the network now serves every camera's streams over RTSP on port 7382 (`KESTREL_RTSP_PORT`), such as `rtsp://<device id>:<token>@<server>:7382/swann_1`. The login is a paired device's id and token, so only paired devices can play them, and removing a device stops its streams too. go2rtc's own RTSP server still only listens on this machine.
-- A new kind of device, **Home Assistant**, for the integration to pair as. It shows as Home Assistant in **Settings > Devices**.
-- `GET /api/devices/server` now also says which port the server serves RTSP on, or `null` when it doesn't.
+- RTSP is now on port 7383 by default (`KESTREL_RTSP_PORT`). 0.7.0 used 7382, which a server can already be using as its ingress port (`KESTREL_INGRESS_PORT`), and then the server couldn't start.
+- When `KESTREL_RTSP_PORT` is set to the server's own port or its ingress port, the server now leaves RTSP off and says so in its log, rather than failing to start.
 
-## Home Assistant app
+## Python connector
 
-- The app now offers the server to Home Assistant through the Supervisor's discovery, paired as Home Assistant without a code, ready for the integration to pick up. Remove that device in **Settings > Devices** and the app pairs it again the next time it starts.
-
-## Updates
-
-- Updates go2rtc to 1.10.0, Groundwork to 0.54.0, Effect, Electrobun 2.0.8, mediabunny, Node.js and other dependencies.
+- `kestrel-connector`, the Python library the coming Home Assistant integration talks to the server with, is now built with each release, ready for PyPI.
