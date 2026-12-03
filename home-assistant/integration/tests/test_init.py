@@ -10,9 +10,10 @@ from kestrelconnector import AuthenticationError, KestrelConnectionError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.kestrel import async_remove_config_entry_device
 from custom_components.kestrel.const import DOMAIN
 
-from .conftest import SERVER, setup_integration
+from .conftest import CAMERA, SERVER, SOURCE, setup_integration
 
 pytestmark = pytest.mark.usefixtures("kestrel")
 
@@ -90,3 +91,89 @@ async def test_devices(
     )
     assert source.via_device_id == server.id
     assert camera.via_device_id == source.id
+
+
+async def test_parts_that_fail_dont_stop_setup(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """Details, clip uploads, controls and activity that can't be read are left out, and setup goes on."""
+    for method in ("details", "uploads", "ptz", "picture", "jobs"):
+        getattr(kestrel, method).side_effect = KestrelConnectionError("down")
+    await setup_integration(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.LOADED
+    data = config_entry.runtime_data
+    assert data.coordinator.data.details == {}
+    assert data.coordinator.data.uploads == {}
+    assert data.controls.data.ptz == {}
+    assert not data.activity.last_update_success
+
+
+async def test_disconnected_source_isnt_asked(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """A source that's down isn't asked for its details."""
+    kestrel.sources.return_value = [replace(SOURCE, connected=False)]
+    await setup_integration(hass, config_entry)
+    kestrel.details.assert_not_awaited()
+
+
+async def test_lost_sign_in_on_controls_starts_reauth(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """A server that stops taking the token while the controls are read asks to pair again."""
+    kestrel.ptz.side_effect = AuthenticationError("unpaired")
+    await setup_integration(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
+
+
+async def test_removed_camera(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    kestrel: MagicMock,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """A camera the source no longer lists loses its device; one on a source that's down keeps it."""
+    await setup_integration(hass, config_entry)
+    coordinator = config_entry.runtime_data.coordinator
+    key = f"{SERVER.id}_hub/2"
+
+    def mover() -> dr.DeviceEntry | None:
+        return device_registry.async_get_device_by_identifier(
+            (DOMAIN, key), config_entry.entry_id
+        )
+
+    kestrel.cameras.return_value = [CAMERA]
+    kestrel.sources.return_value = [replace(SOURCE, connected=False)]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert mover() is not None
+
+    kestrel.sources.return_value = [SOURCE]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert mover() is None
+
+
+async def test_remove_device(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """Only a device Kestrel no longer has can be removed."""
+    await setup_integration(hass, config_entry)
+
+    def device(key: str) -> dr.DeviceEntry:
+        return device_registry.async_get_or_create(
+            config_entry_id=config_entry.entry_id, identifiers={(DOMAIN, key)}
+        )
+
+    for key, removable in (
+        (SERVER.id, False),
+        (f"{SERVER.id}_hub", False),
+        (f"{SERVER.id}_hub/1", False),
+        (f"{SERVER.id}_hub/9", True),
+    ):
+        assert (
+            await async_remove_config_entry_device(hass, config_entry, device(key))
+            is removable
+        )

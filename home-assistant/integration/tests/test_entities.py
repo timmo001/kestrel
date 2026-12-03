@@ -1,0 +1,429 @@
+"""Tests for the Kestrel entities: what each shows, what each sends, and how live events reach them."""
+
+import asyncio
+from dataclasses import replace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from homeassistant.components.camera import (
+    WebRTCAnswer,
+    WebRTCCandidate,
+    WebRTCError,
+    async_get_image,
+    async_get_stream_source,
+    get_camera_from_entity_id,
+)
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from kestrelconnector import (
+    CameraEvent,
+    KestrelConnectionError,
+    UploadCheck,
+)
+import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    snapshot_platform,
+)
+from syrupy.assertion import SnapshotAssertion
+from webrtc_models import RTCIceCandidateInit
+
+from custom_components.kestrel import PLATFORMS
+from custom_components.kestrel.const import DOMAIN
+
+from .conftest import CAMERA, PERSON, SERVER, settle, setup_integration
+
+pytestmark = pytest.mark.usefixtures("kestrel")
+
+
+@pytest.mark.parametrize("platform", PLATFORMS)
+async def test_entities(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+    snapshot: SnapshotAssertion,
+    platform: Platform,
+) -> None:
+    """Each platform's entities, as a server of a hub, a fixed camera and a TrackMix makes them."""
+    with (
+        patch("custom_components.kestrel.PLATFORMS", (platform,)),
+        patch("random.SystemRandom.getrandbits", return_value=123123123123),
+    ):
+        await setup_integration(hass, config_entry)
+        await settle(hass)
+        await snapshot_platform(hass, entity_registry, snapshot, config_entry.entry_id)
+
+
+async def test_live_detection(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    live_events: asyncio.Queue[CameraEvent | Exception],
+) -> None:
+    """A person seen adds a sensor that follows it, fires the camera's event, and all go unavailable when events drop."""
+    await setup_integration(hass, config_entry)
+    await settle(hass)
+    assert hass.states.get("binary_sensor.front_person") is None
+
+    live_events.put_nowait(PERSON)
+    await settle(hass)
+    assert hass.states.get("binary_sensor.front_person").state == STATE_ON
+    event = hass.states.get("event.front_detection")
+    assert event.attributes["event_type"] == "person"
+    assert event.attributes["camera"] == "hub/1"
+    assert event.attributes["time"] == PERSON.time
+
+    live_events.put_nowait(replace(PERSON, active=False))
+    await settle(hass)
+    assert hass.states.get("binary_sensor.front_person").state == STATE_OFF
+
+    live_events.put_nowait(KestrelConnectionError("dropped"))
+    await settle(hass)
+    for entity_id in (
+        "binary_sensor.front_person",
+        "binary_sensor.front_motion",
+        "event.front_detection",
+        "event.hub_alert",
+    ):
+        assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
+
+
+async def test_live_alert(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    live_events: asyncio.Queue[CameraEvent | Exception],
+) -> None:
+    """A disk alarm, which names no camera, fires the source's alert and not a camera's detection."""
+    await setup_integration(hass, config_entry)
+    await settle(hass)
+
+    live_events.put_nowait(replace(PERSON, camera=None, kind="disk alarm"))
+    await settle(hass)
+    alert = hass.states.get("event.hub_alert")
+    assert alert.attributes["event_type"] == "disk_alarm"
+    assert alert.attributes["camera"] is None
+    assert hass.states.get("event.front_detection").attributes["event_type"] is None
+
+
+@pytest.mark.parametrize(
+    ("domain", "service", "entity_id", "data", "method", "args"),
+    [
+        (
+            "switch",
+            "turn_on",
+            "switch.drive_enabled",
+            {},
+            "set_enabled",
+            ("hub/2", True),
+        ),
+        (
+            "switch",
+            "turn_off",
+            "switch.front_enabled",
+            {},
+            "set_enabled",
+            ("hub/1", False),
+        ),
+        ("camera", "turn_on", "camera.drive_wide", {}, "set_enabled", ("hub/2", True)),
+        ("camera", "turn_off", "camera.front", {}, "set_enabled", ("hub/1", False)),
+        (
+            "switch",
+            "turn_off",
+            "switch.hub_clip_uploads",
+            {},
+            "set_uploads",
+            ("hub", False),
+        ),
+        (
+            "switch",
+            "turn_on",
+            "switch.hub_clip_uploads",
+            {},
+            "set_uploads",
+            ("hub", True),
+        ),
+        (
+            "switch",
+            "turn_off",
+            "switch.drive_tracking",
+            {},
+            "steer",
+            ("hub/2", {"_tag": "Track", "on": False}),
+        ),
+        (
+            "switch",
+            "turn_on",
+            "switch.drive_tracking",
+            {},
+            "steer",
+            ("hub/2", {"_tag": "Track", "on": True}),
+        ),
+        (
+            "number",
+            "set_value",
+            "number.drive_zoom",
+            {"value": 50},
+            "steer",
+            ("hub/2", {"_tag": "Zoom", "level": 0.5}),
+        ),
+        (
+            "number",
+            "set_value",
+            "number.drive_brightness",
+            {"value": 70},
+            "adjust",
+            ("hub/2", {"_tag": "Set", "brightness": 0.7}),
+        ),
+        (
+            "select",
+            "select_option",
+            "select.drive_preset",
+            {"option": "Door"},
+            "steer",
+            ("hub/2", {"_tag": "Preset", "id": 2}),
+        ),
+        (
+            "button",
+            "press",
+            "button.drive_go_home",
+            {},
+            "steer",
+            ("hub/2", {"_tag": "Home"}),
+        ),
+        (
+            "button",
+            "press",
+            "button.drive_stop_moving",
+            {},
+            "steer",
+            ("hub/2", {"_tag": "Stop"}),
+        ),
+        (
+            "button",
+            "press",
+            "button.drive_reset_picture",
+            {},
+            "adjust",
+            ("hub/2", {"_tag": "Reset"}),
+        ),
+    ],
+)
+async def test_actions(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    kestrel: MagicMock,
+    *,
+    domain: str,
+    service: str,
+    entity_id: str,
+    data: dict[str, Any],
+    method: str,
+    args: tuple[Any, ...],
+) -> None:
+    """Each control sends its command to the server."""
+    await setup_integration(hass, config_entry)
+    await hass.services.async_call(
+        domain, service, {"entity_id": entity_id, **data}, blocking=True
+    )
+    getattr(kestrel, method).assert_awaited_once_with(*args)
+
+
+@pytest.mark.parametrize(
+    ("domain", "service", "entity_id", "data", "method"),
+    [
+        ("switch", "turn_on", "switch.drive_enabled", {}, "set_enabled"),
+        ("camera", "turn_on", "camera.drive_wide", {}, "set_enabled"),
+        ("switch", "turn_off", "switch.hub_clip_uploads", {}, "set_uploads"),
+        ("button", "press", "button.drive_go_home", {}, "steer"),
+    ],
+)
+async def test_failed_actions(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    kestrel: MagicMock,
+    *,
+    domain: str,
+    service: str,
+    entity_id: str,
+    data: dict[str, Any],
+    method: str,
+) -> None:
+    """A command the server refuses raises an error saying so."""
+    await setup_integration(hass, config_entry)
+    setattr(kestrel, method, AsyncMock(side_effect=KestrelConnectionError("refused")))
+    with pytest.raises(HomeAssistantError) as error:
+        await hass.services.async_call(
+            domain, service, {"entity_id": entity_id, **data}, blocking=True
+        )
+    assert error.value.translation_key == "command_failed"
+
+
+async def test_uploads_that_dont_change(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """Clip uploads the source wouldn't turn off say why."""
+    await setup_integration(hass, config_entry)
+    kestrel.set_uploads.side_effect = None
+    kestrel.set_uploads.return_value = UploadCheck(
+        on=True, tested=False, message="The camera refused"
+    )
+    with pytest.raises(HomeAssistantError, match="The camera refused"):
+        await hass.services.async_call(
+            "switch",
+            "turn_off",
+            {"entity_id": "switch.hub_clip_uploads"},
+            blocking=True,
+        )
+
+
+async def test_camera_stills_and_stream(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """A camera with its own still sends it, another a frame of its small stream, and each streams over RTSP."""
+    await setup_integration(hass, config_entry)
+
+    assert (await async_get_image(hass, "camera.drive_wide")).content == b"still"
+    assert (await async_get_image(hass, "camera.front")).content == b"frame"
+    kestrel.frame.assert_awaited_once_with("hub_1_sub")
+
+    assert (
+        await async_get_stream_source(hass, "camera.drive_tele")
+        == "rtsp://192.0.2.10:7383/hub_1_main"
+    )
+    kestrel.rtsp_url.assert_called_with(SERVER, "device-id", "hub_2_tele")
+
+
+async def test_ptz_move(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """Moving a camera sends the move, then stops it."""
+    await setup_integration(hass, config_entry)
+    await hass.services.async_call(
+        DOMAIN,
+        "ptz_move",
+        {"entity_id": "camera.drive_wide", "pan": 0.5, "seconds": 0.1},
+        blocking=True,
+    )
+    assert kestrel.steer.await_args_list[0].args == (
+        "hub/2",
+        {"_tag": "Move", "pan": 0.5, "tilt": 0},
+    )
+    assert kestrel.steer.await_args_list[-1].args == ("hub/2", {"_tag": "Stop"})
+
+
+async def test_ptz_move_that_fails(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    kestrel: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A move the server refuses says so, and a stop it refuses is logged."""
+    await setup_integration(hass, config_entry)
+    kestrel.steer.side_effect = KestrelConnectionError("refused")
+    with pytest.raises(HomeAssistantError) as error:
+        await hass.services.async_call(
+            DOMAIN,
+            "ptz_move",
+            {"entity_id": "camera.drive_wide", "tilt": -0.5},
+            blocking=True,
+        )
+    assert error.value.translation_key == "command_failed"
+    assert "Couldn't stop hub/2 moving" in caplog.text
+
+
+async def test_camera_without_live_video(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """A camera with no live view has no stream and no still."""
+    kestrel.cameras.return_value = [replace(CAMERA, live=None)]
+    await setup_integration(hass, config_entry)
+
+    assert await async_get_stream_source(hass, "camera.front") is None
+    with pytest.raises(HomeAssistantError):
+        await async_get_image(hass, "camera.front")
+
+    sent: list[Any] = []
+    camera = get_camera_from_entity_id(hass, "camera.front")
+    await camera.async_handle_async_webrtc_offer("offer", "session", sent.append)
+    assert [message.code for message in sent] == ["no_live_video"]
+
+
+async def test_still_that_fails(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """A still the server can't send leaves the camera without an image."""
+    await setup_integration(hass, config_entry)
+    kestrel.still.side_effect = KestrelConnectionError("down")
+    with pytest.raises(HomeAssistantError):
+        await async_get_image(hass, "camera.drive_wide")
+
+
+async def test_webrtc(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
+    """A WebRTC offer plays the view's main stream from go2rtc, passing its answer, candidates and errors back."""
+    await setup_integration(hass, config_entry)
+    sent: list[Any] = []
+
+    async def start(offer, on_answer, on_candidate, on_error) -> None:
+        on_answer("answer")
+        on_candidate("candidate:1")
+        on_error("gone")
+
+    session = MagicMock()
+    session.start = AsyncMock(side_effect=start)
+    session.candidate = AsyncMock()
+    session.close = AsyncMock()
+    camera = get_camera_from_entity_id(hass, "camera.drive_tele")
+    with patch(
+        "custom_components.kestrel.camera.WebRtcSession", return_value=session
+    ) as opened:
+        await camera.async_handle_async_webrtc_offer("offer", "one", sent.append)
+    assert opened.call_args.args[1] == "hub_2_tele"
+    assert isinstance(sent[0], WebRTCAnswer)
+    assert sent[0].answer == "answer"
+    assert isinstance(sent[1], WebRTCCandidate)
+    assert sent[1].candidate.candidate == "candidate:1"
+    assert isinstance(sent[2], WebRTCError)
+
+    await camera.async_on_webrtc_candidate("one", RTCIceCandidateInit("candidate:2"))
+    session.candidate.assert_awaited_once_with("candidate:2")
+    await camera.async_on_webrtc_candidate("other", RTCIceCandidateInit("candidate:3"))
+
+    camera.close_webrtc_session("one")
+    await hass.async_block_till_done()
+    session.close.assert_awaited_once()
+
+    with patch("custom_components.kestrel.camera.WebRtcSession", return_value=session):
+        await camera.async_handle_async_webrtc_offer("offer", "two", sent.append)
+    await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert session.close.await_count == 2
+
+
+async def test_webrtc_that_fails(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """A stream go2rtc can't start says so."""
+    await setup_integration(hass, config_entry)
+    sent: list[Any] = []
+    session = MagicMock()
+    session.start = AsyncMock(side_effect=KestrelConnectionError("down"))
+    camera = get_camera_from_entity_id(hass, "camera.front")
+    with patch("custom_components.kestrel.camera.WebRtcSession", return_value=session):
+        await camera.async_handle_async_webrtc_offer("offer", "one", sent.append)
+    assert [message.code for message in sent] == ["cannot_connect"]
+    camera.close_webrtc_session("one")
+
+
+async def test_ptz_move_a_fixed_camera(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """A camera that can't pan or tilt can't be moved."""
+    await setup_integration(hass, config_entry)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "ptz_move",
+            {"entity_id": "camera.front", "pan": 0.5},
+            blocking=True,
+        )
