@@ -167,6 +167,7 @@ export const pictureZoom = (options: ZoomOptions): PictureZoom => {
     if (found === undefined) return false;
 
     const { scale, fillScale } = found.zoom.place();
+
     const zoomedIn =
       found.zoom.view().level === "fill" || scale > 1 + zoomSlack;
 
