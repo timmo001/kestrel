@@ -3,11 +3,13 @@
 import asyncio
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
+import logging
 from unittest.mock import MagicMock, patch
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from kestrelconnector import CameraEvent, KestrelConnectionError
+from kestrelconnector import AuthenticationError, CameraEvent, KestrelConnectionError
+import pytest
 
 from custom_components.kestrel.detections import Detections, follow, signal_event
 
@@ -78,3 +80,61 @@ async def test_a_dropped_stream_forgets_what_was_seen(hass: HomeAssistant) -> No
         assert not detections.connected
         assert detections.active == {}
         task.cancel()
+
+
+async def test_live_events_coming_back_are_logged_once(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Failing to connect logs nothing; a drop is logged once, and so is their coming back."""
+    caplog.set_level(logging.INFO)
+    detections = Detections(hass, "entry")
+    tries = 0
+    back = asyncio.Event()
+
+    async def stream(
+        client: object, opened: Callable[[], None]
+    ) -> AsyncIterator[CameraEvent]:
+        nonlocal tries
+        tries += 1
+        if tries == 1:
+            raise KestrelConnectionError("refused")
+        opened()
+        if tries == 2:
+            raise KestrelConnectionError("dropped")
+        back.set()
+        yield PERSON
+        await asyncio.Event().wait()
+
+    with (
+        patch("custom_components.kestrel.detections.events", stream),
+        patch("custom_components.kestrel.detections.EVENTS_RETRY", (0,)),
+    ):
+        task = asyncio.create_task(
+            follow(MagicMock(), detections, MagicMock(), MagicMock())
+        )
+        await back.wait()
+        task.cancel()
+
+    assert detections.connected
+    assert caplog.text.count("Live events from Kestrel stopped, so") == 1
+    assert caplog.text.count("Live events from Kestrel are back") == 1
+
+
+async def test_refused_live_events_ask_to_pair_again(hass: HomeAssistant) -> None:
+    """Live events refusing the device's token stop following and ask to pair again."""
+    detections = Detections(hass, "entry")
+
+    async def stream(
+        client: object, opened: Callable[[], None]
+    ) -> AsyncIterator[CameraEvent]:
+        opened()
+        yield PERSON
+        raise AuthenticationError("refused")
+
+    auth_failed = MagicMock()
+    with patch("custom_components.kestrel.detections.events", stream):
+        await follow(MagicMock(), detections, MagicMock(), auth_failed)
+
+    auth_failed.assert_called_once()
+    assert not detections.connected
+    assert detections.active == {}
