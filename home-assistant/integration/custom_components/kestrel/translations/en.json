@@ -80,6 +80,9 @@
       "animal": {
         "name": "Animal"
       },
+      "alarm_input": {
+        "name": "Alarm input"
+      },
       "signal": {
         "name": "Signal"
       },
@@ -126,6 +129,39 @@
               "vehicle": "Vehicle",
               "animal": "Animal"
             }
+          },
+          "camera": {
+            "name": "Camera"
+          },
+          "time": {
+            "name": "Time"
+          },
+          "received_at": {
+            "name": "Received at"
+          }
+        }
+      },
+      "alert": {
+        "name": "Alert",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "video_loss": "Video loss",
+              "alarm_input": "Alarm input",
+              "disk_alarm": "Disk alarm",
+              "recording_status": "Recording status",
+              "disk_status": "Disk status",
+              "other": "Other"
+            }
+          },
+          "camera": {
+            "name": "Camera"
+          },
+          "time": {
+            "name": "Time"
+          },
+          "received_at": {
+            "name": "Received at"
           }
         }
       }

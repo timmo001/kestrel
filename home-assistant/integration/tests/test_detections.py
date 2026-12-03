@@ -2,12 +2,14 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
+from dataclasses import replace
 from unittest.mock import MagicMock, patch
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from kestrelconnector import CameraEvent, KestrelConnectionError
 
-from custom_components.kestrel.detections import Detections, follow
+from custom_components.kestrel.detections import Detections, follow, signal_event
 
 PERSON = CameraEvent(
     source="swann",
@@ -17,6 +19,30 @@ PERSON = CameraEvent(
     time=None,
     received_at="2026-12-03T20:00:00Z",
 )
+
+
+async def test_alarm_input_is_sensed_and_other_kinds_are_passed_on(
+    hass: HomeAssistant,
+) -> None:
+    """An alarm input gets a sensor like a detection; a disk alarm, with no camera, is only passed on."""
+    detections = Detections(hass, "entry")
+    detections.connected = True
+    passed: list[CameraEvent | None] = []
+
+    @callback
+    def seen(event: CameraEvent | None) -> None:
+        passed.append(event)
+
+    async_dispatcher_connect(hass, signal_event("entry"), seen)
+
+    alarm = replace(PERSON, kind="alarm input")
+    disk = replace(PERSON, camera=None, kind="disk alarm")
+    detections.handle(alarm)
+    detections.handle(disk)
+
+    assert detections.kinds_of("swann/1") == ["motion", "alarm input"]
+    assert detections.active == {("swann/1", "alarm input"): True}
+    assert passed == [alarm, disk]
 
 
 async def test_a_dropped_stream_forgets_what_was_seen(hass: HomeAssistant) -> None:

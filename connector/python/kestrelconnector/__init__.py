@@ -13,6 +13,7 @@ from .exceptions import (
 )
 from .models import (
     DETECTIONS,
+    EVENT_KINDS,
     PICTURE_SETTINGS,
     Attention,
     Camera,
@@ -44,6 +45,7 @@ from .webrtc import WebRtcSession
 __all__ = [
     "DEFAULT_PORT",
     "DETECTIONS",
+    "EVENT_KINDS",
     "PICTURE_SETTINGS",
     "Attention",
     "AuthenticationError",

@@ -296,6 +296,17 @@ class Attention:
 DETECTIONS = ("motion", "PIR", "person", "vehicle", "animal")
 """The kinds of event that say something was seen, which start and end."""
 
+EVENT_KINDS = (
+    *DETECTIONS,
+    "video loss",
+    "alarm input",
+    "disk alarm",
+    "recording status",
+    "disk status",
+    "other",
+)
+"""Every kind of event a source reports. Disk events name no camera."""
+
 
 @dataclass(frozen=True, slots=True)
 class CameraEvent:

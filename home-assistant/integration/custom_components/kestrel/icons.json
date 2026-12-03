@@ -25,6 +25,12 @@
           "on": "mdi:paw"
         }
       },
+      "alarm_input": {
+        "default": "mdi:alarm-light-off-outline",
+        "state": {
+          "on": "mdi:alarm-light"
+        }
+      },
       "signal": {
         "default": "mdi:video-off-outline",
         "state": {
@@ -46,6 +52,9 @@
     "event": {
       "detection": {
         "default": "mdi:cctv"
+      },
+      "alert": {
+        "default": "mdi:alert-outline"
       }
     },
     "number": {

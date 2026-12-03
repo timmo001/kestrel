@@ -1,8 +1,9 @@
 """Follows the server's live events, for the detection sensors and event entities.
 
 Each camera's motion is always tracked. The API doesn't say which other
-kinds a camera reports, so PIR, person, vehicle and animal are added the
-first time one arrives, and remembered so they come back after a restart.
+kinds a camera reports, so PIR, person, vehicle, animal and its alarm input
+are added the first time one arrives, and remembered so they come back after
+a restart. Every event, of any kind, is passed on for the event entities.
 """
 
 import asyncio
@@ -23,6 +24,9 @@ from kestrelconnector import (
 from .const import DOMAIN, EVENTS_RETRY, LOGGER
 
 STORAGE_VERSION = 1
+
+SENSED = (*DETECTIONS, "alarm input")
+"""The kinds a camera gets a sensor for, which start and end."""
 
 
 def signal_event(entry_id: str) -> str:
@@ -57,25 +61,29 @@ class Detections:
     def kinds_of(self, camera: str) -> list[str]:
         """Return the kinds a camera has, motion first, in the order they're listed."""
         seen = self.kinds.get(camera, set())
-        return [kind for kind in DETECTIONS if kind == "motion" or kind in seen]
+        return [kind for kind in SENSED if kind == "motion" or kind in seen]
 
     @callback
     def handle(self, event: CameraEvent) -> None:
         """Take one live event."""
-        if event.camera is None or event.kind not in DETECTIONS:
-            return
-        if event.active is not None:
-            self.active[(event.camera, event.kind)] = event.active
-        seen = self.kinds.setdefault(event.camera, set())
-        if event.kind != "motion" and event.kind not in seen:
-            seen.add(event.kind)
-            self._store.async_delay_save(
-                lambda: {camera: sorted(kinds) for camera, kinds in self.kinds.items()},
-                5,
-            )
-            async_dispatcher_send(
-                self._hass, signal_new_kind(self._entry_id), event.camera, event.kind
-            )
+        if event.camera is not None and event.kind in SENSED:
+            if event.active is not None:
+                self.active[(event.camera, event.kind)] = event.active
+            seen = self.kinds.setdefault(event.camera, set())
+            if event.kind != "motion" and event.kind not in seen:
+                seen.add(event.kind)
+                self._store.async_delay_save(
+                    lambda: {
+                        camera: sorted(kinds) for camera, kinds in self.kinds.items()
+                    },
+                    5,
+                )
+                async_dispatcher_send(
+                    self._hass,
+                    signal_new_kind(self._entry_id),
+                    event.camera,
+                    event.kind,
+                )
         async_dispatcher_send(self._hass, signal_event(self._entry_id), event)
 
     @callback

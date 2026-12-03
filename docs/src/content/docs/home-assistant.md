@@ -44,27 +44,30 @@ repair when the server is older than it needs.
 The server is a device, each source a device under it, and each camera a
 device under its source.
 
-| Entity                                                       | What it is                                                          |
-| ------------------------------------------------------------ | ------------------------------------------------------------------- |
-| Camera                                                       | Each camera, or each lens of a camera with two, such as a TrackMix  |
-| Motion, PIR, Person, Vehicle, Animal                         | What a camera sees now, from the server's live events               |
-| Detection                                                    | An event entity, fired as each of those starts                      |
-| Signal                                                       | Whether a camera has a picture                                      |
-| Connected                                                    | Whether the server is connected to a source                         |
-| Storage                                                      | Whether a source's disks are all right, with each disk's state      |
-| Needs attention                                              | On while anything needs you, with what                              |
-| Preset, Zoom, Go home, Stop moving, Tracking                 | A moving camera's controls                                          |
-| Hue, Brightness and the rest, Reset picture                  | A camera's picture settings                                         |
-| Enabled                                                      | Whether a camera is on in Kestrel                                   |
-| Clip uploads                                                 | Whether a source's cameras send their clips to Kestrel              |
-| Memory used, CPU used, Recordings disk free, Recordings size | How much of the machine Kestrel uses                                |
-| A sensor per job                                             | What each of the server's jobs is doing, such as recording a camera |
+| Entity                                                       | What it is                                                                                           |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Camera                                                       | Each camera, or each lens of a camera with two, such as a TrackMix                                   |
+| Motion, PIR, Person, Vehicle, Animal, Alarm input            | What a camera sees now, or its alarm input, from live events                                         |
+| Detection                                                    | An event entity, fired as each detection starts                                                      |
+| Alert                                                        | A source's event entity, fired as video loss, an alarm input, or a disk or recording report comes in |
+| Signal                                                       | Whether a camera has a picture                                                                       |
+| Connected                                                    | Whether the server is connected to a source                                                          |
+| Storage                                                      | Whether a source's disks are all right, with each disk's state                                       |
+| Needs attention                                              | On while anything needs you, with what                                                               |
+| Preset, Zoom, Go home, Stop moving, Tracking                 | A moving camera's controls                                                                           |
+| Hue, Brightness and the rest, Reset picture                  | A camera's picture settings                                                                          |
+| Enabled                                                      | Whether a camera is on in Kestrel                                                                    |
+| Clip uploads                                                 | Whether a source's cameras send their clips to Kestrel                                               |
+| Memory used, CPU used, Recordings disk free, Recordings size | How much of the machine Kestrel uses                                                                 |
+| A sensor per job                                             | What each of the server's jobs is doing, such as recording a camera                                  |
 
-Motion shows for every camera with events. The other detections show the
-first time a camera reports one, since a source doesn't say which it has,
-and stay after a restart. While the server's live events are cut off, the
-detections and Detection are unavailable, since an end may be missed, and
-start again from what the server says once they're back.
+Motion shows for every camera with events. The other detections and the
+alarm input show the first time a camera reports one, since a source
+doesn't say which it has, and stay after a restart. Alert shows for each
+source with a camera that has events, and names the camera in the event
+where there is one; disk reports don't. While the server's live events are
+cut off, the detections, Detection and Alert are unavailable, since an end
+may be missed, and start again from what the server says once they're back.
 
 The **Move camera** action, `kestrel.ptz_move`, turns a camera that pans or
 tilts for a number of seconds, then stops it.

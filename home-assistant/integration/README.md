@@ -3,7 +3,7 @@
 Brings your [Kestrel](https://kestrel.timmo.dev) server's cameras into Home Assistant: live video, what each camera sees, its controls, and its recordings.
 
 - **Cameras:** each camera, or each lens of one with two, with live video over WebRTC straight from Kestrel, a stream Home Assistant can record, and stills.
-- **Detections:** motion, PIR, person, vehicle and animal sensors for each camera, as they happen, and an event entity for automations.
+- **Detections:** motion, PIR, person, vehicle, animal and alarm input sensors for each camera, as they happen, an event entity per camera for automations, and an alert event entity per source for video loss, alarm inputs and disk and recording reports.
 - **Controls:** presets, zoom, home, stop and tracking for cameras that move, and picture settings such as brightness.
 - **Switches:** turn a camera on or off in Kestrel, and turn on clips that cameras send to Kestrel themselves.
 - **Recordings:** every camera's recordings in the media browser, played from Kestrel.
@@ -34,7 +34,7 @@ This repository is published from [timmo001/kestrel](https://github.com/timmo001
 
 Each camera is a device under its source, such as a recorder, and each source is under the Kestrel server. Live video plays over WebRTC. Home Assistant's stream, which recording and the record action use, comes over RTSP on port 7383 of the server, signed in as Home Assistant, so that port needs to be open to Home Assistant.
 
-Motion appears for every camera that reports events. PIR, person, vehicle and animal sensors appear the first time a camera reports one, and stay after a restart. While Kestrel's live events are cut off, the detections are unavailable, since the end of one may be missed.
+Motion appears for every camera that reports events. PIR, person, vehicle, animal and alarm input sensors appear the first time a camera reports one, and stay after a restart. While Kestrel's live events are cut off, the detections are unavailable, since the end of one may be missed.
 
 The **Kestrel: Move camera** action turns a camera that pans or tilts for a number of seconds, then stops it.
 
