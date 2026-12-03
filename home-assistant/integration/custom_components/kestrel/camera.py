@@ -17,7 +17,7 @@ from homeassistant.components.camera import (
     WebRTCSendMessage,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from kestrelconnector import (
     Camera,
@@ -214,7 +214,7 @@ class KestrelCamera(KestrelCameraEntity[KestrelCoordinator], CameraEntity):
             or camera.ptz is None
             or not (camera.ptz.pan or camera.ptz.tilt)
         ):
-            raise HomeAssistantError(
+            raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="cannot_move"
             )
         client = self.coordinator.client

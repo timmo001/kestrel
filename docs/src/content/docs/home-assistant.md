@@ -72,7 +72,23 @@ cut off, the detections, Detection and Alert are unavailable, since an end
 may be missed, and start again from what the server says once they're back.
 
 The **Move camera** action, `kestrel.ptz_move`, turns a camera that pans or
-tilts for a number of seconds, then stops it.
+tilts for a number of seconds, then stops it. It fails on a camera that
+can't pan or tilt.
+
+| Field   | What it is                                                    | Default |
+| ------- | ------------------------------------------------------------- | ------- |
+| Pan     | How fast to turn, from -1, left at full speed, to 1, right    | 0       |
+| Tilt    | How fast to tilt, from -1, up at full speed, to 1, down       | 0       |
+| Seconds | How long to move for, from 0.1 to 60, before the camera stops | 1       |
+
+```yaml
+action: kestrel.ptz_move
+target:
+  entity_id: camera.driveway
+data:
+  pan: 0.5
+  seconds: 2
+```
 
 ## Live video
 
@@ -88,3 +104,12 @@ has them, else a frame of its small stream.
 Every camera's recordings are under **Media > Kestrel**, by camera and day,
 for this month and the two before. They play from the server, through Home
 Assistant, so they need no shared folder.
+
+## Removing
+
+Remove the integration in Home Assistant under **Settings > Devices &
+services > Kestrel**: open the server's menu and select **Delete**. That
+leaves Home Assistant paired in Kestrel, so remove it there too, under
+**Settings > Devices** in Kestrel. With the Home Assistant app, the server
+offers itself again until the app is removed. To remove the integration's
+files, uninstall Kestrel in the Marketplace and restart Home Assistant.
