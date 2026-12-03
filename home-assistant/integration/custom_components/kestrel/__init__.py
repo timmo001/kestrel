@@ -16,14 +16,14 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 from kestrelconnector import KestrelClient, KestrelError
 
-from .const import CONF_DEVICE, DOMAIN, MIN_SERVER_VERSION
+from .const import CONF_DEVICE, DOMAIN, MANUFACTURER, MIN_SERVER_VERSION
 from .coordinator import (
     KestrelActivityCoordinator,
     KestrelControlsCoordinator,
     KestrelCoordinator,
 )
 from .detections import Detections, follow
-from .entity import SourceFacts, source_facts
+from .entity import source_facts
 from .services import async_setup_services
 from .views import KestrelVideoView
 
@@ -139,7 +139,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KestrelConfigEntry) -> b
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, server.id)},
-        manufacturer="Kestrel",
+        manufacturer=MANUFACTURER,
         name=server.name,
         sw_version=server.version,
         configuration_url=entry.data[CONF_URL],
@@ -248,16 +248,17 @@ def _link_devices(hass: HomeAssistant, entry: KestrelConfigEntry) -> None:
         ):
             registry.async_update_device(child.id, via_device_id=parent.id)
 
-    described: list[tuple[str, SourceFacts]] = [
-        (server, SourceFacts(sw_version=state.server.version))
-    ]
-    described += [
-        (f"{server}_{source.id}", source_facts(coordinator, source))
-        for source in state.sources.values()
-    ]
-    for key, facts in described:
-        if (device := device_of(key)) is not None:
-            registry.async_update_device(device.id, **facts)
+    if (device := device_of(server)) is not None:
+        registry.async_update_device(device.id, sw_version=state.server.version)
+    # Earlier versions named Kestrel as the maker of every source and camera
+    for source in state.sources.values():
+        if (device := device_of(f"{server}_{source.id}")) is not None:
+            registry.async_update_device(
+                device.id, manufacturer=None, **source_facts(coordinator, source)
+            )
+    for camera in state.cameras.values():
+        if (device := device_of(f"{server}_{camera.id}")) is not None:
+            registry.async_update_device(device.id, manufacturer=None)
 
 
 async def async_remove_config_entry_device(

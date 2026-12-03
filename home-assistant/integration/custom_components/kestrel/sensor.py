@@ -113,12 +113,14 @@ async def async_setup_entry(
 class StorageSensor(KestrelSourceEntity[KestrelCoordinator], SensorEntity):
     """A source's storage: how many of its disks are fine, with each disk's state."""
 
+    _attr_device_class = SensorDeviceClass.ENUM
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_translation_key = "storage"
 
     def __init__(self, coordinator: KestrelCoordinator, source: SourceInfo) -> None:
         """Follow a source's disks."""
         super().__init__(coordinator, coordinator, source, "storage")
+        self._attr_options = ["ok", "problem"]
 
     @property
     @override

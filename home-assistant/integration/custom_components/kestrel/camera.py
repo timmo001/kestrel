@@ -38,6 +38,9 @@ PARALLEL_UPDATES = 0
 MOVE_EVERY = 0.5
 """How often a move is sent again while it lasts: the camera stops a second after the last."""
 
+VIEW_NAMES = {"Main": "main", "Telephoto": "telephoto", "Wide": "wide"}
+"""The translation keys of the view names the server gives; any other keeps the server's name."""
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -58,8 +61,6 @@ async def async_setup_entry(
 class KestrelCamera(KestrelCameraEntity[KestrelCoordinator], CameraEntity):
     """A camera's picture."""
 
-    _attr_brand = "Kestrel"
-
     def __init__(
         self, coordinator: KestrelCoordinator, camera: Camera, view: CameraView | None
     ) -> None:
@@ -70,6 +71,8 @@ class KestrelCamera(KestrelCameraEntity[KestrelCoordinator], CameraEntity):
         self._view = view.key if view is not None else None
         if view is None:
             self._attr_name = None
+        elif view.name in VIEW_NAMES:
+            self._attr_translation_key = VIEW_NAMES[view.name]
         else:
             self._attr_name = view.name
         self._sessions: dict[str, WebRtcSession] = {}

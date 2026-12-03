@@ -17,7 +17,7 @@ from homeassistant.helpers.update_coordinator import (
 )
 from kestrelconnector import Camera, SourceInfo
 
-from .const import DOMAIN, MANUFACTURER
+from .const import DOMAIN
 from .coordinator import KestrelCoordinator
 
 
@@ -26,38 +26,34 @@ def server_device(coordinator: KestrelCoordinator) -> DeviceInfo:
     return DeviceInfo(identifiers={(DOMAIN, coordinator.data.server.id)})
 
 
-class SourceFacts(TypedDict, total=False):
-    """A source's model, firmware and hardware, as its device shows them."""
+class SourceFacts(TypedDict):
+    """A source's model, firmware and hardware, as its device shows them, or none where it doesn't say."""
 
-    model: str
-    sw_version: str
-    hw_version: str
+    model: str | None
+    sw_version: str | None
+    hw_version: str | None
 
 
 def source_facts(coordinator: KestrelCoordinator, source: SourceInfo) -> SourceFacts:
-    """Return what a source's details say of its model, firmware and hardware, where they say.
-
-    Without a model of its own, its model is its kind, such as `raysharp`.
-    """
+    """Return what a source's details say of its model, firmware and hardware."""
     details = coordinator.data.details.get(source.id)
     facts = details.facts if details is not None else {}
-    found = SourceFacts()
-    if model := facts.get("Model", source.kind):
-        found["model"] = model
-    if firmware := facts.get("Firmware"):
-        found["sw_version"] = firmware
-    if hardware := facts.get("Hardware"):
-        found["hw_version"] = hardware
-    return found
+    return SourceFacts(
+        model=facts.get("Model") or None,
+        sw_version=facts.get("Firmware") or None,
+        hw_version=facts.get("Hardware") or None,
+    )
 
 
 def source_device(coordinator: KestrelCoordinator, source: SourceInfo) -> DeviceInfo:
-    """Return a source's device, such as a recorder, under the server."""
+    """Return a source's device, such as a recorder, under the server.
+
+    The server doesn't say who made a source or camera, so their devices name no maker.
+    """
     server = coordinator.data.server.id
     return DeviceInfo(
         identifiers={(DOMAIN, f"{server}_{source.id}")},
         name=source.name,
-        manufacturer=MANUFACTURER,
         **source_facts(coordinator, source),
     )
 
@@ -68,7 +64,6 @@ def camera_device(coordinator: KestrelCoordinator, camera: Camera) -> DeviceInfo
     return DeviceInfo(
         identifiers={(DOMAIN, f"{server}_{camera.id}")},
         name=camera.title,
-        manufacturer=MANUFACTURER,
     )
 
 

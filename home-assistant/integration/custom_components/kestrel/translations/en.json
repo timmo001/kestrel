@@ -117,6 +117,17 @@
         "name": "Reset picture"
       }
     },
+    "camera": {
+      "main": {
+        "name": "Main"
+      },
+      "telephoto": {
+        "name": "Telephoto"
+      },
+      "wide": {
+        "name": "Wide"
+      }
+    },
     "event": {
       "detection": {
         "name": "Detection",

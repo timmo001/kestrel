@@ -91,6 +91,38 @@ async def test_devices(
     )
     assert source.via_device_id == server.id
     assert camera.via_device_id == source.id
+    assert server.manufacturer == "Kestrel"
+    assert source.manufacturer is None
+    assert camera.manufacturer is None
+
+
+async def test_devices_from_earlier_versions_lose_kestrel_as_maker(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """Sources and cameras that earlier versions said Kestrel made, with a source's kind as its model, lose both."""
+    config_entry.add_to_hass(hass)
+    for key in ("hub", "hub/1"):
+        device_registry.async_get_or_create(
+            config_entry_id=config_entry.entry_id,
+            identifiers={(DOMAIN, f"{SERVER.id}_{key}")},
+            manufacturer="Kestrel",
+            model="reolink",
+        )
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    source = device_registry.async_get_device_by_identifier(
+        (DOMAIN, f"{SERVER.id}_hub"), config_entry.entry_id
+    )
+    camera = device_registry.async_get_device_by_identifier(
+        (DOMAIN, f"{SERVER.id}_hub/1"), config_entry.entry_id
+    )
+    assert source is not None
+    assert camera is not None
+    assert (source.manufacturer, source.model) == (None, "Home Hub")
+    assert camera.manufacturer is None
 
 
 async def test_parts_that_fail_dont_stop_setup(
