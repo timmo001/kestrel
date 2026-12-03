@@ -19,3 +19,10 @@ packages/desktop/.cottontail-tmp/
 packages/desktop/build/
 packages/desktop/artifacts/
 packages/desktop/vendor/
+# The Python connector's environment and build output
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+connector/python/build/
+connector/python/*.egg-info/

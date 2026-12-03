@@ -23,6 +23,7 @@ on:
       - Dockerfile
       - home-assistant/**
       - bun.lock
+      - connector/**
       - docs/**
       - mise.lock
       - mise.toml
@@ -334,6 +335,63 @@ jobs:
       repository: timmo001/home-assistant-apps
     secrets:
       token: ${{ secrets.RELEASE_COMMIT_TOKEN }}
+
+  # kestrel-connector, the Python library the Home Assistant integration
+  # talks to the server with. Its version is the release's tag; the code
+  # keeps 0.0.0.
+  build-connector-python:
+    name: Build Python connector
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up mise
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Set the version
+        working-directory: connector/python
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: uv version --frozen "$VERSION"
+
+      - name: Build the sdist and wheel
+        run: mise run build:connector
+
+      - name: Check the sdist and wheel
+        working-directory: connector/python
+        run: uvx twine check dist/*
+
+      - name: Upload the sdist and wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: kestrel-connector
+          path: |
+            connector/python/dist/*.whl
+            connector/python/dist/*.tar.gz
+          if-no-files-found: error
+
+  # Through PyPI's trusted publishing, so no token is kept here
+  publish-connector-python:
+    name: Publish Python connector to PyPI
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    needs: build-connector-python
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Download the sdist and wheel
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kestrel-connector
+          path: dist/
+
+      - name: Publish to PyPI
+        # release/v1
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33
 
   # The kestrel-nvr archives are what mise, aqua, Arch and the container are
   # made from; the Setup files install the app themselves
