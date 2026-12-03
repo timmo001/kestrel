@@ -74,9 +74,10 @@ const keepBy = <K, A, E>(
 const keepRecordings = (recordings: SourceRecordings) =>
   Effect.all([
     keepBy(
-      recordings.days,
+      (key: { readonly month: string; readonly camera?: CameraId }) =>
+        recordings.days(key.month, key.camera),
       64,
-      (month: string, dayAgo) => month < dayAgo.slice(0, 7),
+      (key, dayAgo) => key.month < dayAgo.slice(0, 7),
     ),
     keepBy(
       (key: { readonly camera: CameraId; readonly date: string }) =>
@@ -87,7 +88,8 @@ const keepRecordings = (recordings: SourceRecordings) =>
   ]).pipe(
     Effect.map(([days, list]): SourceRecordings => ({
       ...recordings,
-      days,
+      days: (month, camera) =>
+        days(camera === undefined ? { month } : { month, camera }),
       list: (camera, date) => list({ camera, date }),
     })),
   );

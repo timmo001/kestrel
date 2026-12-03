@@ -273,13 +273,17 @@ class KestrelClient:
         """A JPEG of a live stream now, by its go2rtc name, such as `swann_1_sub`."""
         return await self._bytes("/go2rtc/api/frame.jpeg", {"src": stream})
 
-    async def days(self, month: str) -> list[RecordedDay]:
-        """The days with recordings on any camera in a month, such as `2026-11`."""
+    async def days(self, month: str, camera: str | None = None) -> list[RecordedDay]:
+        """The days with recordings in a month, such as `2026-11`, on any camera or on one.
+
+        Older servers ignore `camera`, and list every camera's days.
+        """
+        params = (
+            {"month": month} if camera is None else {"month": month, "camera": camera}
+        )
         return [
             RecordedDay.from_dict(each)
-            for each in await self._json(
-                "GET", "/api/recordings/days", params={"month": month}
-            )
+            for each in await self._json("GET", "/api/recordings/days", params=params)
         ]
 
     async def recordings(self, camera: str, date: str) -> list[Recording]:

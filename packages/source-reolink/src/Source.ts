@@ -1224,12 +1224,16 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
     );
 
   const listing = {
-    days: Effect.fnUntraced(function* (month) {
+    days: Effect.fnUntraced(function* (month, camera) {
       const device = yield* opened;
       const [year = 0, mon = 0] = month.split("-").map(Number);
       const last = new Date(Date.UTC(year, mon, 0)).getUTCDate();
 
-      const found = yield* Effect.forEach(device.channels, (channel) =>
+      const channels = device.channels.filter(
+        (channel) => camera === undefined || cameraOf(channel) === camera,
+      );
+
+      const found = yield* Effect.forEach(channels, (channel) =>
         search(
           channel,
           1,

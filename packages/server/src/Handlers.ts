@@ -287,7 +287,9 @@ const RecordingsHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const library = yield* Library;
 
-    return handlers.handle("days", ({ query }) => library.days(query.month));
+    return handlers.handle("days", ({ query }) =>
+      library.days(query.month, query.camera),
+    );
   }),
 );
 

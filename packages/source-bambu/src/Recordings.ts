@@ -291,13 +291,18 @@ export const printerRecordings = Effect.fnUntraced(function* (
     }).pipe(Effect.mapError(handOver), Effect.provideContext(context));
 
   const recordings: SourceRecordings = {
-    days: (month) =>
+    days: (month, camera) =>
       files.pipe(
         Effect.map((all) => {
           const byDate = new Map<string, Set<RecordingReason>>();
+          const only = camera === undefined ? undefined : kindOf(camera);
+
+          if (camera !== undefined && only === undefined) return [];
 
           for (const file of all) {
             if (!file.begin.startsWith(`${month}-`)) continue;
+
+            if (only !== undefined && file.kind !== only) continue;
 
             const date = file.begin.slice(0, 10);
             const reasons = byDate.get(date) ?? new Set();

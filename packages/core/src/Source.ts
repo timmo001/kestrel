@@ -186,9 +186,13 @@ export interface Pace {
 
 /** Recordings, for a source that keeps them. */
 export interface SourceRecordings {
-  /** Days with recordings on any of its cameras in a month, such as `2026-11`. */
+  /**
+   * Days with recordings in a month, such as `2026-11`, on any of its
+   * cameras, or on one. None for a camera that isn't its own.
+   */
   readonly days: (
     month: string,
+    camera?: CameraId,
   ) => Effect.Effect<Array<RecordedDay>, SourceUnavailable>;
   /** A camera's recordings on one day, such as `2026-11-11`. */
   readonly list: (

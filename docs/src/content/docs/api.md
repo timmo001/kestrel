@@ -30,7 +30,7 @@ recorder's channel 3, and its routes take the two as path segments.
 | `POST /api/cameras/:source/:camera/ptz`              | Moves it, zooms it, or changes its presets, home or tracking; see below       |
 | `GET /api/cameras/:source/:camera/picture`           | Its hue, brightness, contrast, saturation and sharpness, each from 0 to 1     |
 | `POST /api/cameras/:source/:camera/picture`          | Changes them, or puts back its defaults; see below                            |
-| `GET /api/recordings/days?month=…`                   | The days with recordings on any camera in a month                             |
+| `GET /api/recordings/days?month=…&camera=…`          | The days with recordings in a month, on any camera or on the one given        |
 | `GET /api/events/`                                   | The last 200 events from each source, newest first                            |
 | `GET /api/events/live`                               | Events as server-sent events                                                  |
 | `GET /api/health`                                    | 204 while the server is up                                                    |

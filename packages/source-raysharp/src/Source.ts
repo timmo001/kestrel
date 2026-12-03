@@ -557,17 +557,25 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
       ),
     ),
     recordings: {
-      days: (month) =>
+      days: (month, camera) =>
         opened.pipe(
-          Effect.flatMap((open) =>
-            open
-              .recordedDays({
-                channels: channelsOf(open),
-                begin: `${month}-01T00:00:00`,
-                end: `${month}-${lastDay(month)}T23:59:59`,
-              })
-              .pipe(Effect.mapError(unavailable)),
-          ),
+          Effect.flatMap((open) => {
+            const channels = channelsOf(open).filter(
+              (channel) =>
+                camera === undefined ||
+                cameraId(id, String(channel)) === camera,
+            );
+
+            return channels.length === 0
+              ? Effect.succeed([])
+              : open
+                  .recordedDays({
+                    channels,
+                    begin: `${month}-01T00:00:00`,
+                    end: `${month}-${lastDay(month)}T23:59:59`,
+                  })
+                  .pipe(Effect.mapError(unavailable));
+          }),
         ),
       list: Effect.fnUntraced(function* (camera, date) {
         const open = yield* opened;

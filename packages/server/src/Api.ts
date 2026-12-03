@@ -11,6 +11,7 @@ import {
   Attention,
   Camera,
   CameraEvent,
+  CameraId,
   CameraKey,
   Details,
   InvalidSettings,
@@ -224,9 +225,9 @@ export class CamerasGroup extends HttpApiGroup.make("cameras")
 
 export class RecordingsGroup extends HttpApiGroup.make("recordings")
   .add(
-    /** Days with recordings on any camera in a month. */
+    /** Days with recordings in a month, on any camera or on one. */
     HttpApiEndpoint.get("days", "/days", {
-      query: { month: LocalMonth },
+      query: { month: LocalMonth, camera: Schema.optional(CameraId) },
       success: Schema.Array(RecordedDay),
       error: SourceUnavailable,
     }),

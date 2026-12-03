@@ -106,8 +106,11 @@ export class Library extends Context.Service<
   {
     /** The cameras with recordings, by id. */
     readonly cameras: Effect.Effect<ReadonlyArray<string>>;
-    /** Days with recordings on any camera in a month, such as `2026-11`. */
-    readonly days: (month: string) => Effect.Effect<Array<RecordedDay>>;
+    /** Days with recordings in a month, such as `2026-11`, on any camera or on one. */
+    readonly days: (
+      month: string,
+      camera?: CameraId,
+    ) => Effect.Effect<Array<RecordedDay>>;
     /** A camera's recordings on one day, such as `2026-11-12`. */
     readonly list: (
       camera: CameraId,
@@ -190,19 +193,30 @@ export class Library extends Context.Service<
           Effect.orElseSucceed((): SourceRecordings | undefined => undefined),
         );
 
-      const days = (month: string) =>
+      const days = (month: string, camera?: CameraId) =>
         Effect.gen(function* () {
           const root = yield* folder;
 
-          const lists = yield* Effect.forEach(yield* localCameras, (key) =>
+          const local = (yield* localCameras).filter(
+            (key) => camera === undefined || key === camera,
+          );
+
+          const lists = yield* Effect.forEach(local, (key) =>
             Nvr.Library.days(root, key, month).pipe(
               Effect.orElseSucceed(() => []),
             ),
           );
 
+          const from =
+            camera === undefined
+              ? (yield* keeping).map(({ recordings }) => recordings)
+              : [yield* remoteOf(camera)].flatMap((recordings) =>
+                  recordings === undefined ? [] : [recordings],
+                );
+
           const remote = yield* Effect.forEach(
-            yield* keeping,
-            ({ recordings }) => orNone(recordings.days(month)),
+            from,
+            (recordings) => orNone(recordings.days(month, camera)),
             { concurrency: "unbounded" },
           );
 

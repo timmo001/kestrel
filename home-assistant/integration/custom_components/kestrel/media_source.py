@@ -1,7 +1,7 @@
 """Each camera's recordings in Home Assistant's media browser, from the server rather than a shared folder.
 
 It browses by server, camera, day and recording. The days come from the
-server's list of days with recordings this month and the two before.
+server's list of days that camera recorded this month and the two before.
 """
 
 from datetime import date, timedelta
@@ -165,7 +165,8 @@ class KestrelMediaSource(MediaSource):
         for month in _months(dt_util.now().date()):
             days.extend(
                 sorted(
-                    (day.date for day in await data.client.days(month)), reverse=True
+                    (day.date for day in await data.client.days(month, camera_id)),
+                    reverse=True,
                 )
             )
         return self._folder(
