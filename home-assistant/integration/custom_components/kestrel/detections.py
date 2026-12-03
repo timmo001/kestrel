@@ -47,6 +47,7 @@ class Detections:
         )
         self.active: dict[tuple[str, str], bool] = {}
         self.kinds: dict[str, set[str]] = {}
+        self.connected = False
 
     async def async_load(self) -> None:
         """Read the kinds each camera has reported before."""
@@ -78,9 +79,23 @@ class Detections:
         async_dispatcher_send(self._hass, signal_event(self._entry_id), event)
 
     @callback
+    def set_connected(self, connected: bool) -> None:
+        """Take whether live events are coming in.
+
+        Whatever was seen before they dropped can't be trusted, as the end of
+        a detection may have been missed, so it's forgotten.
+        """
+        if connected == self.connected:
+            return
+        self.connected = connected
+        if not connected:
+            self.active.clear()
+        async_dispatcher_send(self._hass, signal_event(self._entry_id), None)
+
+    @callback
     def set_motion(self, camera: str, motion: bool) -> None:
         """Take a camera's motion from its source's details, after a reconnect."""
-        if self.active.get((camera, "motion")) == motion:
+        if not self.connected or self.active.get((camera, "motion")) == motion:
             return
         self.active[(camera, "motion")] = motion
         async_dispatcher_send(self._hass, signal_event(self._entry_id), None)
@@ -92,19 +107,38 @@ async def follow(
     on_connected: Callable[[], None],
     on_auth_failed: Callable[[], None],
 ) -> None:
-    """Follow live events until cancelled, connecting again whenever they drop."""
+    """Follow live events until cancelled, connecting again whenever they drop.
+
+    It logs once when they drop and once when they're back, not on every try.
+    """
+    dropped = False
+
+    @callback
+    def opened() -> None:
+        nonlocal dropped
+        if dropped:
+            LOGGER.info("Live events from Kestrel are back")
+            dropped = False
+        detections.set_connected(True)
+        on_connected()
+
     attempt = 0
     while True:
         try:
-            stream = events(client)
-            on_connected()
-            async for event in stream:
+            async for event in events(client, opened):
                 attempt = 0
                 detections.handle(event)
         except AuthenticationError:
+            detections.set_connected(False)
             on_auth_failed()
             return
         except KestrelError as error:
             LOGGER.debug("Live events from Kestrel stopped: %s", error)
+        if detections.connected:
+            LOGGER.info(
+                "Live events from Kestrel stopped, so its detections are unavailable until they're back"
+            )
+            dropped = True
+        detections.set_connected(False)
         await asyncio.sleep(EVENTS_RETRY[min(attempt, len(EVENTS_RETRY) - 1)])
         attempt += 1

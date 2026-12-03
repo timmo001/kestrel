@@ -95,6 +95,11 @@ class DetectionSensor(KestrelCameraEntity[KestrelCoordinator], BinarySensorEntit
         self._attr_translation_key = TRANSLATION_KEYS[kind]
 
     @property
+    def available(self) -> bool:
+        """Whether the camera is there and live events are coming in."""
+        return super().available and self._detections.connected
+
+    @property
     def is_on(self) -> bool | None:
         """Whether the camera sees it now, or none until it says."""
         return self._detections.active.get((self.camera_id, self._kind))

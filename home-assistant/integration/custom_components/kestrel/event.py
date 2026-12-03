@@ -8,7 +8,7 @@ from kestrelconnector import DETECTIONS, Camera, CameraEvent
 
 from . import KestrelConfigEntry
 from .coordinator import KestrelCoordinator
-from .detections import signal_event
+from .detections import Detections, signal_event
 from .entity import KestrelCameraEntity, add_per_camera
 
 PARALLEL_UPDATES = 0
@@ -20,10 +20,11 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add an event entity for each camera with events."""
-    main = entry.runtime_data.coordinator
+    data = entry.runtime_data
+    main = data.coordinator
 
     def build(camera: Camera) -> list[DetectionEvent]:
-        return [DetectionEvent(main, camera)] if camera.events else []
+        return [DetectionEvent(main, camera, data.detections)] if camera.events else []
 
     entry.async_on_unload(add_per_camera(main, async_add_entities, build))
 
@@ -34,10 +35,18 @@ class DetectionEvent(KestrelCameraEntity[KestrelCoordinator], EventEntity):
     _attr_device_class = EventDeviceClass.MOTION
     _attr_translation_key = "detection"
 
-    def __init__(self, coordinator: KestrelCoordinator, camera: Camera) -> None:
+    def __init__(
+        self, coordinator: KestrelCoordinator, camera: Camera, detections: Detections
+    ) -> None:
         """Follow a camera's detections."""
         super().__init__(coordinator, coordinator, camera, "detection")
+        self._detections = detections
         self._attr_event_types = [kind.lower() for kind in DETECTIONS]
+
+    @property
+    def available(self) -> bool:
+        """Whether the camera is there and live events are coming in."""
+        return super().available and self._detections.connected
 
     async def async_added_to_hass(self) -> None:
         """Follow live events."""
@@ -45,7 +54,10 @@ class DetectionEvent(KestrelCameraEntity[KestrelCoordinator], EventEntity):
 
         @callback
         def happened(event: CameraEvent | None) -> None:
-            if event is None or event.camera != self.camera_id or event.active is False:
+            if event is None:
+                self.async_write_ha_state()
+                return
+            if event.camera != self.camera_id or event.active is False:
                 return
             self._trigger_event(
                 event.kind.lower(),

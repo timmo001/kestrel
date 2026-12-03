@@ -34,7 +34,7 @@ This repository is published from [timmo001/kestrel](https://github.com/timmo001
 
 Each camera is a device under its source, such as a recorder, and each source is under the Kestrel server. Live video plays over WebRTC. Home Assistant's stream, which recording and the record action use, comes over RTSP on port 7383 of the server, signed in as Home Assistant, so that port needs to be open to Home Assistant.
 
-Motion appears for every camera that reports events. PIR, person, vehicle and animal sensors appear the first time a camera reports one, and stay after a restart.
+Motion appears for every camera that reports events. PIR, person, vehicle and animal sensors appear the first time a camera reports one, and stay after a restart. While Kestrel's live events are cut off, the detections are unavailable, since the end of one may be missed.
 
 The **Kestrel: Move camera** action turns a camera that pans or tilts for a number of seconds, then stops it.
 

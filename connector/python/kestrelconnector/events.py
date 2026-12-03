@@ -1,7 +1,7 @@
 """Events as the server sends them, live: `/api/events/live`, read as server-sent events."""
 
 import codecs
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 import json
 
 from aiohttp import ClientError
@@ -37,11 +37,14 @@ class EventReader:
                 self._data.append(line[5:].removeprefix(" "))
 
 
-async def events(client: KestrelClient) -> AsyncIterator[CameraEvent]:
+async def events(
+    client: KestrelClient, opened: Callable[[], None] | None = None
+) -> AsyncIterator[CameraEvent]:
     """Each event as the server receives it, until the connection ends.
 
     It ends, rather than failing, when the server closes the stream, such as
-    when it restarts: connect again to carry on.
+    when it restarts: connect again to carry on. `opened` is called once the
+    stream is open, before any event arrives.
     """
     response = await client.open(
         "GET",
@@ -49,6 +52,8 @@ async def events(client: KestrelClient) -> AsyncIterator[CameraEvent]:
         headers={"Accept": "text/event-stream"},
         timeout=None,
     )
+    if opened is not None:
+        opened()
     reader = EventReader()
     # A character can be split across chunks
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")

@@ -62,7 +62,9 @@ device under its source.
 
 Motion shows for every camera with events. The other detections show the
 first time a camera reports one, since a source doesn't say which it has,
-and stay after a restart.
+and stay after a restart. While the server's live events are cut off, the
+detections and Detection are unavailable, since an end may be missed, and
+start again from what the server says once they're back.
 
 The **Move camera** action, `kestrel.ptz_move`, turns a camera that pans or
 tilts for a number of seconds, then stops it.
