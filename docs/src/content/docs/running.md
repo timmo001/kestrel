@@ -504,7 +504,7 @@ Assistant's backups of the app, as they're copies already.
 | `KESTREL_HOST`             | `::`                             | The address the server listens on; `serve:server` sets `127.0.0.1`  |
 | `KESTREL_PORT`             | `7380`                           | The server's port (`PORT` too, for Pitchfork)                       |
 | `KESTREL_FTP_PORT`         | `7381`                           | The port cameras send their clips to, with data on 7390 to 7399     |
-| `KESTREL_RTSP_PORT`        | `7382`                           | The port paired devices play live streams from over RTSP            |
+| `KESTREL_RTSP_PORT`        | `7383`                           | The port paired devices play live streams from over RTSP            |
 | `KESTREL_GO2RTC_PORT`      | `1984`                           | go2rtc's port                                                       |
 | `KESTREL_GO2RTC_RTSP_PORT` | `1985`                           | go2rtc's RTSP port, on 127.0.0.1 only                               |
 | `KESTREL_GO2RTC`           | `go2rtc`                         | The go2rtc binary; the desktop app uses its own                     |

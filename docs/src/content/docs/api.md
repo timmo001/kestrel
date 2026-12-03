@@ -222,8 +222,8 @@ otherwise, so do the same in other players.
 
 A server listening on the network also serves every stream over RTSP, for
 players that read a stream address, such as Home Assistant's, on
-`KESTREL_RTSP_PORT` (7382 by default):
-`rtsp://<device id>:<token>@<server>:7382/swann_1`. The login is a paired
+`KESTREL_RTSP_PORT` (7383 by default):
+`rtsp://<device id>:<token>@<server>:7383/swann_1`. The login is a paired
 device's id and token, sent with Basic authentication, so removing the
 device stops its streams too. Without a working login, each request is
 answered 401. RTSP sends the login as plain text, as plain HTTP sends a

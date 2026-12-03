@@ -442,7 +442,13 @@ export const layer = (options: ServeOptions) =>
     Layer.merge(Announce.layer(options)),
     Layer.merge(Supervisor.layer(options)),
     Layer.provide(Backups.layer),
-    Layer.provide(Rtsp.layer(options)),
+    Layer.provide(
+      Rtsp.layer({
+        hostname: options.hostname,
+        port: options.port,
+        ingressPort: options.ingressPort,
+      }),
+    ),
     Layer.provide([
       Go2rtc.layer,
       Attention.layer,

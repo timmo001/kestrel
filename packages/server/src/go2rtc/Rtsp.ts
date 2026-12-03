@@ -3,7 +3,7 @@
  * players that read a stream address, such as Home Assistant's. go2rtc's own
  * RTSP server takes one login and lets this machine in without any, so it
  * stays on 127.0.0.1 and this gate stands in front of it, on
- * `KESTREL_RTSP_PORT` (7382 by default). A connection signs in as a paired
+ * `KESTREL_RTSP_PORT` (7383 by default). A connection signs in as a paired
  * device with Basic authentication, the device's id as the username and its
  * token as the password, so unpairing a device closes its streams too. Until
  * one does, each request is answered 401; once one does, the connection is
@@ -156,7 +156,11 @@ export class Rtsp extends Context.Service<
     readonly port: Option.Option<number>;
   }
 >()("@timmo001/kestrel-server/go2rtc/Rtsp") {
-  static readonly layer = (options: { readonly hostname: string }) =>
+  static readonly layer = (options: {
+    readonly hostname: string;
+    readonly port: number;
+    readonly ingressPort?: number | undefined;
+  }) =>
     Layer.effect(
       Rtsp,
       Effect.gen(function* () {
@@ -164,12 +168,21 @@ export class Rtsp extends Context.Service<
           return Rtsp.of({ port: Option.none() });
         }
 
+        const port = yield* Config.Int("KESTREL_RTSP_PORT").pipe(
+          Config.withDefault(7383),
+        );
+
+        // The gate starts first, so it would take the port from the server
+        if (port === options.port || port === options.ingressPort) {
+          yield* Effect.logWarning(
+            `Live streams aren't served over RTSP, as port ${port} is the server's own; set KESTREL_RTSP_PORT to another`,
+          );
+
+          return Rtsp.of({ port: Option.none() });
+        }
+
         const go2rtc = yield* Go2rtc;
         const devices = yield* Devices;
-
-        const port = yield* Config.Int("KESTREL_RTSP_PORT").pipe(
-          Config.withDefault(7382),
-        );
 
         const listening = yield* serve({
           port,
