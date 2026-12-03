@@ -1,10 +1,7 @@
-Moves live streams over RTSP to port 7383, so they no longer clash with a server that uses 7382 for Home Assistant's ingress.
+Picture zoom and steering now use Groundwork 0.55.0's shared zoom and steer helpers, with the same behaviour on Live and Recordings.
 
-## Server
+## Web app
 
-- RTSP is now on port 7383 by default (`KESTREL_RTSP_PORT`). 0.7.0 used 7382, which a server can already be using as its ingress port (`KESTREL_INGRESS_PORT`), and then the server couldn't start.
-- When `KESTREL_RTSP_PORT` is set to the server's own port or its ingress port, the server now leaves RTSP off and says so in its log, rather than failing to start.
-
-## Python connector
-
-- `kestrel-connector`, the Python library the coming Home Assistant integration talks to the server with, is now built with each release, ready for PyPI.
+- Zooming a camera's picture (25% steps to 800%, Fill, Ctrl and the wheel, trackpad pinch, dragging a zoomed picture) now comes from Groundwork's `zoomPicture`. A two-finger pinch on a touch screen zooms the picture too.
+- Dragging to steer a camera in Move mode, the speed curve and the held arrow keys now come from Groundwork's `steerDrag`. A held drag still tells the camera again every half second, so it keeps turning until it's let go.
+- Updated the Groundwork packages to 0.55.0.
