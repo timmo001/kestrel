@@ -5,7 +5,8 @@
  * that saves, renames and clears presets and sets how it goes home and
  * follows what it sees. Out of Move mode its picture is like any other's.
  * In Move mode it turns while a drag on its
- * picture or an arrow on its pad is held, faster the further it's dragged,
+ * picture or an arrow on its pad is held (Groundwork's `steerDrag` does the
+ * steering), faster the further it's dragged,
  * and stops when it's let go; the arrow keys do the same while they're
  * held. Ctrl and the wheel, a pinch, the + and − keys or the slider under
  * the pad zoom its lens where the picture shown is the one it zooms. The
@@ -22,6 +23,11 @@ import {
   type TrackMethod,
   type TrackTarget,
 } from "@timmo001/kestrel-core";
+import {
+  steerDrag,
+  type SteerLine,
+  type Steering as DragSteering,
+} from "@timmo001/groundwork-ui";
 import { call } from "./api.ts";
 import { cameraLabel } from "./cameras.ts";
 import {
@@ -44,15 +50,6 @@ const sendEvery = 200;
 
 /** How often a held drag says again to keep moving, inside the server's second. */
 const keepEvery = 500;
-
-/** How near the middle of a drag counts as still, as a share of full speed. */
-const deadZone = 0.06;
-
-/** How far a drag goes for full speed, as a share of the tile. */
-const fullReach = 0.4;
-
-/** How fast the arrow keys turn a camera, as a share of full speed. */
-const keySpeed = 0.5;
 
 /** How far each step of the lens zoom goes, as a share of its range. */
 const zoomStep = 0.1;
@@ -168,16 +165,6 @@ export interface Steering {
   readonly zoomStep: (by: -1 | 1) => boolean;
 }
 
-/** A drag's offset on one axis as a speed, still near the middle. */
-const speedOf = (offset: number) => {
-  const share = Math.min(1, Math.abs(offset) / fullReach);
-
-  if (share < deadZone) return 0;
-
-  // Slow near the middle, for small moves on a long lens
-  return Math.sign(offset) * ((share - deadZone) / (1 - deadZone)) ** 1.5;
-};
-
 /**
  * A button for the panel, small, or for the tile's controls, as big as the
  * page's own; one with an icon shows only the icon.
@@ -216,10 +203,9 @@ export const steering = (options: SteeringOptions): Steering => {
   /** Whether Move mode is on, for the picked camera. */
   let on = false;
 
-  /** Where it's being told to move, until it's let go. */
-  let wanted: { pan: number; tilt: number } | undefined;
-  let sent: { pan: number; tilt: number; at: number } | undefined;
-  let ticking: ReturnType<typeof setInterval> | undefined;
+  /** The drag and arrow keys' steering, on the picked tile's picture. */
+  let steerer:
+    { readonly surface: HTMLElement; readonly drag: DragSteering } | undefined;
 
   // Commands go one at a time, so a Stop never overtakes the Move before it.
   // A move waiting to go is replaced by a newer one
@@ -281,48 +267,8 @@ export const steering = (options: SteeringOptions): Steering => {
       void flush();
     });
 
-  /** Sends where it's steering when that's changed, or again to keep it going. */
-  const tick = () => {
-    if (wanted === undefined) return;
-
-    const since = sent === undefined ? Infinity : Date.now() - sent.at;
-
-    const changed =
-      sent === undefined ||
-      sent.pan !== wanted.pan ||
-      sent.tilt !== wanted.tilt;
-
-    if ((changed && since >= sendEvery) || since >= keepEvery) {
-      sent = { ...wanted, at: Date.now() };
-      void send(PtzCommand.cases.Move.make(wanted));
-    }
-  };
-
-  const aim = (pan: number, tilt: number) => {
-    const { controls } = current?.tile ?? {};
-
-    wanted = {
-      pan: controls?.pan === true ? pan : 0,
-      tilt: controls?.tilt === true ? tilt : 0,
-    };
-    ticking ??= setInterval(tick, sendEvery / 2);
-    tick();
-  };
-
   /** Stops the camera, if it was told to move. */
-  const halt = () => {
-    clearInterval(ticking);
-    ticking = undefined;
-    wanted = undefined;
-    drag = undefined;
-    held.clear();
-    showDrag();
-
-    if (sent !== undefined) {
-      sent = undefined;
-      void send(PtzCommand.cases.Stop.make({}));
-    }
-  };
+  const halt = () => steerer?.drag.halt();
 
   /**
    * The picked camera's controls, in a panel of their own beside the page's
@@ -554,7 +500,7 @@ export const steering = (options: SteeringOptions): Steering => {
       document.visibilityState !== "visible" ||
       sending ||
       queue.length > 0 ||
-      wanted !== undefined ||
+      steerer?.drag.steering() === true ||
       zoomSlider.matches(":active") ||
       Date.now() - told < readEvery
     ) {
@@ -873,6 +819,8 @@ export const steering = (options: SteeringOptions): Steering => {
     line.remove();
     moveButton.remove();
     sizing.disconnect();
+    steerer?.drag.stop();
+    steerer = undefined;
     panel.close();
     current = undefined;
   };
@@ -903,6 +851,12 @@ export const steering = (options: SteeringOptions): Steering => {
     }
 
     current = { tile, state: current?.state };
+
+    if (steerer?.surface !== tile.figure) {
+      steerer?.drag.stop();
+      steerer = { surface: tile.figure, drag: dragSteering(tile.figure) };
+    }
+
     tile.figure.toggleAttribute("data-steering", on);
     tile.figure.append(line, moveButton);
     sizing.disconnect();
@@ -927,69 +881,43 @@ export const steering = (options: SteeringOptions): Steering => {
     void refresh();
   };
 
-  // A drag from where it's pressed steers that way, faster further out
-  let drag: { x: number; y: number; to: { x: number; y: number } } | undefined;
+  /** Draws a drag's line from where it was pressed, or hides it. */
+  const showLine = (drawn: SteerLine | undefined) => {
+    line.toggleAttribute("data-shown", drawn !== undefined);
 
-  const showDrag = () => {
-    line.toggleAttribute("data-shown", drag !== undefined);
+    if (drawn === undefined) return;
 
-    if (drag === undefined || current === undefined) return;
-
-    const box = current.tile.figure.getBoundingClientRect();
-
-    stroke.setAttribute("x1", String(drag.x - box.left));
-    stroke.setAttribute("y1", String(drag.y - box.top));
-    stroke.setAttribute("x2", String(drag.to.x - box.left));
-    stroke.setAttribute("y2", String(drag.to.y - box.top));
+    stroke.setAttribute("x1", String(drawn.from.x));
+    stroke.setAttribute("y1", String(drawn.from.y));
+    stroke.setAttribute("x2", String(drawn.to.x));
+    stroke.setAttribute("y2", String(drawn.to.y));
   };
 
-  area?.addEventListener("pointerdown", (event) => {
-    if (
-      !on ||
-      current === undefined ||
-      event.button !== 0 ||
-      !event.composedPath().includes(current.tile.figure) ||
-      event
-        .composedPath()
-        .some(
-          (target) =>
-            target instanceof Element && target.matches(".live-inset"),
-        )
-    ) {
-      return;
-    }
+  /**
+   * A drag from where it's pressed steers that way, faster further out, and
+   * the held arrow keys steer together. The server stops a camera that isn't
+   * told again, so a held one says so every `keepEvery`.
+   */
+  function dragSteering(surface: HTMLElement) {
+    return steerDrag(surface, {
+      active: () => on,
+      ignore: ".live-inset",
+      every: sendEvery,
+      keepAlive: keepEvery,
+      onSteer: (pan, tilt) => {
+        const controls = current?.tile.controls;
 
-    const point = { x: event.clientX, y: event.clientY };
-
-    drag = { ...point, to: point };
-    current.tile.figure.setPointerCapture(event.pointerId);
-    showDrag();
-  });
-
-  window.addEventListener("pointermove", (event) => {
-    if (drag === undefined || current === undefined) return;
-
-    const box = current.tile.figure.getBoundingClientRect();
-
-    drag.to = { x: event.clientX, y: event.clientY };
-    showDrag();
-    aim(
-      speedOf((drag.to.x - drag.x) / box.width),
-      speedOf((drag.to.y - drag.y) / box.height),
-    );
-  });
-
-  for (const type of ["pointerup", "pointercancel"]) {
-    window.addEventListener(type, () => {
-      if (drag !== undefined) halt();
+        void send(
+          PtzCommand.cases.Move.make({
+            pan: controls?.pan === true ? pan : 0,
+            tilt: controls?.tilt === true ? tilt : 0,
+          }),
+        );
+      },
+      onStop: () => void send(PtzCommand.cases.Stop.make({})),
+      onLine: showLine,
     });
   }
-
-  // Leaving the window or the page mid-drag stops it too
-  window.addEventListener("blur", halt);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) halt();
-  });
 
   let wheeled = 0;
 
@@ -1016,28 +944,9 @@ export const steering = (options: SteeringOptions): Steering => {
     { passive: false },
   );
 
-  /** The arrow keys held, which steer together, such as up and left. */
-  const held = new Set<string>();
-
+  /** The arrow keys held steer together, such as up and left. */
   const key: Steering["key"] = (pressed, down) => {
-    if (!on) return;
-
-    if (down) held.add(pressed);
-    else held.delete(pressed);
-
-    const pan =
-      (held.has("ArrowRight") ? 1 : 0) - (held.has("ArrowLeft") ? 1 : 0);
-
-    const tilt =
-      (held.has("ArrowDown") ? 1 : 0) - (held.has("ArrowUp") ? 1 : 0);
-
-    if (pan === 0 && tilt === 0) {
-      if (drag === undefined) halt();
-
-      return;
-    }
-
-    aim(pan * keySpeed, tilt * keySpeed);
+    steerer?.drag.key(pressed, down);
   };
 
   return {

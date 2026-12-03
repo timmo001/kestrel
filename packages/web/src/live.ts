@@ -1775,7 +1775,6 @@ export const livePage = (): LivePage => {
   };
 
   const zoom = pictureZoom({
-    area: grid,
     tiles: () => tiles.map(zoomTileOf),
     picked: () => {
       const tile = tiles.find((shownTile) => shownTile.stream.id === picked);

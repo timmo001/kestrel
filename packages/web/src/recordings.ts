@@ -1128,7 +1128,6 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
   });
 
   const zoom = pictureZoom({
-    area: grid,
     tiles: () => (player?.tiles() ?? []).map(zoomTileOf),
     picked: () => {
       const tile = player?.tiles().find((each) => each.camera === camera);
