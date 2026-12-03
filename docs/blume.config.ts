@@ -10,7 +10,15 @@ export default defineConfig(
     site: "kestrel.timmo.dev",
     github: { owner: "timmo001", repo: "kestrel" },
     navigation: {
-      sidebar: ["/", "/install", "/running", "/api", "/agents", "/protocol"],
+      sidebar: [
+        "/",
+        "/install",
+        "/running",
+        "/home-assistant",
+        "/api",
+        "/agents",
+        "/protocol",
+      ],
     },
   }),
 );

@@ -393,6 +393,84 @@ jobs:
         # release/v1
         uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33
 
+  # Copies the Home Assistant integration to timmo001/ha-integration-kestrel,
+  # which the Marketplace installs from, and makes the release there. Only
+  # on releases: each copy needs the kestrel-connector of its own version,
+  # which is on PyPI once the job before it has run.
+  publish-home-assistant-integration:
+    name: Publish Home Assistant integration
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    needs:
+      - version
+      - publish-connector-python
+    runs-on: ubuntu-latest
+    env:
+      PUBLISH_REPOSITORY: ${{ github.repository_owner }}/ha-integration-kestrel
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Checkout the published repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ env.PUBLISH_REPOSITORY }}
+          path: _publish
+          token: ${{ secrets.HA_INTEGRATION_PUSH_TOKEN }}
+
+      - name: Copy the integration
+        run: .scripts/publish-home-assistant-integration.sh "$VERSION" _publish
+
+      - name: Commit and push
+        run: |
+          git -C _publish config user.name 'github-actions[bot]'
+          git -C _publish config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C _publish add -A
+          if git -C _publish diff --cached --quiet; then
+            echo 'The published integration is already current.'
+          else
+            git -C _publish commit -m "Publish kestrel $VERSION"
+            git -C _publish push
+          fi
+
+      # Tagged after the push, so the release points at the commit whose
+      # manifest has its version. The brands site reads the icons from it.
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ secrets.HA_INTEGRATION_PUSH_TOKEN }}
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ env.VERSION }}
+        run: |
+          if gh release view "$VERSION" --repo "$PUBLISH_REPOSITORY" >/dev/null 2>&1; then
+            echo "$VERSION is already released there."
+            exit 0
+          fi
+          gh release create "$VERSION" \
+            --repo "$PUBLISH_REPOSITORY" \
+            --target "$(git -C _publish rev-parse HEAD)" \
+            --title "$VERSION" \
+            --notes "Published from $SOURCE_URL"
+
+  # Runs the publish script on a copy, so a change to it is checked before a
+  # release depends on it
+  check-home-assistant-integration:
+    name: Check the Home Assistant integration publisher
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Copy the integration to an empty repository
+        run: |
+          git init -q "$RUNNER_TEMP/publish"
+          .scripts/publish-home-assistant-integration.sh 1.2.3 "$RUNNER_TEMP/publish"
+          jq -e '.version == "1.2.3" and .requirements == ["kestrel-connector==1.2.3"]' \
+            "$RUNNER_TEMP/publish/custom_components/kestrel/manifest.json"
+
   # The kestrel-nvr archives are what mise, aqua, Arch and the container are
   # made from; the Setup files install the app themselves
   release:
