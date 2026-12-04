@@ -1,16 +1,7 @@
-Fixes the server running out of memory with detection on, and lets alerts be limited to a camera's zones.
+Stops the cars parked across the road being reported as vehicles arriving.
 
 ## Detection
 
-- After a restart, detection could start before a camera's source listed its sub stream, fall back to the main stream and stay there. On a 5 MP camera the detector's ffmpeg then used several cores and grew by gigabytes a minute, until the system killed the server. Detection now moves to the sub stream as soon as it's known.
-
-## Alerts
-
-- In Settings, Notifications, a camera with detection zones has a choice of where its people, vehicles and animals alert from, such as vehicles from the Drive alone. A detection outside the chosen zone doesn't alert that device.
-- The five-minute wait between a camera's alerts is now per zone too, so a car on the road doesn't hold back one on the drive.
-- Alerts carry their zone, and `kestrel alerts` shows a kind's zones after `@`, such as `vehicle@Drive`.
-
-## Home Assistant
-
-- Diagnostics leave out each source's error text and each attention message, which can name a recorder's address.
-- Removing the integration clears its "server too old" repair.
+- Something counts as arriving or leaving only once it has moved a quarter of its own size, and never less than 3% of the picture. Small, distant boxes shift by a few pixels as parked cars hide each other or someone walks past, and that used to be enough.
+- Growing or shrinking only counts when the box moves too, so a parked car coming out from behind another isn't a new arrival.
+- Each camera remembers where things sat still. A parked car the model loses for a moment, or sees again the next time the camera looks, is measured from where it was, rather than starting afresh.
