@@ -1,14 +1,23 @@
-The Home Assistant integration now meets the quality scale rules it already said it met: its devices no longer name the wrong maker, camera views and the Storage sensor follow Home Assistant's rules, and pairing again checks it's the same server.
+Kestrel now keeps every event for 30 days and shows what each camera sees: a chip on its Live tile while it sees something, and thin marks along its track on the Recordings timeline. The Events page filters by what happened, camera and day, and plays each event from when it happened. This is the first step towards Kestrel's own detection ([timmo001/kestrel#38](https://github.com/timmo001/kestrel/issues/38)).
 
-## Home Assistant integration
+## Events
 
-- Source and camera devices no longer say Kestrel made them, so a Reolink camera or a Swann recorder doesn't show Kestrel as its maker. Devices added by earlier versions lose it too.
-- A source that doesn't say its model no longer shows its kind, such as `stream` or `raysharp`, as its model.
-- A camera with more than one lens names its Main, Wide and Telephoto pictures in your language. Views Home Assistant doesn't know keep the name Kestrel gives them.
-- The Storage sensor is an enum sensor with `ok` and `problem` as its states, so automations and the UI can offer them.
-- Camera entities no longer carry Kestrel as their brand.
+- **Kept on disk:** events are kept for 30 days, up to 50 MB in all, filed by the day they happened, so they're still there after the server restarts. Backups take them too, and restoring a backup merges its days into those already here.
+- **Filters in the API:** `GET /api/events/` takes `?date=` for a whole day's events, and `?camera=` and `?kind=` to narrow them. Without them it still gives the newest 200, so the Home Assistant integration works as before.
+- **Events page:** the events table gets filters for what happened and the camera, and a day to pick, which reads that whole day from the server. Each event has a Play button that opens its camera on Recordings at the moment it happened.
+
+## Live and Recordings
+
+- **Chips on Live:** each tile shows a small chip at the bottom left for what its camera sees now: motion, PIR, person, vehicle or animal. It goes when the end arrives, or after 2 minutes if none comes. An embed can leave them out with `hide=events`.
+- **Marks on the timeline:** each camera's track on Recordings shows thin coloured marks along its top for what it saw that day, a start and its end making one mark.
+- **Events only** now also stops on something a camera saw during footage recorded all the time, not only on clips recorded for motion or PIR.
+
+## CLI and agents
+
+- `kestrel events` takes `--date`, `--camera` and `--kind`, and the `events` tool in MCP and Code Mode takes the same.
 
 ## Fixes
 
-- Pairing again after a lost sign-in now checks the server at the entry's address is the same Kestrel server. A different one stops the flow with a message to add it as a new server, rather than swapping the entry over to it.
-- Pairing again when the server doesn't answer now says it can't reach it, instead of trying to pair.
+- On a Swann or other Raysharp recorder, motion or PIR on several cameras at once now shows on the cameras that saw it. The alarm report's status is read as a mask of channels, and whether it's motion or PIR comes from each camera's recording mode.
+- The app opens one live events stream instead of one per page. Before, the Events page opened another each time a source reconnected, which listed each event more than once.
+- Updated dependencies.
