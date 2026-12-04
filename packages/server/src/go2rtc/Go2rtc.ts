@@ -35,6 +35,7 @@ import {
   Redacted,
   Schedule,
   Stream,
+  SubscriptionRef,
 } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { NetAddress } from "effect/net";
@@ -178,6 +179,12 @@ export class Go2rtc extends Context.Service<
       camera: CameraId,
       stream: "sub" | "main",
     ) => Effect.Effect<string>;
+    /**
+     * The cameras with a sub stream, now and each time that changes, such as
+     * when a source connects after go2rtc started, so a stream picked from
+     * `detectFrom` can be picked again.
+     */
+    readonly subStreams: Stream.Stream<ReadonlySet<CameraId>>;
   }
 >()("@timmo001/kestrel-server/Go2rtc") {
   static readonly layer = Layer.effect(
@@ -212,6 +219,11 @@ export class Go2rtc extends Context.Service<
 
       /** The cameras with a sub stream. */
       const withSub = new Set<CameraId>();
+
+      /** The same, each time it changes, for whatever picks a stream once. */
+      const subs = yield* SubscriptionRef.make<ReadonlySet<CameraId>>(
+        new Set(),
+      );
 
       /** Done once go2rtc first serves the streams. */
       const serving = yield* Deferred.make<void>();
@@ -276,7 +288,7 @@ export class Go2rtc extends Context.Service<
           ),
         ),
         Stream.tap((feeds) =>
-          Effect.sync(() => {
+          Effect.gen(function* () {
             owned.clear();
             withSub.clear();
 
@@ -286,6 +298,15 @@ export class Go2rtc extends Context.Service<
               if (feed.record !== undefined) {
                 owned.set(recordStream(feed.camera), feed.record);
               }
+            }
+
+            const before = yield* SubscriptionRef.get(subs);
+
+            if (
+              before.size !== withSub.size ||
+              [...withSub].some((camera) => !before.has(camera))
+            ) {
+              yield* SubscriptionRef.set(subs, new Set(withSub));
             }
           }),
         ),
@@ -384,6 +405,7 @@ export class Go2rtc extends Context.Service<
                 : mainStream(camera),
             ),
           ),
+        subStreams: SubscriptionRef.changes(subs),
       });
     }),
   );

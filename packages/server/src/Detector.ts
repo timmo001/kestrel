@@ -143,8 +143,11 @@ export const layer = Layer.effectDiscard(
       ReadonlyArray<Protocol.WatchedCamera>
     >([]);
 
+    // Picked again as sources list their sub streams, which they can do
+    // after go2rtc starts, so a camera isn't left on its main stream
     yield* sources.detection.pipe(
-      Stream.mapEffect((cameras) => Effect.forEach(cameras, watchedOf)),
+      Stream.zipLatest(go2rtc.subStreams),
+      Stream.mapEffect(([cameras]) => Effect.forEach(cameras, watchedOf)),
       Stream.runForEach((cameras) => SubscriptionRef.set(wanted, cameras)),
       Effect.forkScoped,
     );
