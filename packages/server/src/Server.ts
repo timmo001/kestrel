@@ -32,6 +32,7 @@ import {
   VersionMismatch,
 } from "./Api.ts";
 import { ActivityLog } from "./ActivityLog.ts";
+import { EventStore } from "./EventStore.ts";
 import * as Announce from "./Announce.ts";
 import { Attention } from "./Attention.ts";
 import { Backups } from "./Backups.ts";
@@ -452,6 +453,7 @@ export const layer = (options: ServeOptions) =>
     Layer.provide([
       Go2rtc.layer,
       Attention.layer,
+      EventStore.layer,
       Library.layer,
       Jobs.layer,
       Usage.layer,

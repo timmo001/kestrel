@@ -14,6 +14,7 @@ import {
   CameraId,
   CameraKey,
   Details,
+  EventKind,
   InvalidSettings,
   KindInfo,
   Limits,
@@ -236,8 +237,16 @@ export class RecordingsGroup extends HttpApiGroup.make("recordings")
 
 export class EventsGroup extends HttpApiGroup.make("events")
   .add(
-    /** The newest events from every source, newest first. */
+    /**
+     * Events from every source, newest first: the newest ones, or a whole
+     * day's, on one camera or of one kind.
+     */
     HttpApiEndpoint.get("recent", "/", {
+      query: {
+        date: Schema.optional(LocalDate),
+        camera: Schema.optional(CameraId),
+        kind: Schema.optional(EventKind),
+      },
       success: Schema.Array(CameraEvent),
     }),
     /** Events as they arrive, as server-sent events. */

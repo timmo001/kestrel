@@ -70,7 +70,7 @@ export const eventsPage = (options: EventsOptions): EventsPage => {
   }
 
   const showEvents = async () => {
-    const recent = await call((api) => api.events.recent());
+    const recent = await call((api) => api.events.recent({ query: {} }));
 
     if (eventsTable !== null) eventsTable.rows = recent.map(eventRow);
 

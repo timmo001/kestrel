@@ -20,7 +20,7 @@ import {
   Stream,
 } from "effect";
 import { BackupError } from "../Api.ts";
-import { manifestJson, manifestPath, place } from "./Contents.ts";
+import { manifestJson, manifestPath, place, plan } from "./Contents.ts";
 import * as Lock from "./Lock.ts";
 import * as Restore from "./Restore.ts";
 
@@ -99,6 +99,10 @@ test("only the files a backup holds are put back, inside their folders", () => {
     parts: ["sources.json"],
   });
   expect(place("state/devices.json")?.area).toBe("state");
+  expect(place("state/events/2026-11-13.jsonl")?.parts).toEqual([
+    "events",
+    "2026-11-13.jsonl",
+  ]);
   expect(place("recordings/swann/3/.kestrel-recordings")?.parts).toEqual([
     "swann",
     "3",
@@ -116,6 +120,9 @@ test("only the files a backup holds are put back, inside their folders", () => {
     "config/../sources.json",
     "state/../../.bashrc",
     "state/sub/devices.json",
+    "state/events/notes.txt",
+    "state/events/../devices.json",
+    "state/other/2026-11-13.jsonl",
     "recordings/../../etc/passwd",
     "recordings/../2026-11-13/14-02-33.mp4",
     "recordings/swann/../../2026-11-13/14-02-33.mp4",
@@ -209,10 +216,31 @@ const restoreBackup = (
 
 const day = "swann/3/2026-11-13";
 
+test("a backup takes each day of events, and nothing else in their folder", async () => {
+  const paths = await runPromise(
+    inFolders((folders) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const events = path.join(folders.state, "events");
+
+        yield* write(path.join(events, "2026-11-13.jsonl"), "{}\n");
+        yield* write(path.join(events, "notes.txt"), "not a day");
+
+        const planned = yield* plan(folders, { recordings: false });
+
+        return planned.map((each) => each.path);
+      }),
+    ),
+  );
+
+  expect(paths).toEqual(["state/events/2026-11-13.jsonl"]);
+});
+
 test("a restore merges recordings beside the ones here, or replaces them", async () => {
   const backup = {
     "config/sources.json": "{}",
     "state/devices.json": '{"restored":true}',
+    "state/events/2026-11-13.jsonl": "from the backup\n",
     "recordings/swann/3/.kestrel-recordings": "",
     [`recordings/${day}/14-02-33.mp4`]: "from the backup",
     [`recordings/${day}/14-07-33.mp4`]: "only in the backup",
@@ -230,6 +258,10 @@ test("a restore merges recordings beside the ones here, or replaces them", async
           path.join(folders.recordings, ...parts);
 
         yield* write(path.join(folders.state, "devices.json"), "{}");
+        yield* write(
+          path.join(folders.state, "events", "2026-11-12.jsonl"),
+          "already here\n",
+        );
         yield* write(at("swann", "3", Nvr.marker), "");
         yield* write(at(day, "14-02-33.mp4"), "already here");
         yield* write(at(day, "15-00-00.mp4"), "only here");
@@ -245,6 +277,11 @@ test("a restore merges recordings beside the ones here, or replaces them", async
         return {
           devices: yield* fs.readFileString(
             path.join(folders.state, "devices.json"),
+          ),
+          events: yield* Effect.forEach(
+            ["2026-11-12.jsonl", "2026-11-13.jsonl"],
+            (name) =>
+              fs.readFileString(path.join(folders.state, "events", name)),
           ),
           same: yield* fs.readFileString(at(day, "14-02-33.mp4")),
           added: yield* fs.readFileString(at(day, "14-07-33.mp4")),
@@ -263,6 +300,8 @@ test("a restore merges recordings beside the ones here, or replaces them", async
   );
 
   expect(merged.devices).toBe('{"restored":true}');
+  // Events are a folder of days, which merges into the one here
+  expect(merged.events).toEqual(["already here\n", "from the backup\n"]);
   expect(merged.same).toBe("already here");
   expect(merged.added).toBe("only in the backup");
   expect(merged.kept).toBe("only here");

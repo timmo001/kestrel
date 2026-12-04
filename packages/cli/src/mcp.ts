@@ -239,7 +239,7 @@ const handlers = Effect.gen(function* () {
         .pipe(Effect.map((list) => ({ days: list }))),
     events: () =>
       client
-        .call((api) => api.events.recent())
+        .call((api) => api.events.recent({ query: {} }))
         .pipe(Effect.map((list) => ({ events: list }))),
     devices: () =>
       client

@@ -2,7 +2,7 @@
  * What a backup holds and where each part comes from and goes back to: a
  * manifest first, then `config/` for the sources file and the recorder's
  * saved login, `state/` for the server's own files, such as its id, paired
- * devices and push subscriptions, and `recordings/` for each camera's
+ * devices, push subscriptions and events, and `recordings/` for each camera's
  * folder as the recordings folder lays it out. This machine's own CLI and
  * desktop connections, and files the server makes again, such as go2rtc's
  * config, stay out.
@@ -29,6 +29,11 @@ export const stateFiles = [
   "uploads.json",
   "activity.jsonl",
 ] as const;
+
+/** The state folder's folder of events, a file a day, which a backup holds too. */
+export const eventsFolder = "events";
+
+const eventsDay = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
 
 /** What a backup says about itself. */
 export const Manifest = Schema.Struct({
@@ -93,6 +98,15 @@ export const place = (entry: string): Placed | undefined => {
   }
 
   if (area === "state" && rest.length === 1 && isStateFile(name)) {
+    return { area, parts: rest };
+  }
+
+  if (
+    area === "state" &&
+    rest.length === 2 &&
+    rest[0] === eventsFolder &&
+    eventsDay.test(name)
+  ) {
     return { area, parts: rest };
   }
 
@@ -168,9 +182,14 @@ export const plan = Effect.fnUntraced(function* (
       );
     });
 
+  const eventDays = (yield* namesIn(path.join(folders.state, eventsFolder)))
+    .filter((name) => eventsDay.test(name))
+    .toSorted()
+    .map((name) => `${eventsFolder}/${name}`);
+
   const settings = [
     ...(yield* from("config", folders.config, configFiles)),
-    ...(yield* from("state", folders.state, stateFiles)),
+    ...(yield* from("state", folders.state, [...stateFiles, ...eventDays])),
   ].flatMap(Option.toArray);
 
   if (request.recordings === false) return settings;

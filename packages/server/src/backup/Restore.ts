@@ -288,7 +288,21 @@ const applyStaged = Effect.gen(function* () {
     yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 });
 
     for (const name of yield* namesIn(from)) {
-      yield* move(path.join(from, name), path.join(folder, name));
+      const source = path.join(from, name);
+      const target = path.join(folder, name);
+      const info = yield* fs.stat(source);
+
+      if (info.type !== "Directory") {
+        yield* move(source, target);
+        continue;
+      }
+
+      // A folder, such as the events, merges into the one here, a file at a time
+      yield* fs.makeDirectory(target, { recursive: true, mode: 0o700 });
+
+      for (const each of yield* namesIn(source)) {
+        yield* move(path.join(source, each), path.join(target, each));
+      }
     }
   }
 

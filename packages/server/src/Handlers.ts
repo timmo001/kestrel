@@ -38,6 +38,7 @@ import {
 import { Attention } from "./Attention.ts";
 import { Backups, type Download } from "./Backups.ts";
 import { cookieOptions, Devices, tokenOf } from "./Devices.ts";
+import { EventStore } from "./EventStore.ts";
 import { Identity } from "./Identity.ts";
 import { streamNames, viewsOf } from "./go2rtc/Go2rtc.ts";
 import { Rtsp } from "./go2rtc/Rtsp.ts";
@@ -297,40 +298,21 @@ const EventsHandlers = HttpApiBuilder.group(
   Api,
   "events",
   Effect.fn(function* (handlers) {
-    const sources = yield* Sources;
-
-    const eventsOf = (all: ReadonlyArray<Source>) =>
-      all.flatMap((source) =>
-        source.events === undefined ? [] : [source.events],
-      );
+    const store = yield* EventStore;
 
     return handlers
-      .handle("recent", () =>
-        sources.all.pipe(
-          Effect.flatMap((all) =>
-            Effect.forEach(eventsOf(all), (each) => each.recent),
-          ),
-          // Newest first across every source
-          Effect.map((lists) =>
-            lists
-              .flat()
-              .toSorted((a, b) => b.receivedAt.localeCompare(a.receivedAt)),
-          ),
-        ),
-      )
-      .handle("live", () =>
-        // Follows the sources as a save changes them
-        Effect.succeed(
-          sources.changes.pipe(
-            Stream.switchMap((all) =>
-              Stream.mergeAll(
-                eventsOf(all).map((each) => each.live),
-                { concurrency: "unbounded" },
-              ),
+      .handle("recent", ({ query }) =>
+        (query.date === undefined ? store.recent : store.day(query.date)).pipe(
+          Effect.map((list) =>
+            list.filter(
+              (event) =>
+                (query.camera === undefined || event.camera === query.camera) &&
+                (query.kind === undefined || event.kind === query.kind),
             ),
           ),
         ),
-      );
+      )
+      .handle("live", () => Effect.succeed(store.live));
   }),
 );
 

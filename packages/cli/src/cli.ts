@@ -407,7 +407,7 @@ const events = Command.make(
   { json },
   Effect.fn("events")(function* ({ json }) {
     const list = yield* (yield* ServerClient).call((api) =>
-      api.events.recent(),
+      api.events.recent({ query: {} }),
     );
 
     if (json) return yield* printJson({ events: list });
