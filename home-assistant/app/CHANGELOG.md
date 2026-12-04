@@ -1,7 +1,6 @@
-Stops the cars parked across the road being reported as vehicles arriving.
+Hardens detection against a camera stream that jumps or stalls.
 
-## Detection
+## Fixes
 
-- Something counts as arriving or leaving only once it has moved a quarter of its own size, and never less than 3% of the picture. Small, distant boxes shift by a few pixels as parked cars hide each other or someone walks past, and that used to be enough.
-- Growing or shrinking only counts when the box moves too, so a parked car coming out from behind another isn't a new arrival.
-- Each camera remembers where things sat still. A parked car the model loses for a moment, or sees again the next time the camera looks, is measured from where it was, rather than starting afresh.
+- The detector's ffmpeg stamps each picture as it arrives, rather than trusting the stream's own times. A stream whose times jump, such as when go2rtc starts again, could make it build thousands of pictures to fill the gap, using several cores and gigabytes of memory until the system stopped the server.
+- It decodes with two threads, so a camera set to detect on its main stream stays at a few hundred MB. On a 5 MP camera's main stream that's about 125 MB and a quarter of a core, still keeping up with five pictures a second.
