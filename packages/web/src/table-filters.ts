@@ -34,6 +34,8 @@ export interface RowFilter {
 export interface FilteredTable {
   readonly table: HTMLElementTagNameMap["gw-table"];
   readonly setRows: (rows: ReadonlyArray<TableRow>) => void;
+  /** The day picked in the date filter, as `YYYY-MM-DD`, or empty for none. */
+  readonly day: () => string;
 }
 
 /** The filters' ticked values, by filter id, as kept in the browser's storage. */
@@ -155,6 +157,8 @@ export const filteredTable = (options: {
   readonly sort?: string;
   /** The column holding each row's ISO time, for the date filter. */
   readonly time?: string;
+  /** Called with the day picked, or empty for none, for rows that are read a day at a time. */
+  readonly onDay?: (day: string) => void;
 }): FilteredTable => {
   const filtersKey = `${options.key}-filters`;
   const whenKey = `${options.key}-when`;
@@ -231,6 +235,8 @@ export const filteredTable = (options: {
   const to = element("gw-input");
 
   const setWhen = (next: When) => {
+    const dayChanged = next.day !== when.day;
+
     when = next;
 
     if (isTimed(when)) {
@@ -240,6 +246,8 @@ export const filteredTable = (options: {
     }
 
     render();
+
+    if (dayChanged) options.onDay?.(when.day);
   };
 
   if (timeColumn !== undefined) {
@@ -390,5 +398,6 @@ export const filteredTable = (options: {
       rows = next;
       render();
     },
+    day: () => when.day,
   };
 };

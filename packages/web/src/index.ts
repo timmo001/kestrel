@@ -235,7 +235,8 @@ const recordings = recordingsPage({
   onPick: (search) => navigate(href("recordings", { search })),
 });
 
-// Events: a clip plays on the Recordings page, on its own day and camera
+// Events: a clip plays on the Recordings page, on its own day and camera,
+// and an event plays its camera from when it happened
 const events = eventsPage({
   onPlay: (clip) =>
     navigate(
@@ -245,6 +246,12 @@ const events = eventsPage({
           date: clip.begin.slice(0, 10),
           at: clip.begin,
         },
+      }),
+    ),
+  onOpen: (camera, at) =>
+    navigate(
+      href("recordings", {
+        search: { camera, date: at.slice(0, 10), at },
       }),
     ),
 });

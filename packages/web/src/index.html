@@ -684,19 +684,11 @@
           ></gw-table>
         </section>
 
-        <!-- Events: events as they arrive, and today's clips -->
+        <!-- Events: events as they arrive, and today's clips. The events'
+             table, with its filters, goes first -->
         <section class="page" data-page="events" hidden>
           <gw-page-header heading="Events" level="2"></gw-page-header>
-          <gw-stack>
-            <gw-table
-              class="events"
-              label="Events"
-              row-key="receivedAt"
-              sort="receivedAt"
-              descending
-              contained
-              empty-label="No events since the server started"
-            ></gw-table>
+          <gw-stack class="events-tables">
             <gw-table
               class="clips"
               label="Motion and PIR clips today"

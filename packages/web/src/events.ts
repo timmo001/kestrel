@@ -1,28 +1,37 @@
 /**
  * The Events page: events as each source reports them, newest first and
- * added as they arrive, and today's motion and PIR clips found by search,
- * which show events even if reports don't come through.
+ * added as they arrive, filtered by what happened, camera and day, a day's
+ * read whole from the server, and each played on the Recordings page from
+ * when it happened. Below them, today's motion and PIR clips found by
+ * search, which show events even if reports don't come through.
  */
 import {
   cameraParts,
   type Camera,
   type CameraEvent,
+  type CameraId,
 } from "@timmo001/kestrel-core";
-import type { TableRow } from "@timmo001/groundwork-ui";
+import type { TableColumn, TableRow } from "@timmo001/groundwork-ui";
 import { call } from "./api.ts";
 import { cameraLabel } from "./cameras.ts";
+import { phPlay } from "./icons.ts";
 import type { Clip } from "./recording-player.ts";
 import {
   actionsColumn,
+  dateTimeFormat,
+  element,
+  eventTime,
   find,
   reasonChips,
   recordingRow,
-  timeFormat,
 } from "./shared.ts";
+import { filteredTable } from "./table-filters.ts";
 
 export interface EventsOptions {
   /** Plays a clip on the Recordings page. */
   readonly onPlay: (clip: Clip) => void;
+  /** Plays a camera on the Recordings page from a time, such as `2026-11-12T08:30:00`. */
+  readonly onOpen: (camera: CameraId, at: string) => void;
 }
 
 export interface EventsPage {
@@ -36,29 +45,106 @@ export interface EventsPage {
 }
 
 const eventRow = (event: CameraEvent): TableRow => ({
+  key: `${event.receivedAt}-${event.source}-${event.camera ?? ""}-${event.kind}-${String(event.active)}`,
   receivedAt: event.receivedAt,
+  at: eventTime(event),
   kind: event.kind,
-  camera: event.camera === null ? "" : cameraLabel(event.camera),
+  camera: event.camera ?? "",
+  cameraLabel: event.camera === null ? "" : cameraLabel(event.camera),
   state: event.active === null ? "" : event.active ? "Started" : "Ended",
+});
+
+/** A column with each event's Play button, off for one with no camera. */
+const playColumn = (
+  onOpen: (camera: CameraId, at: string) => void,
+): TableColumn => ({
+  id: "actions",
+  header: "",
+  sortable: false,
+  cell: (row) => {
+    const play = element("gw-button", "Play");
+    const camera = String(row.camera);
+
+    play.setAttribute("size", "small");
+    play.setAttribute("appearance", "plain");
+    play.setAttribute("labels", "hide");
+    play.setAttribute("icon", phPlay);
+    play.disabled = camera === "";
+    play.addEventListener("click", () => onOpen(camera, String(row.at)));
+
+    return play;
+  },
 });
 
 /** The Events page, wired to its tables. */
 export const eventsPage = (options: EventsOptions): EventsPage => {
-  const eventsTable = find("gw-table", "events");
+  const place = find("gw-stack", "events-tables");
   const clipsTable = find("gw-table", "clips");
 
-  if (eventsTable !== null) {
-    eventsTable.columns = [
+  /** The day read whole, or empty for the newest events. */
+  let shownDay = "";
+
+  let rows: ReadonlyArray<TableRow> = [];
+
+  /** Reads the newest events, or a whole day's. */
+  const showEvents = async () => {
+    const day = shownDay;
+
+    const list = await call((api) =>
+      api.events.recent({ query: day === "" ? {} : { date: day } }),
+    );
+
+    // A later pick has moved on
+    if (day !== shownDay) return;
+
+    rows = list.map(eventRow);
+    events.setRows(rows);
+  };
+
+  const events = filteredTable({
+    key: "kestrel-events",
+    label: "Events",
+    rowKey: "key",
+    empty: "No events in the last 30 days",
+    sort: "receivedAt",
+    time: "receivedAt",
+    columns: [
+      // Plays its camera on the Recordings page, from when it happened
+      playColumn(options.onOpen),
       {
         id: "receivedAt",
         header: "Received",
-        cell: (row) => timeFormat.format(new Date(String(row.receivedAt))),
+        cell: (row) => dateTimeFormat.format(new Date(String(row.receivedAt))),
       },
       { id: "kind", header: "What" },
-      { id: "camera", header: "Camera" },
+      { id: "cameraLabel", header: "Camera" },
       { id: "state", header: "State" },
-    ];
-  }
+    ],
+    filters: [
+      {
+        id: "kind",
+        label: "What",
+        many: "kinds",
+        of: (row) => ({ value: String(row.kind), label: String(row.kind) }),
+      },
+      {
+        id: "camera",
+        label: "Camera",
+        many: "cameras",
+        of: (row) => ({
+          value: String(row.camera),
+          label: row.camera === "" ? "No camera" : String(row.cameraLabel),
+        }),
+      },
+    ],
+    onDay: (day) => {
+      shownDay = day;
+      void showEvents().catch(() => undefined);
+    },
+  });
+
+  shownDay = events.day();
+  place?.prepend(events.table);
 
   if (clipsTable !== null) {
     clipsTable.columns = [
@@ -70,12 +156,6 @@ export const eventsPage = (options: EventsOptions): EventsPage => {
       { id: "reasons", header: "Why", cell: reasonChips, wide: true },
     ];
   }
-
-  const showEvents = async () => {
-    const recent = await call((api) => api.events.recent({ query: {} }));
-
-    if (eventsTable !== null) eventsTable.rows = recent.map(eventRow);
-  };
 
   const showClips = async (cameras: ReadonlyArray<Camera>, today: string) => {
     const perCamera = await Promise.all(
@@ -104,9 +184,8 @@ export const eventsPage = (options: EventsOptions): EventsPage => {
       await Promise.all([showEvents(), showClips(cameras, today)]);
     },
     showEvent: (event) => {
-      if (eventsTable !== null) {
-        eventsTable.rows = [eventRow(event), ...eventsTable.rows];
-      }
+      rows = [eventRow(event), ...rows];
+      events.setRows(rows);
     },
   };
 };
