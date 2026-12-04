@@ -102,34 +102,37 @@ export const pictureZoom = (options: ZoomOptions): PictureZoom => {
     if (found === undefined) {
       const view = viewOf(tile);
 
-      const made: Held = {
-        tile,
-        last: view,
+      // The tile and its view exist before the zoom does, as the zoom asks
+      // for the tile's size while it's being made; the zoom is added to the
+      // same object after, so what the zoom reads stays current
+      const place = { tile, last: view };
+
+      const made: Held = Object.assign(place, {
         zoom: zoomPicture(tile.figure, {
-          parts: () => made.tile.parts,
-          size: () => made.tile.size(),
+          parts: () => place.tile.parts,
+          size: () => place.tile.size(),
           view,
           stepsAside: (gesture) =>
             options.off?.() === true ||
             options.steers?.(
-              made.tile,
+              place.tile,
               gesture === "wheel" ? "wheel" : "drag",
             ) === true,
           onChange: (next) => {
             if (matching) return;
 
-            options.views().set(made.tile.id, next);
-            made.last = next;
+            options.views().set(place.tile.id, next);
+            place.last = next;
             showControls();
 
-            if (options.picked()?.figure !== made.tile.figure) {
-              options.onPick?.(made.tile);
+            if (options.picked()?.figure !== place.tile.figure) {
+              options.onPick?.(place.tile);
             }
 
             options.onChange?.();
           },
         }),
-      };
+      });
 
       held.set(tile.figure, made);
 
