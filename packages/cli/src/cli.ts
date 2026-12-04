@@ -799,10 +799,16 @@ const alerts = Command.make(
     }
 
     for (const each of list) {
-      const cameras = each.cameras.map(
-        (camera) =>
-          `${camera.camera} ${camera.kinds.length === 0 ? "nothing" : camera.kinds.join(",")}`,
-      );
+      // A kind limited to zones shows them, such as vehicle@Drive
+      const cameras = each.cameras.map((camera) => {
+        const kinds = camera.kinds.map((kind) => {
+          const only = camera.zones?.find((limit) => limit.kind === kind);
+
+          return only === undefined ? kind : `${kind}@${only.zones.join("+")}`;
+        });
+
+        return `${camera.camera} ${kinds.length === 0 ? "nothing" : kinds.join(",")}`;
+      });
 
       yield* Console.log(
         [
@@ -817,7 +823,7 @@ const alerts = Command.make(
   }),
 ).pipe(
   Command.withDescription(
-    "What each device is alerted to, by its push client: server problems and each camera's kinds; cameras it hasn't set use the defaults",
+    "What each device is alerted to, by its push client: server problems and each camera's kinds, with the zones a kind is limited to after @; cameras it hasn't set use the defaults",
   ),
 );
 

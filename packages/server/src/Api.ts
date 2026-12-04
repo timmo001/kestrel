@@ -635,10 +635,21 @@ export const defaultAlertKinds: ReadonlyArray<AlertKind> = [
   "animal",
 ];
 
-/** The kinds one camera alerts a device to. */
+/** The zones a kind only alerts from, such as vehicles on the Drive alone. */
+export const KindZones = Schema.Struct({
+  kind: AlertKind,
+  /** The zones' names. Something found outside them doesn't alert. */
+  zones: Schema.Array(Schema.String).check(Schema.isMinLength(1)),
+});
+
+export interface KindZones extends Schema.Schema.Type<typeof KindZones> {}
+
+/** The kinds one camera alerts a device to, and where. */
 export const CameraAlerts = Schema.Struct({
   camera: CameraId,
   kinds: Schema.Array(AlertKind),
+  /** Kinds that alert from some zones alone; the rest alert from anywhere. */
+  zones: Schema.optionalKey(Schema.Array(KindZones)),
 });
 
 export interface CameraAlerts extends Schema.Schema.Type<typeof CameraAlerts> {}
@@ -657,11 +668,13 @@ export const AlertRules = Schema.Struct({
 
 export interface AlertRules extends Schema.Schema.Type<typeof AlertRules> {}
 
-/** A camera a device can be alerted about, with its label or name and the kinds of event it reports. */
+/** A camera a device can be alerted about, with its label or name, the kinds of event it reports and its detection zones. */
 export const AlertCamera = Schema.Struct({
   camera: CameraId,
   name: Schema.String,
   kinds: Schema.Array(AlertKind),
+  /** The names of the zones drawn for its detection, which person, vehicle and animal alerts can be limited to. */
+  zones: Schema.Array(Schema.String),
 });
 
 export interface AlertCamera extends Schema.Schema.Type<typeof AlertCamera> {}
@@ -696,6 +709,8 @@ export const Alert = Schema.Struct({
   body: Schema.optionalKey(Schema.String),
   camera: Schema.NullOr(CameraId),
   kind: Schema.Union([AlertKind, Schema.Literal("attention")]),
+  /** The zone what was found was in, for Kestrel's own detections. */
+  zone: Schema.optionalKey(Schema.String),
   /** The page it opens, relative to the app's root, such as Recordings at the camera and time. */
   link: Schema.String,
   /** The same for each camera and kind, so a newer alert replaces the last. */

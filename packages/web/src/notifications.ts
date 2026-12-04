@@ -12,6 +12,8 @@ import {
   type AlertCamera,
   type AlertRules,
   type AlertSettings,
+  type CameraAlerts,
+  type KindZones,
 } from "@timmo001/kestrel-server/api";
 import {
   pushState,
@@ -60,6 +62,9 @@ const kindNames: Record<AlertKind, string> = {
   animal: "Animals",
 };
 
+/** The kinds Kestrel's detector finds, which carry a zone and can be limited to one. */
+const detectedKinds: ReadonlyArray<AlertKind> = ["person", "vehicle", "animal"];
+
 const listFormat = new Intl.ListFormat(undefined, { type: "conjunction" });
 
 /** What the device's part says for where push stands, or that the app shows alerts itself. */
@@ -103,7 +108,10 @@ export const notificationsPanel = (
   const save = () =>
     call((api) => api.alerts.save({ payload: rules })).catch(() => undefined);
 
-  /** A camera's kinds, with a box for each, saved as each changes. */
+  /**
+   * A camera's kinds, with a box for each, and where the camera has zones, a
+   * choice of where each detection alerts from. Each saves as it changes.
+   */
   const cameraRow = (camera: AlertCamera) => {
     const row = element("section");
 
@@ -112,9 +120,32 @@ export const notificationsPanel = (
 
     const kinds = element("gw-row");
 
-    const current = () =>
-      rules.cameras.find((each) => each.camera === camera.camera)?.kinds ??
-      defaultAlertKinds;
+    const own = () =>
+      rules.cameras.find((each) => each.camera === camera.camera);
+
+    const current = () => own()?.kinds ?? defaultAlertKinds;
+
+    const limits = () => own()?.zones ?? [];
+
+    const update = (next: CameraAlerts) => {
+      rules = {
+        client: rules.client,
+        attention: rules.attention,
+        cameras: [
+          ...rules.cameras.filter((each) => each.camera !== camera.camera),
+          next,
+        ],
+      };
+      void save();
+    };
+
+    const keep = (
+      kinds: ReadonlyArray<AlertKind>,
+      zones: ReadonlyArray<KindZones>,
+    ): CameraAlerts =>
+      zones.length === 0
+        ? { camera: camera.camera, kinds }
+        : { camera: camera.camera, kinds, zones };
 
     kinds.append(
       ...camera.kinds.map((kind) => {
@@ -130,15 +161,7 @@ export const notificationsPanel = (
             each === kind ? box.checked : before.includes(each),
           );
 
-          rules = {
-            client: rules.client,
-            attention: rules.attention,
-            cameras: [
-              ...rules.cameras.filter((each) => each.camera !== camera.camera),
-              { camera: camera.camera, kinds: next },
-            ],
-          };
-          void save();
+          update(keep(next, limits()));
         });
 
         return box;
@@ -146,6 +169,42 @@ export const notificationsPanel = (
     );
 
     row.append(kinds);
+
+    const zoned = camera.kinds.filter((kind) => detectedKinds.includes(kind));
+
+    if (camera.zones.length > 0 && zoned.length > 0) {
+      const places = element("gw-row");
+
+      places.append(
+        ...zoned.map((kind) => {
+          const field = element("gw-select");
+
+          field.label = `${kindNames[kind]} from`;
+          field.options = [
+            { value: "", label: "Anywhere" },
+            ...camera.zones.map((zone) => ({ value: zone, label: zone })),
+          ];
+          field.value =
+            limits().find((each) => each.kind === kind)?.zones[0] ?? "";
+          field.addEventListener("change", () => {
+            const others = limits().filter((each) => each.kind !== kind);
+
+            update(
+              keep(
+                current(),
+                field.value === ""
+                  ? others
+                  : [...others, { kind, zones: [field.value] }],
+              ),
+            );
+          });
+
+          return field;
+        }),
+      );
+
+      row.append(places);
+    }
 
     return row;
   };

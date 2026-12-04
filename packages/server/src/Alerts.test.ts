@@ -10,9 +10,9 @@ import {
   alertOf,
   cooledDown,
   cooldown,
+  cooldownKey,
   defaultRules,
   startOf,
-  tagOf,
   wants,
 } from "./Alerts.ts";
 
@@ -48,6 +48,7 @@ test("an alert names the camera and opens Recordings just before it", () => {
 
   expect(alert.title).toBe("Person at Front Door");
   expect(alert.body).toBe("In Drive");
+  expect(alert.zone).toBe("Drive");
   expect(alert.tag).toBe("reolink-front-door/1:person");
 
   const link = new URL(alert.link, "http://kestrel/");
@@ -58,17 +59,47 @@ test("an alert names the camera and opens Recordings just before it", () => {
   expect(link.searchParams.get("at")).toBe("2026-12-04T14:03:56");
 });
 
-test("a camera alerts a kind once every five minutes", () => {
-  const tag = tagOf("swann/1", "motion");
+test("a camera alerts a kind once every five minutes in each zone", () => {
+  const key = cooldownKey("swann/1", "motion", undefined);
   const now = 1_000_000;
-  const sent = new Map([[tag, now]]);
+  const sent = new Map([[key, now]]);
   const wait = Duration.toMillis(cooldown);
 
-  expect(cooledDown(new Map(), tag, now)).toBe(true);
-  expect(cooledDown(sent, tag, now + wait - 1)).toBe(false);
-  expect(cooledDown(sent, tag, now + wait)).toBe(true);
-  expect(cooledDown(sent, tagOf("swann/1", "PIR"), now)).toBe(true);
-  expect(cooledDown(sent, tagOf("swann/2", "motion"), now)).toBe(true);
+  expect(cooledDown(new Map(), key, now)).toBe(true);
+  expect(cooledDown(sent, key, now + wait - 1)).toBe(false);
+  expect(cooledDown(sent, key, now + wait)).toBe(true);
+  expect(cooledDown(sent, cooldownKey("swann/1", "PIR", undefined), now)).toBe(
+    true,
+  );
+  expect(
+    cooledDown(sent, cooldownKey("swann/2", "motion", undefined), now),
+  ).toBe(true);
+
+  // A car on the road doesn't hold back one on the drive
+  expect(cooledDown(sent, cooldownKey("swann/1", "motion", "Drive"), now)).toBe(
+    true,
+  );
+});
+
+test("a kind limited to zones only alerts from them", () => {
+  const rules = {
+    client: "phone",
+    attention: true,
+    cameras: [
+      {
+        camera: "reolink-front-door/1",
+        kinds: ["person" as const, "vehicle" as const],
+        zones: [{ kind: "vehicle" as const, zones: ["Drive"] }],
+      },
+    ],
+  };
+
+  expect(wants(rules, alertFor({ kind: "vehicle", zone: "Drive" }))).toBe(true);
+  expect(wants(rules, alertFor({ kind: "vehicle", zone: "Path" }))).toBe(false);
+  expect(wants(rules, alertFor({ kind: "vehicle" }))).toBe(false);
+
+  // Other kinds still alert from anywhere
+  expect(wants(rules, alertFor({ kind: "person" }))).toBe(true);
 });
 
 test("a device that saved no rules gets all but plain motion", () => {

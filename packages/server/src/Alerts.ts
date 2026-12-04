@@ -3,8 +3,9 @@
  * what Kestrel's detector found as it starts, and what needs you, such as a
  * lost connection. Each device keeps its own rules, by the push client id its
  * browser or app keeps, in `alerts.json` in the state folder; a device with
- * none takes the default ones. A camera alerts at most once a kind every five
- * minutes, so a busy drive doesn't buzz a phone all afternoon.
+ * none takes the default ones, and can limit a camera's people, vehicles or
+ * animals to some of its zones. A camera alerts at most once a kind and zone
+ * every five minutes, so a busy drive doesn't buzz a phone all afternoon.
  *
  * An alert goes to each client's push subscription and to the apps that
  * follow their device's alerts themselves, such as the desktop app.
@@ -88,18 +89,37 @@ export const kindsFor = (
   rules.cameras.find((each) => each.camera === camera)?.kinds ??
   defaultAlertKinds;
 
-/** Whether a device's rules want an alert. */
+/** Whether a device's rules want an alert: its camera's kind, from a zone it's limited to if it is. */
 export const wants = (rules: AlertRules, alert: Alert) => {
   if (alert.kind === "attention") return rules.attention;
 
+  const { camera, kind } = alert;
+
+  if (camera === null || !kindsFor(rules, camera).includes(kind)) return false;
+
+  const only = rules.cameras
+    .find((each) => each.camera === camera)
+    ?.zones?.find((each) => each.kind === kind)?.zones;
+
   return (
-    alert.camera !== null && kindsFor(rules, alert.camera).includes(alert.kind)
+    only === undefined ||
+    (alert.zone !== undefined && only.includes(alert.zone))
   );
 };
 
 /**
- * Whether a camera may alert a kind again at `now`, given when each camera
- * and kind last did, by `tagOf`.
+ * What a camera's alerts wait out the cooldown by: its kind and zone, so a
+ * car on the road doesn't hold back one on the drive.
+ */
+export const cooldownKey = (
+  camera: CameraId,
+  kind: AlertKind,
+  zone: string | undefined,
+) => `${tagOf(camera, kind)}@${zone ?? ""}`;
+
+/**
+ * Whether a camera may alert again at `now`, given when each last did, by
+ * `cooldownKey`.
  */
 export const cooledDown = (
   sent: ReadonlyMap<string, number>,
@@ -174,7 +194,7 @@ export const alertOf = (
 
   return event.zone === undefined
     ? alert
-    : { ...alert, body: `In ${event.zone}` };
+    : { ...alert, zone: event.zone, body: `In ${event.zone}` };
 };
 
 const tones = {
@@ -340,6 +360,7 @@ export class Alerts extends Context.Service<
                 labels.find((each) => each.camera === camera.id)?.label ??
                 camera.name,
               kinds: AlertKind.literals.filter((kind) => kinds.has(kind)),
+              zones: detection?.zones.map((zone) => zone.name) ?? [],
             },
           ];
         });
@@ -393,7 +414,7 @@ export class Alerts extends Context.Service<
         yield* PubSub.publish(hub, alert);
       });
 
-      // When each camera and kind last alerted, by its tag
+      // When each camera, kind and zone last alerted, by its cooldown key
       const sent = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
 
       const onEvent = Effect.fn("Alerts.onEvent")(function* (
@@ -410,11 +431,11 @@ export class Alerts extends Context.Service<
         if (Option.isNone(start)) return;
 
         const { camera, kind } = start.value;
-        const tag = tagOf(camera, kind);
+        const key = cooldownKey(camera, kind, event.zone);
 
         const due = yield* Ref.modify(sent, (map) =>
-          cooledDown(map, tag, now)
-            ? [true, new Map(map).set(tag, now)]
+          cooledDown(map, key, now)
+            ? [true, new Map(map).set(key, now)]
             : [false, map],
         );
 

@@ -383,9 +383,10 @@ The server sends alerts to each device by the rules that device saved, in
 the Notifications panel on its Settings page: what needs you from
 `/api/attention`, once as each starts, and each camera's kinds of event. By
 default those are PIR, people, vehicles and animals, with motion off. A
-camera sends each kind at most once every five minutes. An alert's title is
-like `Person at Front Door`, and it opens Recordings at the camera 5 seconds
-before the event.
+camera sends each kind at most once every five minutes from each of its
+zones, so a car on the road doesn't hold back one on the drive. An alert's
+title is like `Person at Front Door`, its body names the zone, such as `In
+Drive`, and it opens Recordings at the camera 5 seconds before the event.
 
 | Endpoint                         | Does                                                                 |
 | -------------------------------- | -------------------------------------------------------------------- |
@@ -395,7 +396,11 @@ before the event.
 | `GET /api/alerts/live`           | The asking device's alerts as server-sent events, for an app to show |
 
 A camera a client hasn't set uses the defaults, so a camera added later
-alerts it too. `app` is true while an app on that device, such as the
+alerts it too. Each of a client's cameras can limit a kind to some of the
+zones drawn for its detection, as `zones: [{ kind, zones }]`, such as
+vehicles from the Drive alone; the cameras listed with the rules give each
+camera's zone names. A detection outside those zones, or in none, doesn't
+alert that client. `app` is true while an app on that device, such as the
 desktop app, follows `/api/alerts/live` and shows them itself. Unpairing a
 device drops its rules and push subscriptions with it.
 
