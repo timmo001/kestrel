@@ -2,7 +2,12 @@
  * What the pages share: finding and making elements, dates and times in the
  * browser's language, and recordings as table rows with Play and Download.
  */
-import { RecordingReason, type Recording } from "@timmo001/kestrel-core";
+import {
+  RecordingReason,
+  type CameraEvent,
+  type EventKind,
+  type Recording,
+} from "@timmo001/kestrel-core";
 import {
   type Swipe,
   type TableColumn,
@@ -278,6 +283,21 @@ export const isoDay = (date: Date) =>
 /** A recorder time's time of day, `HH:MM:SS`. */
 export const clock = (time: string) => time.slice(11, 19);
 
+/**
+ * When an event happened, as a recorder time such as `2026-11-12T08:30:00`:
+ * its own, or for a source that gives none, this browser's local time of
+ * when the server received it.
+ */
+export const eventTime = (event: CameraEvent) => {
+  if (event.time !== null) return event.time;
+
+  const received = new Date(event.receivedAt);
+
+  const pad = (part: number) => String(part).padStart(2, "0");
+
+  return `${isoDay(received)}T${pad(received.getHours())}:${pad(received.getMinutes())}:${pad(received.getSeconds())}`;
+};
+
 /** A recorder time's second of its day. */
 export const seconds = (time: string) => {
   const [hours = 0, minutes = 0, rest = 0] = clock(time).split(":").map(Number);
@@ -311,6 +331,29 @@ export const reasonTones: Record<RecordingReason, string> = {
   "alarm input": "warning",
   PIR: "important",
   timelapse: "accent",
+};
+
+/** What a camera sees that the app shows, on Live and the timeline. */
+export const sightKinds = [
+  "motion",
+  "PIR",
+  "person",
+  "vehicle",
+  "animal",
+] as const satisfies ReadonlyArray<EventKind>;
+
+export type SightKind = (typeof sightKinds)[number];
+
+export const isSightKind = (kind: EventKind): kind is SightKind =>
+  sightKinds.some((each) => each === kind);
+
+/** Each kind's colour, the same as a recording's for motion and PIR. */
+export const eventTones: Record<SightKind, string> = {
+  motion: reasonTones.motion,
+  PIR: reasonTones.PIR,
+  person: "danger",
+  vehicle: "info",
+  animal: "success",
 };
 
 /** Chips for a row's reasons, which the row keeps as one comma-separated value. */

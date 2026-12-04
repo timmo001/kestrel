@@ -9,7 +9,7 @@ import {
   type CameraEvent,
 } from "@timmo001/kestrel-core";
 import type { TableRow } from "@timmo001/groundwork-ui";
-import { call, listenForEvents } from "./api.ts";
+import { call } from "./api.ts";
 import { cameraLabel } from "./cameras.ts";
 import type { Clip } from "./recording-player.ts";
 import {
@@ -26,11 +26,13 @@ export interface EventsOptions {
 }
 
 export interface EventsPage {
-  /** Lists the events and listens for more, and today's clips from `cameras`. */
+  /** Lists the events, and today's clips from `cameras`. */
   readonly start: (
     cameras: ReadonlyArray<Camera>,
     today: string,
   ) => Promise<void>;
+  /** Adds an event as it arrives, at the top. */
+  readonly showEvent: (event: CameraEvent) => void;
 }
 
 const eventRow = (event: CameraEvent): TableRow => ({
@@ -73,12 +75,6 @@ export const eventsPage = (options: EventsOptions): EventsPage => {
     const recent = await call((api) => api.events.recent({ query: {} }));
 
     if (eventsTable !== null) eventsTable.rows = recent.map(eventRow);
-
-    listenForEvents((event) => {
-      if (eventsTable !== null) {
-        eventsTable.rows = [eventRow(event), ...eventsTable.rows];
-      }
-    });
   };
 
   const showClips = async (cameras: ReadonlyArray<Camera>, today: string) => {
@@ -106,6 +102,11 @@ export const eventsPage = (options: EventsOptions): EventsPage => {
   return {
     start: async (cameras, today) => {
       await Promise.all([showEvents(), showClips(cameras, today)]);
+    },
+    showEvent: (event) => {
+      if (eventsTable !== null) {
+        eventsTable.rows = [eventRow(event), ...eventsTable.rows];
+      }
     },
   };
 };

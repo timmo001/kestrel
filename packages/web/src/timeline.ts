@@ -5,8 +5,9 @@
  * plays from where it lets go; a click or tap jumps there; ‹ and › step
  * along by most of a view; a pinch or Ctrl and the wheel zoom from the whole
  * day down to a minute. Wherever it lands snaps to the nearest recording. A
- * track per channel when several play. It only draws; what plays is the
- * page's to decide.
+ * track per channel when several play, with what its camera saw, such as
+ * motion or a person, marked thin along its top. It only draws; what plays
+ * is the page's to decide.
  */
 import { scrollButtons } from "@timmo001/groundwork-ui/scroll-buttons.ts";
 
@@ -29,6 +30,8 @@ export interface TimelineSpan {
 export interface TimelineRow {
   readonly label: string;
   readonly spans: ReadonlyArray<TimelineSpan>;
+  /** What the camera saw, such as motion or a person, drawn thin over its recordings. */
+  readonly marks?: ReadonlyArray<TimelineSpan>;
   /** Shimmering, for a camera whose recordings are still coming. */
   readonly loading?: boolean;
 }
@@ -294,6 +297,17 @@ export const timelineFor = (
             bar.style.width = dayPercent(recording.end - recording.start);
 
             return bar;
+          }),
+          ...(row.marks ?? []).map((seen) => {
+            const mark = document.createElement("span");
+
+            mark.className = "timeline-mark";
+            mark.dataset.tone = seen.tone;
+            mark.title = seen.title;
+            mark.style.left = dayPercent(seen.start);
+            mark.style.width = dayPercent(seen.end - seen.start);
+
+            return mark;
           }),
         );
 

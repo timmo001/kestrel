@@ -1,9 +1,9 @@
 /**
  * What plays at a moment when several cameras play together: each
  * camera's recording at that time, if it has one, which camera's video
- * keeps the time, the next moment any of them recorded, and the stretches
- * around their events. Plain functions with no page in them, so they can be
- * tested.
+ * keeps the time, the next moment any of them recorded, what each camera
+ * saw from its starts and ends, and the stretches around their events.
+ * Plain functions with no page in them, so they can be tested.
  */
 import type { CameraId, Recording } from "@timmo001/kestrel-core";
 import { toSeconds } from "./recording-player.ts";
@@ -103,22 +103,92 @@ const isEvent = (recording: Recording) =>
 const covered = (tracks: ReadonlyArray<Track>, at: number) =>
   tracks.some((track) => recordingAt(track.recordings, at) !== undefined);
 
+/** Something a camera saw, such as motion or a person, from its start to its end. */
+export interface Sighting<K extends string = string> extends Span {
+  readonly camera: CameraId;
+  readonly kind: K;
+}
+
 /**
- * The stretches worth watching: every event on any camera, with up to
- * `before` seconds ahead of it and `after` after it, where some camera
- * recorded then, as one recording all the time has. Those that meet are
- * joined, earliest first.
+ * Pairs each camera's starts and ends of each kind into what it saw, from
+ * events at their recorder times, earliest first. A start whose end never
+ * came lasts up to `longest` seconds, and an event that's neither lasts
+ * `brief`.
+ */
+export const sightingsOf = <K extends string>(
+  events: ReadonlyArray<{
+    readonly camera: CameraId;
+    readonly kind: K;
+    readonly active: boolean | null;
+    readonly time: string;
+  }>,
+  longest = 120,
+  brief = 5,
+): ReadonlyArray<Sighting<K>> => {
+  const open = new Map<string, Sighting<K>>();
+  const found: Array<Sighting<K>> = [];
+
+  for (const event of events) {
+    const key = `${event.camera} ${event.kind}`;
+    const at = toSeconds(event.time);
+    const started = open.get(key);
+
+    if (event.active === null) {
+      found.push({
+        camera: event.camera,
+        kind: event.kind,
+        start: at,
+        end: at + brief,
+      });
+    } else if (event.active && started === undefined) {
+      open.set(key, {
+        camera: event.camera,
+        kind: event.kind,
+        start: at,
+        end: at + longest,
+      });
+    } else if (!event.active && started !== undefined) {
+      open.delete(key);
+      found.push({
+        ...started,
+        end: Math.min(Math.max(at, started.start + 1), started.end),
+      });
+    }
+  }
+
+  return [...found, ...open.values()].toSorted((a, b) => a.start - b.start);
+};
+
+/**
+ * The stretches worth watching: every event on any camera, recorded for it
+ * or seen in `seen`, such as a person during footage recorded all the time,
+ * with up to `before` seconds ahead of it and `after` after it, where some
+ * camera recorded then, as one recording all the time has. Those that meet
+ * are joined, earliest first.
  */
 export const eventSpans = (
   tracks: ReadonlyArray<Track>,
+  seen: ReadonlyArray<Span> = [],
   before = 20,
   after = 10,
 ): ReadonlyArray<Span> => {
-  const events = tracks
-    .flatMap((track) => track.recordings.filter(isEvent))
-    .map((recording) => {
-      let start = toSeconds(recording.begin);
-      let end = toSeconds(recording.end);
+  const events = [
+    ...tracks
+      .flatMap((track) => track.recordings.filter(isEvent))
+      .map((recording) => ({
+        start: toSeconds(recording.begin),
+        end: toSeconds(recording.end),
+      })),
+    ...seen.filter((span) =>
+      // Only where there's footage to watch
+      Array.from(
+        { length: span.end - span.start },
+        (_, index) => span.start + index,
+      ).some((second) => covered(tracks, second)),
+    ),
+  ]
+    .map((event) => {
+      let { start, end } = event;
       const earliest = start - before;
       const latest = end + after;
 

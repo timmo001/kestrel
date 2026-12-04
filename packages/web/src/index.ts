@@ -44,7 +44,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import config from "../pwa.config.ts";
 import { aboutPanel } from "./about.ts";
 import { backupsPanel } from "./backups.ts";
-import { call, onMismatched, onUnpaired } from "./api.ts";
+import { call, listenForEvents, onMismatched, onUnpaired } from "./api.ts";
 import {
   forgetCameras,
   keptCameras,
@@ -688,6 +688,17 @@ const start = async () => {
   const recorded = recordedCameras(known);
 
   cameras = known;
+
+  // One stream of events for every page, opened before the newest are asked
+  // for so none falls between
+  listenForEvents((event) => {
+    live.showEvent(event);
+    events.showEvent(event);
+  });
+
+  void call((api) => api.events.recent({ query: {} }))
+    .then((recent) => live.showEvents(recent))
+    .catch(() => undefined);
 
   // Live doesn't wait on the sources' details, and starts its players again
   // only where the cameras changed since they were kept

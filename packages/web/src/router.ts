@@ -91,6 +91,7 @@ export const liveFeatures = [
   "sound",
   "zoom",
   "lens",
+  "events",
   "picture",
   "move",
   "capture",

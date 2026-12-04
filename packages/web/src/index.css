@@ -784,6 +784,46 @@ gw-table gw-sheet {
   content: attr(data-name);
 }
 
+/* What the camera sees now, such as motion or a person: chips at the bottom
+   left, clear of the other view at the bottom right and the camera's own
+   clock at the top, just above the controls while they're over the picture */
+.live-sights {
+  position: absolute;
+  inset-inline-start: var(--gw-space-2);
+  inset-block-end: calc(
+    var(--gw-overlay-controls-height, 0px) + var(--gw-space-2)
+  );
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: var(--gw-space-1);
+  max-inline-size: 60%;
+  pointer-events: none;
+  transition: inset-block-end var(--gw-motion-normal, 200ms)
+    var(--gw-motion-easing-enter, ease);
+}
+
+.live-sights:empty {
+  display: none;
+}
+
+@container (width < 200px) {
+  .live-sights {
+    inset-inline-start: var(--gw-space-1);
+    inset-block-end: var(--gw-space-1);
+  }
+
+  .live-sights > gw-chip {
+    --gw-chip-scale: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-sights {
+    transition: none;
+  }
+}
+
 /* In Move mode, a drag on the picture steers the camera, from a crosshair
    in its middle */
 .live-tile[data-steering] {
@@ -1825,6 +1865,36 @@ gw-table gw-sheet {
 
 .timeline-legend span[data-muted]::before {
   background-color: var(--gw-color-border-loud);
+}
+
+/* What the camera saw, as a thin strip along the top of its track, over
+   whatever was recording then */
+.timeline-mark {
+  position: absolute;
+  inset-block: 4% 82%;
+  min-width: 2px;
+  border-radius: 1px;
+  background: var(--gw-color-border-loud);
+}
+
+.timeline-mark[data-tone="info"] {
+  background: var(--gw-color-info);
+}
+
+.timeline-mark[data-tone="success"] {
+  background: var(--gw-color-success);
+}
+
+.timeline-mark[data-tone="warning"] {
+  background: var(--gw-color-warning);
+}
+
+.timeline-mark[data-tone="danger"] {
+  background: var(--gw-color-danger);
+}
+
+.timeline-mark[data-tone="important"] {
+  background: var(--gw-color-important);
 }
 
 /* The clip Cut marks, over the recordings */

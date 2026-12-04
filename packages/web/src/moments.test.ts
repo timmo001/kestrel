@@ -8,6 +8,7 @@ import {
   nextSpan,
   previousSpan,
   recordingAt,
+  sightingsOf,
   spanAt,
   type Track,
 } from "./moments.ts";
@@ -105,6 +106,57 @@ test("events take the footage around them where there is some, and join where th
   expect(nextSpan(spans, at("10:05:00"))?.start).toBe(at("10:30:00"));
   expect(previousSpan(spans, at("10:30:10"))?.start).toBe(at("10:30:00"));
   expect(previousSpan(spans, at("10:30:01"))?.start).toBe(at("10:04:40"));
+});
+
+test("a camera's starts and ends pair up, and what it saw during footage recorded all the time is an event", () => {
+  const seen = sightingsOf([
+    {
+      camera: "swann/1",
+      kind: "person",
+      active: true,
+      time: "2026-11-11T10:10:00",
+    },
+    {
+      camera: "swann/1",
+      kind: "person",
+      active: true,
+      time: "2026-11-11T10:10:05",
+    },
+    {
+      camera: "swann/1",
+      kind: "person",
+      active: false,
+      time: "2026-11-11T10:10:20",
+    },
+    // An end that never came lasts two minutes
+    {
+      camera: "swann/3",
+      kind: "motion",
+      active: true,
+      time: "2026-11-11T10:40:00",
+    },
+  ]);
+
+  expect(seen).toEqual([
+    {
+      camera: "swann/1",
+      kind: "person",
+      start: at("10:10:00"),
+      end: at("10:10:20"),
+    },
+    {
+      camera: "swann/3",
+      kind: "motion",
+      start: at("10:40:00"),
+      end: at("10:42:00"),
+    },
+  ]);
+
+  // Camera 1 recorded all the time then, with no reason but normal; nothing
+  // recorded at all at 10:40, so there's nothing there to watch
+  expect(eventSpans(tracks, seen)).toEqual([
+    { start: at("10:09:40"), end: at("10:10:30") },
+  ]);
 });
 
 test("where one file runs into the next, the join plays the later file", () => {

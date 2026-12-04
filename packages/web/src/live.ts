@@ -15,13 +15,20 @@
  * each camera with its own volume. The layout, tiling, page, picked camera, each
  * camera's view, zoom and sound and how many cameras there were are kept in
  * this browser, so the placeholders take the cameras' places before they're
- * known. A camera whose source can't be reached says why over its tile. The
+ * known. A camera whose source can't be reached says why over its tile, and
+ * what a camera sees now, such as motion or a person, shows as chips on it,
+ * until it ends or two minutes pass without an end. The
  * players only run while the page shows, so a hidden page streams nothing,
  * apart from the camera in the picture in picture window, which plays on.
  * The address can show some cameras alone, without moving where Live was
  * left, and an embed can leave out any of the controls, keeping nothing.
  */
-import type { Camera, CameraView, LiveStreams } from "@timmo001/kestrel-core";
+import type {
+  Camera,
+  CameraEvent,
+  CameraView,
+  LiveStreams,
+} from "@timmo001/kestrel-core";
 import { go2rtcPath } from "@timmo001/kestrel-server/api";
 import { keep, keptAt } from "@timmo001/groundwork-ui/kept.ts";
 import { Option, Schema } from "effect";
@@ -67,11 +74,15 @@ import { steering, type SteerTile } from "./ptz.ts";
 import type { LiveFeature } from "./router.ts";
 import {
   element,
+  eventTones,
   find,
   focusOnPress,
   fullscreenToggle,
   helpToggle,
+  isSightKind,
   playerIcons,
+  sightKinds,
+  type SightKind,
   swipeIgnore,
 } from "./shared.ts";
 import {
@@ -316,7 +327,12 @@ interface Tile {
   /** Its picture, for a camera with only a still one. */
   readonly picture: HTMLImageElement | null;
   readonly hold: HTMLCanvasElement;
+  /** A chip for each thing it sees now, such as motion. */
+  readonly sights: HTMLElement;
 }
+
+/** How long a start shows without its end, so a missed end doesn't leave it for good. */
+const sightFor = 2 * 60 * 1000;
 
 /** The local time as a file name's part, such as `2026-11-12T10-30-05`. */
 const fileTime = () => {
@@ -352,6 +368,10 @@ export interface LivePage {
   readonly stop: () => void;
   /** Gives the cameras the focus, so the keyboard controls work at once. */
   readonly focus: () => void;
+  /** Shows what a camera sees as it starts, and takes it off as it ends. */
+  readonly showEvent: (event: CameraEvent) => void;
+  /** Shows what the cameras see now, from the newest events, newest first. */
+  readonly showEvents: (recent: ReadonlyArray<CameraEvent>) => void;
 }
 
 /** The Live page, wired to its elements. */
@@ -446,6 +466,65 @@ export const livePage = (): LivePage => {
   const sounds = new Map<string, { on: boolean; volume: number }>(
     Object.entries(saved.sounds),
   );
+
+  /** What each camera sees now, by camera id: each kind, and when it goes without an end. */
+  const seeing = new Map<Camera["id"], Map<SightKind, number>>();
+
+  /** Puts a chip on a tile for each thing its camera sees now, unless the address leaves them out. */
+  const showSights = (tile: Tile) => {
+    const kinds = seeing.get(tile.stream.id);
+    const now = Date.now();
+
+    for (const [kind, until] of kinds ?? []) {
+      if (until <= now) kinds?.delete(kind);
+    }
+
+    const shownKinds = has("events")
+      ? sightKinds.filter((kind) => kinds?.has(kind) === true)
+      : [];
+
+    tile.sights.replaceChildren(
+      ...shownKinds.map((kind) => {
+        const chip = element("gw-chip", kind);
+
+        chip.setAttribute("tone", eventTones[kind]);
+        chip.setAttribute("size", "small");
+
+        return chip;
+      }),
+    );
+  };
+
+  /** Shows what a camera sees from an event received at `at`. */
+  const showSight = (event: CameraEvent, at: number) => {
+    const { camera, kind } = event;
+
+    if (camera === null || !isSightKind(kind)) return;
+
+    const kinds = seeing.get(camera) ?? new Map<SightKind, number>();
+
+    seeing.set(camera, kinds);
+
+    if (event.active === false) {
+      kinds.delete(kind);
+    } else {
+      kinds.set(kind, at + sightFor);
+
+      // Off again if no end comes
+      setTimeout(
+        () => {
+          const shown = tiles.find((tile) => tile.stream.id === camera);
+
+          if (shown !== undefined) showSights(shown);
+        },
+        at + sightFor - Date.now(),
+      );
+    }
+
+    const tile = tiles.find((each) => each.stream.id === camera);
+
+    if (tile !== undefined) showSights(tile);
+  };
 
   /**
    * Whether the browser held the sound back, as it does until the page has
@@ -1308,10 +1387,12 @@ export const livePage = (): LivePage => {
         // Its name, in a button that hides every camera's down to an icon
         const caption = element("figcaption");
         const name = captionButton(toggleCaptions);
+        const sights = element("div");
 
         name.show([cameraLabel(stream.id)]);
         caption.append(name.button);
-        figure.append(hold, caption);
+        sights.className = "live-sights";
+        figure.append(hold, sights, caption);
 
         figure.addEventListener("click", () => pick(stream.id));
 
@@ -1321,7 +1402,15 @@ export const livePage = (): LivePage => {
           if (has("layout")) toggleSolo();
         });
 
-        const tile: Tile = { stream, figure, player, picture, hold, inset };
+        const tile: Tile = {
+          stream,
+          figure,
+          player,
+          picture,
+          hold,
+          inset,
+          sights,
+        };
 
         // Whichever of its players is small swaps with the big one, by a
         // click or Enter, and a double click on it doesn't go to one camera
@@ -1349,6 +1438,7 @@ export const livePage = (): LivePage => {
         }
 
         placeViews(tile);
+        showSights(tile);
 
         return tile;
       });
@@ -2153,5 +2243,23 @@ export const livePage = (): LivePage => {
       placeholders();
     },
     focus,
+    showEvent: (event) => showSight(event, Date.now()),
+    showEvents: (recent) => {
+      const newest = new Set<string>();
+
+      // Only each camera's newest of each kind counts, if it's recent enough
+      for (const event of recent) {
+        const key = `${event.camera ?? ""} ${event.kind}`;
+        const at = Date.parse(event.receivedAt);
+
+        if (newest.has(key)) continue;
+
+        newest.add(key);
+
+        if (event.active !== false && Date.now() - at < sightFor) {
+          showSight(event, at);
+        }
+      }
+    },
   };
 };

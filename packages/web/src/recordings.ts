@@ -63,7 +63,9 @@ import {
   nextSpan,
   previousMoment,
   previousSpan,
+  sightingsOf,
   spanAt,
+  type Sighting,
   type Span,
   type Track,
 } from "./moments.ts";
@@ -81,21 +83,26 @@ import {
   controlIcon,
   dayFormat,
   element,
+  eventTime,
+  eventTones,
   find,
   focusOnPress,
   fullscreenToggle,
   helpToggle,
   isoDay,
+  isSightKind,
   localDate,
   playerIcons,
   reasonChips,
   reasonTones,
   recordingRow,
   seconds,
+  type SightKind,
   timeFormat,
   swipeIgnore,
 } from "./shared.ts";
 import {
+  clockOf,
   minimumSpan,
   spanLabel,
   timelineFor,
@@ -396,6 +403,9 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
   /** Each playing camera's recordings on the picked day, earliest first. */
   let tracks: ReadonlyArray<Track> = [];
 
+  /** What every camera saw on the picked day, from its events, earliest first. */
+  let sightings: ReadonlyArray<Sighting<SightKind>> = [];
+
   /** The stretches around their events, which Events only plays and E and W skip between. */
   let spans: ReadonlyArray<Span> = [];
 
@@ -676,6 +686,25 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
       title: `${clock(recording.begin)} to ${clock(recording.end)}, ${recording.reasons.join(", ")}${recording.playable === false ? ", only on the camera's SD card, which it doesn't share" : ""}`,
       muted: recording.playable === false,
     };
+  };
+
+  /** What a camera saw on the picked day, as marks over its track. */
+  const marksOf = (id: CameraId): ReadonlyArray<TimelineSpan> => {
+    const dayStart = toSeconds(`${day}T00:00:00`);
+
+    return sightings
+      .filter((sighting) => sighting.camera === id)
+      .map((sighting) => {
+        const start = Math.max(sighting.start - dayStart, 0);
+        const end = Math.min(sighting.end - dayStart, daySeconds);
+
+        return {
+          start,
+          end,
+          tone: eventTones[sighting.kind],
+          title: `${sighting.kind}, ${clockOf(start)} to ${clockOf(end)}`,
+        };
+      });
   };
 
   const showPlayhead = () => {
@@ -1482,6 +1511,30 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
       api.cameras.recordings({ params: cameraParts(id), query: { date } }),
     );
 
+  /** What every camera saw on a day, from the day's events; none if they can't be read. */
+  const sightingsOn = async (date: string) => {
+    const events = await call((api) =>
+      api.events.recent({ query: { date } }),
+    ).catch(() => []);
+
+    return sightingsOf(
+      events
+        .flatMap((event) =>
+          event.camera !== null && isSightKind(event.kind)
+            ? [
+                {
+                  camera: event.camera,
+                  kind: event.kind,
+                  active: event.active,
+                  time: eventTime(event),
+                },
+              ]
+            : [],
+        )
+        .toSorted((a, b) => a.time.localeCompare(b.time)),
+    );
+  };
+
   /** Each playing camera's recordings on the picked day, into the players, the timeline and the table. */
   const showRecordings = async () => {
     if (day === "") return;
@@ -1490,19 +1543,26 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
     // One camera's list that can't be read shows as nothing recorded, rather
     // than holding the others, or a camera just added, loading
-    const lists = await Promise.all(
-      ticked.map((id) =>
-        recordingsOn(id, date)
-          .catch((): ReadonlyArray<Recording> => [])
-          .then((list) => ({
-            camera: id,
-            recordings: list.toSorted((a, b) => a.begin.localeCompare(b.begin)),
-          })),
+    const [lists, seen] = await Promise.all([
+      Promise.all(
+        ticked.map((id) =>
+          recordingsOn(id, date)
+            .catch((): ReadonlyArray<Recording> => [])
+            .then((list) => ({
+              camera: id,
+              recordings: list.toSorted((a, b) =>
+                a.begin.localeCompare(b.begin),
+              ),
+            })),
+        ),
       ),
-    );
+      sightingsOn(date),
+    ]);
 
     // A later pick has moved on
     if (date !== day) return;
+
+    sightings = seen;
 
     // What can't be played is listed and drawn, but never played
     tracks = lists.map((track) => ({
@@ -1516,7 +1576,10 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
       .flatMap((track) => track.recordings)
       .toSorted((a, b) => a.begin.localeCompare(b.begin));
 
-    spans = eventSpans(tracks);
+    spans = eventSpans(
+      tracks,
+      sightings.filter((sighting) => ticked.includes(sighting.camera)),
+    );
 
     showColumns();
 
@@ -1547,6 +1610,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
       lists.map((track) => ({
         label: cameraLabel(track.camera),
         spans: track.recordings.map(spanOf),
+        marks: marksOf(track.camera),
       })),
     );
     showSpeed();
@@ -1683,6 +1747,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
           spans: listed
             .filter((recording) => recording.camera === id)
             .map(spanOf),
+          marks: marksOf(id),
           loading: added.includes(id),
         })),
       );
