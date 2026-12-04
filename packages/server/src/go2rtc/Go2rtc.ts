@@ -33,6 +33,7 @@ import {
   Layer,
   Path,
   Redacted,
+  Ref,
   Schedule,
   Stream,
   SubscriptionRef,
@@ -50,6 +51,14 @@ const restart = Schedule.min([
 
 /** How often the sources' streams are read again, since a source doesn't say when it's ready. */
 const checkEvery = Duration.seconds(5);
+
+/**
+ * How long go2rtc first waits for the sources still connecting, and how
+ * often it asks them meanwhile, so it starts with their streams rather than
+ * starting again a few seconds later and cutting off what's playing.
+ */
+const firstWait = Duration.seconds(8);
+const firstAskEvery = Duration.millis(500);
 
 /** A camera's main go2rtc stream name, such as `swann_3`. */
 export const mainStream = (camera: CameraId) => camera.replace("/", "_");
@@ -279,12 +288,39 @@ export class Go2rtc extends Context.Service<
 
       const lastKnown = new Map<string, ReadonlyArray<LiveFeed>>();
 
+      const settled = yield* Ref.make(false);
+
+      /**
+       * The first time only, waits a little for each source to have its
+       * streams; one that's off, such as a printer, holds it up no longer
+       * than `firstWait`.
+       */
+      const settle = (all: ReadonlyArray<Source>) =>
+        Effect.gen(function* () {
+          if (yield* Ref.getAndSet(settled, true)) return;
+
+          yield* Effect.forEach(
+            all,
+            (source) =>
+              source.live.pipe(
+                Effect.retry(Schedule.spaced(firstAskEvery)),
+                Effect.timeout(firstWait),
+                Effect.ignore,
+              ),
+            { concurrency: "unbounded", discard: true },
+          );
+        });
+
       /** go2rtc's config each time the streams change. */
       const configs = sources.changes.pipe(
         Stream.switchMap((all) =>
-          Stream.fromEffectSchedule(
-            feedsOf(all, lastKnown),
-            Schedule.spaced(checkEvery),
+          Stream.fromEffect(settle(all)).pipe(
+            Stream.flatMap(() =>
+              Stream.fromEffectSchedule(
+                feedsOf(all, lastKnown),
+                Schedule.spaced(checkEvery),
+              ),
+            ),
           ),
         ),
         Stream.tap((feeds) =>
