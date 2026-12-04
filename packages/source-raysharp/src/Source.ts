@@ -57,6 +57,7 @@ import {
   Stream,
 } from "effect";
 import { attentionFor } from "./Attention.ts";
+import { sensedAt } from "./Sensed.ts";
 import { fromSeconds, stretches, toSeconds } from "./Stretches.ts";
 
 /** How often the recorder's status is read, for what needs you. */
@@ -322,8 +323,8 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
 
   const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
-  // The recorder sends PIR as motion, so the kind comes from what the
-  // channel records for, kept from a start so its end matches
+  // The recorder sends PIR as motion, so the kind comes from the recordings
+  // around the alarm, kept from a start so its end matches
   const sensed = yield* Ref.make(new Map<number, "motion" | "PIR">());
 
   const kindOf = Effect.fnUntraced(function* (
@@ -332,6 +333,7 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
   ) {
     const channel = event.channel;
     const reported = event.kind;
+    const time = event.time;
 
     if ((reported !== "motion" && reported !== "PIR") || channel === null) {
       return reported;
@@ -350,17 +352,27 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
       return started;
     }
 
-    const status = yield* open.status.pipe(Effect.option);
+    if (time === null) return reported;
 
-    const kind = Option.flatMapNullishOr(status, (read) =>
-      read.channels.find((each) => each.channel === channel),
-    ).pipe(
-      Option.match({
-        onNone: () => reported,
-        onSome: (each): "motion" | "PIR" =>
-          each.recordingMode.includes("PIR") ? "PIR" : "motion",
-      }),
-    );
+    const search = open
+      .recordings({
+        channel,
+        // Files run up to about 9 minutes, so one that covers the alarm
+        // starts within the 10 before it
+        begin: fromSeconds(toSeconds(time) - 600),
+        end: fromSeconds(toSeconds(time) + 60),
+      })
+      .pipe(
+        Effect.map((found) => sensedAt(found, time)),
+        Effect.timeout(Duration.seconds(5)),
+        Effect.orElseSucceed(() => undefined),
+      );
+
+    // The file the alarm starts may not be listed yet
+    const kind =
+      (yield* search) ??
+      (yield* search.pipe(Effect.delay(Duration.seconds(2)))) ??
+      reported;
 
     if (event.active === true) {
       yield* Ref.update(sensed, (map) => new Map(map).set(channel, kind));
