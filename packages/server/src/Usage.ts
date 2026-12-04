@@ -6,7 +6,8 @@
  * elsewhere the server's own only. It keeps the last hour, and counts what
  * recordings use every 10 minutes. Background work, such as copying from
  * sources, waits in `whenRoom` while Kestrel or the machine is past a
- * limit; live view and recording never do.
+ * limit; live view and recording never do. Kestrel's memory limit leaves
+ * out the detector's, which stays the same while detection is on.
  *
  * @module
  */
@@ -49,6 +50,9 @@ const countEvery = Duration.minutes(10);
 const ticksPerSecond = 100;
 
 const megabyte = 1024 * 1024;
+
+/** The name Kestrel's detector gives its process (see `packages/detect`). */
+const detectorName = "kestrel-detect";
 
 /**
  * How much of the last 10 seconds something waited for memory or the disk,
@@ -333,7 +337,13 @@ export class Usage extends Context.Service<
           diskPressure: pressure(yield* read("/proc/pressure/io")),
           cores: availableParallelism(),
           load: loadavg()[0] ?? 0,
-          kestrelMemory: each.reduce((total, proc) => total + proc.memory, 0),
+          kestrelMemory: each.reduce(
+            (total, proc) =>
+              // The detector's model and GPU buffers stay the same size, so
+              // they'd only ever hold background work back
+              proc.name === detectorName ? total : total + proc.memory,
+            0,
+          ),
           kestrelCpu: each.reduce((total, proc) => total + proc.cpu, 0),
         };
 

@@ -22,6 +22,7 @@ import {
   NotSupported,
   SourceUnavailable,
   UnknownSource,
+  type CameraDetection,
   type CameraId,
   type CameraLabel,
   type Kind,
@@ -167,6 +168,8 @@ export class Sources extends Context.Service<
     readonly off: Effect.Effect<ReadonlyArray<CameraId>>;
     /** What the server records itself, without the cameras turned off, then again each time a save changes it. */
     readonly recording: Stream.Stream<RecordingSettings>;
+    /** The cameras Kestrel's detector watches, without those turned off, then again each time a save changes them. */
+    readonly detection: Stream.Stream<ReadonlyArray<CameraDetection>>;
     /** The settings as they're read back, with secrets left out. */
     readonly settings: Effect.Effect<Settings>;
     /**
@@ -337,6 +340,14 @@ export class Sources extends Context.Service<
               (camera) => !settings.off.includes(camera),
             ),
           })),
+          Stream.changesWith((a, b) => Equal.equals(a, b)),
+        ),
+        detection: SubscriptionRef.changes(state).pipe(
+          Stream.map(({ settings }) =>
+            settings.detection.filter(
+              (each) => each.enabled && !settings.off.includes(each.camera),
+            ),
+          ),
           Stream.changesWith((a, b) => Equal.equals(a, b)),
         ),
         settings: current.pipe(

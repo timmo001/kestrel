@@ -96,7 +96,10 @@ Storage card.
 An event in `/api/events` has its source, its camera where it's about one,
 its kind (such as `motion`, `PIR`, or a camera's own `person`, `vehicle` or
 `animal` detection), whether it started or ended, the
-source's own time for it, and when the server received it. The server keeps
+source's own time for it, and when the server received it. What Kestrel's
+own detector found has `by` set to `kestrel`, with `score`, how sure it was
+from 0 to 1, and `zone`, the zone it was first seen in, where there is one.
+The server keeps
 them for 30 days, up to 50 MB in all, filed by the day they happened, and
 they go in backups.
 
@@ -315,8 +318,8 @@ clip, from the time in its name, and anything else is read and dropped.
 
 `/api/activity/jobs` lists what the server does by itself. Each job has its
 `id` (`copy`, `clear-out`, `record:<camera>`, such as `record:swann/3`,
-`backup` or `restore`), its `kind` (`copy`, `record`, `clear-out`, `backup`
-or `restore`), its `name`, and its `state`:
+`backup`, `restore` or `detect`), its `kind` (`copy`, `record`,
+`clear-out`, `backup`, `restore` or `detect`), its `name`, and its `state`:
 `idle` until it's next due, `running`, `waiting` for the machine to have
 room, or `failed`. `detail` says what it's doing in a few words, and
 `since` when it went into its state. `progress` gives how far through this

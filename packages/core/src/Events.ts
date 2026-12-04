@@ -37,6 +37,12 @@ export const CameraEvent = Schema.Struct({
   active: Schema.NullOr(Schema.Boolean),
   time: Schema.NullOr(LocalTime),
   receivedAt: Schema.String,
+  /** `kestrel` for what Kestrel's own detector found, rather than the source. */
+  by: Schema.optionalKey(Schema.Literal("kestrel")),
+  /** The zone it was in, for what Kestrel's detector found in one. */
+  zone: Schema.optionalKey(Schema.String),
+  /** How sure the detector was, from 0 to 1. */
+  score: Schema.optionalKey(Schema.Number),
 });
 
 export interface CameraEvent extends Schema.Schema.Type<typeof CameraEvent> {}

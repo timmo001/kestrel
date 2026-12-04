@@ -1,0 +1,307 @@
+/**
+ * Kestrel's own detection (timmo001/kestrel#38): runs the detector, a Node
+ * program (`packages/detect`), while any camera has detection on, with the
+ * cameras to watch, each read from go2rtc on this machine, so the camera
+ * serves one connection however many watch it. A save sends it the cameras
+ * again rather than starting it again, and each source's own motion is
+ * passed on, so it looks then too. What it finds is kept and passed on as
+ * events, `by` Kestrel, and how it's getting on is the `detect` job. Its
+ * model and OpenVINO download the first time it's needed (see `Models.ts`).
+ *
+ * @module
+ */
+import {
+  cameraParts,
+  type CameraDetection,
+  type CameraEvent,
+} from "@timmo001/kestrel-core";
+import type * as Protocol from "@timmo001/kestrel-detect/protocol";
+import {
+  Clock,
+  Config,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Path,
+  Schedule,
+  Schema,
+  Stream,
+  SubscriptionRef,
+} from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import type { Job } from "./Api.ts";
+import { EventStore } from "./EventStore.ts";
+import { Go2rtc } from "./go2rtc/Go2rtc.ts";
+import { Jobs } from "./Jobs.ts";
+import { detectorFiles } from "./Models.ts";
+import { Sources } from "./Sources.ts";
+
+const restart = Schedule.min([
+  Schedule.exponential(Duration.seconds(5)),
+  Schedule.spaced(Duration.minutes(5)),
+]);
+
+const Label = Schema.Literals(["person", "vehicle", "animal"]);
+
+/** What the detector writes, checked against the types it writes from. */
+const Outgoing: Schema.Codec<Protocol.Outgoing> = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("ready"), device: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("found"),
+    camera: Schema.String,
+    id: Schema.Number,
+    label: Label,
+    zone: Schema.NullOr(Schema.String),
+    box: Schema.Tuple([
+      Schema.Number,
+      Schema.Number,
+      Schema.Number,
+      Schema.Number,
+    ]),
+    score: Schema.Number,
+    active: Schema.Boolean,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("problem"),
+    camera: Schema.NullOr(Schema.String),
+    message: Schema.String,
+  }),
+]);
+
+const decodeLine = Schema.decodeUnknownOption(Schema.fromJsonString(Outgoing));
+
+/** The detector stopped, or couldn't start. */
+class DetectorStopped extends Schema.TaggedError<DetectorStopped>()(
+  "DetectorStopped",
+  { message: Schema.String },
+) {}
+
+const line = (message: Protocol.Incoming) => `${JSON.stringify(message)}\n`;
+
+const job: Job = {
+  id: "detect",
+  kind: "detect",
+  name: "Detect people, vehicles and animals",
+  state: "waiting",
+  detail: "Starting",
+  since: "",
+};
+
+export const layer = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const sources = yield* Sources;
+    const go2rtc = yield* Go2rtc;
+    const jobs = yield* Jobs;
+    const events = yield* EventStore;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const path = yield* Path.Path;
+
+    const node = yield* Config.String("KESTREL_NODE").pipe(
+      Config.withDefault("node"),
+    );
+
+    // The detector built into the app, or else its source beside the server's
+    const script = yield* Config.String("KESTREL_DETECT").pipe(
+      Config.withDefault(
+        path.join(import.meta.dir, "..", "..", "detect", "src", "main.ts"),
+      ),
+    );
+
+    const ffmpeg = yield* Config.String("KESTREL_FFMPEG").pipe(
+      Config.withDefault("ffmpeg"),
+    );
+
+    const now = Clock.currentTimeMillis.pipe(
+      Effect.map((millis) => new Date(millis).toISOString()),
+    );
+
+    const report = (change: (job: Job) => Job) =>
+      jobs.update(job.id, (was) => change(was ?? job));
+
+    const failed = (message: string) =>
+      Effect.gen(function* () {
+        const at = yield* now;
+
+        yield* Effect.logWarning(`Detection: ${message}`);
+        yield* report((was) => ({ ...was, lastError: { at, message } }));
+      });
+
+    const watchedOf = (camera: CameraDetection) =>
+      go2rtc.detectFrom(camera.camera, camera.stream).pipe(
+        Effect.map((stream): Protocol.WatchedCamera => ({
+          camera: camera.camera,
+          stream: `rtsp://127.0.0.1:${go2rtc.rtspPort}/${stream}`,
+          labels: camera.labels,
+          masks: camera.masks,
+          zones: camera.zones,
+        })),
+      );
+
+    /** The cameras to watch now. */
+    const wanted = yield* SubscriptionRef.make<
+      ReadonlyArray<Protocol.WatchedCamera>
+    >([]);
+
+    yield* sources.detection.pipe(
+      Stream.mapEffect((cameras) => Effect.forEach(cameras, watchedOf)),
+      Stream.runForEach((cameras) => SubscriptionRef.set(wanted, cameras)),
+      Effect.forkScoped,
+    );
+
+    /** The detector's input: the cameras each time they change, and each source's motion. */
+    const input = Stream.merge(
+      SubscriptionRef.changes(wanted).pipe(
+        Stream.map((cameras) => line({ type: "watch", cameras })),
+      ),
+      events.live.pipe(
+        Stream.filter(
+          (event) =>
+            event.by === undefined &&
+            event.camera !== null &&
+            (event.kind === "motion" || event.kind === "PIR") &&
+            event.active !== false,
+        ),
+        Stream.map((event) =>
+          line({ type: "motion", camera: event.camera ?? "" }),
+        ),
+      ),
+    ).pipe(Stream.encodeText);
+
+    const found = (message: Protocol.FoundMessage) =>
+      Effect.gen(function* () {
+        const event = {
+          source: cameraParts(message.camera).source,
+          camera: message.camera,
+          kind: message.label,
+          active: message.active,
+          time: null,
+          receivedAt: yield* now,
+          by: "kestrel",
+          score: message.score,
+        } satisfies CameraEvent;
+
+        yield* events.publish(
+          message.zone === null ? event : { ...event, zone: message.zone },
+        );
+      });
+
+    const take = (text: string) => {
+      const message = decodeLine(text);
+
+      if (Option.isNone(message)) {
+        return text.trim() === "" ? Effect.void : failed(text);
+      }
+
+      switch (message.value.type) {
+        case "ready": {
+          const device = message.value.device;
+
+          return Effect.gen(function* () {
+            const cameras = (yield* SubscriptionRef.get(wanted)).length;
+
+            yield* Effect.logInfo(
+              `Detection is watching ${cameras} cameras on the ${device}`,
+            );
+
+            yield* report((was) => ({
+              ...was,
+              state: "running",
+              detail: `Watching on the ${device}`,
+            }));
+          });
+        }
+
+        case "found":
+          return found(message.value);
+
+        case "problem":
+          return failed(
+            message.value.camera === null
+              ? message.value.message
+              : `${message.value.camera}: ${message.value.message}`,
+          );
+      }
+    };
+
+    /** Runs the detector until it exits, starting it again when it does. */
+    const run = Effect.scoped(
+      Effect.gen(function* () {
+        yield* report((was) => ({
+          ...was,
+          state: "waiting",
+          detail: "Getting the model ready",
+        }));
+
+        const files = yield* detectorFiles();
+
+        const handle = yield* spawner.spawn(
+          ChildProcess.make(
+            node,
+            [
+              script,
+              "--runtime",
+              files.runtime,
+              "--model",
+              files.model,
+              "--ffmpeg",
+              ffmpeg,
+            ],
+            {
+              // In the server's own process group, so stopping it stops the detector too
+              detached: false,
+              stdin: { stream: input },
+              stdout: "pipe",
+              stderr: "pipe",
+            },
+          ),
+        );
+
+        yield* handle.stderr.pipe(
+          Stream.decodeText,
+          Stream.splitLines,
+          Stream.runForEach(failed),
+          Effect.ignore,
+          Effect.forkScoped,
+        );
+
+        yield* handle.stdout.pipe(
+          Stream.decodeText,
+          Stream.splitLines,
+          Stream.runForEach(take),
+          Effect.ignore,
+          Effect.forkScoped,
+        );
+
+        const code = yield* handle.exitCode;
+
+        return yield* new DetectorStopped({
+          message: `The detector exited with code ${code}`,
+        });
+      }),
+    ).pipe(
+      Effect.tapError((error) =>
+        Effect.gen(function* () {
+          yield* failed(error.message);
+          yield* report((was) => ({
+            ...was,
+            state: "failed",
+            detail: "Starting again shortly",
+          }));
+        }),
+      ),
+      Effect.retry(restart),
+    );
+
+    // Running only while a camera has detection on
+    yield* SubscriptionRef.changes(wanted).pipe(
+      Stream.map((cameras) => cameras.length > 0),
+      Stream.changes,
+      Stream.switchMap((on) =>
+        on ? Stream.fromEffect(run) : Stream.fromEffect(jobs.remove(job.id)),
+      ),
+      Stream.runDrain,
+      Effect.forkScoped,
+    );
+  }),
+);

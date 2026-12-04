@@ -65,8 +65,9 @@ for the recorder's channel 3.
 7. For what the server does by itself and how much of the machine it
    uses, such as when the person asks whether it's copying, why it's slow or
    whether it's using too much memory: `jobs` lists each job (`copy` from
-   sources, `record:<camera>`, `clear-out`, and `backup` or `restore` while
-   one runs) with its `state` (`idle`,
+   sources, `record:<camera>`, `clear-out`, `detect` while a camera has
+   detection on, and `backup` or `restore` while one runs) with its `state`
+   (`idle`,
    `running`, `waiting` or `failed`), what it's doing, progress, last run
    and last error, and `recent` for the recordings copied lately. `usage`
    gives the server's memory and CPU with go2rtc and ffmpeg against its

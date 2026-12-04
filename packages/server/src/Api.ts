@@ -384,13 +384,20 @@ export type CopySource = typeof CopySource.Type;
 
 /**
  * Work the server does by itself: copying recordings from sources,
- * recording a camera, clearing out old recordings, or making or restoring a
- * backup.
+ * recording a camera, clearing out old recordings, making or restoring a
+ * backup, or detecting people, vehicles and animals.
  */
 export const Job = Schema.Struct({
-  /** Such as `copy`, `clear-out` or `record:swann/3`. */
+  /** Such as `copy`, `clear-out`, `detect` or `record:swann/3`. */
   id: Schema.String,
-  kind: Schema.Literals(["copy", "record", "clear-out", "backup", "restore"]),
+  kind: Schema.Literals([
+    "copy",
+    "record",
+    "clear-out",
+    "backup",
+    "restore",
+    "detect",
+  ]),
   name: Schema.String,
   state: JobState,
   /** What it's doing or waiting for, in a few words. */

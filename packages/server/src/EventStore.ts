@@ -1,9 +1,10 @@
 /**
- * Every source's events, kept on disk so they outlast a restart and any
- * past day can be read back: one `events/YYYY-MM-DD.jsonl` in the state
- * folder for each day, by the event's own date, or the server's when the
- * source gave no time. It keeps 30 days, up to 50 MB, dropping the oldest
- * days first, so a noisy camera can't fill a small machine's disk.
+ * Every source's events, and those Kestrel's detector finds, kept on disk so
+ * they outlast a restart and any past day can be read back: one
+ * `events/YYYY-MM-DD.jsonl` in the state folder for each day, by the event's
+ * own date, or the server's when the source gave no time. It keeps 30 days,
+ * up to 50 MB, dropping the oldest days first, so a noisy camera can't fill
+ * a small machine's disk.
  *
  * @module
  */
@@ -75,6 +76,8 @@ export class EventStore extends Context.Service<
     readonly recent: Effect.Effect<Array<CameraEvent>>;
     /** A day's events, newest first. */
     readonly day: (date: LocalDate) => Effect.Effect<Array<CameraEvent>>;
+    /** Keeps and passes on an event that came from Kestrel itself, such as its detector. */
+    readonly publish: (event: CameraEvent) => Effect.Effect<void>;
   }
 >()("@timmo001/kestrel-server/EventStore") {
   static readonly layer = Layer.effect(
@@ -198,6 +201,7 @@ export class EventStore extends Context.Service<
         live: Stream.fromPubSub(hub),
         recent: Ref.get(recent).pipe(Effect.map((list) => [...list])),
         day,
+        publish: keep,
       });
     }),
   );

@@ -170,6 +170,14 @@ export class Go2rtc extends Context.Service<
      * itself where it has one, otherwise its main stream.
      */
     readonly recordFrom: (camera: CameraId) => Effect.Effect<string>;
+    /**
+     * The go2rtc stream to detect on for a camera: its sub stream when that's
+     * asked for and it has one, otherwise its main stream.
+     */
+    readonly detectFrom: (
+      camera: CameraId,
+      stream: "sub" | "main",
+    ) => Effect.Effect<string>;
   }
 >()("@timmo001/kestrel-server/Go2rtc") {
   static readonly layer = Layer.effect(
@@ -201,6 +209,9 @@ export class Go2rtc extends Context.Service<
         string,
         Stream.Stream<Uint8Array, SourceUnavailable>
       >();
+
+      /** The cameras with a sub stream. */
+      const withSub = new Set<CameraId>();
 
       /** Done once go2rtc first serves the streams. */
       const serving = yield* Deferred.make<void>();
@@ -267,8 +278,11 @@ export class Go2rtc extends Context.Service<
         Stream.tap((feeds) =>
           Effect.sync(() => {
             owned.clear();
+            withSub.clear();
 
             for (const feed of feeds) {
+              if (feed.sub !== null) withSub.add(feed.camera);
+
               if (feed.record !== undefined) {
                 owned.set(recordStream(feed.camera), feed.record);
               }
@@ -357,6 +371,16 @@ export class Go2rtc extends Context.Service<
             Effect.map(() =>
               owned.has(recordStream(camera))
                 ? recordStream(camera)
+                : mainStream(camera),
+            ),
+          ),
+        detectFrom: (camera, stream) =>
+          Deferred.await(serving).pipe(
+            Effect.timeout(Duration.seconds(30)),
+            Effect.ignore,
+            Effect.map(() =>
+              stream === "sub" && withSub.has(camera)
+                ? `${mainStream(camera)}_sub`
                 : mainStream(camera),
             ),
           ),

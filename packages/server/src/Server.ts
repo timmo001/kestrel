@@ -37,6 +37,7 @@ import * as Announce from "./Announce.ts";
 import { Attention } from "./Attention.ts";
 import { Backups } from "./Backups.ts";
 import * as Restore from "./backup/Restore.ts";
+import * as Detector from "./Detector.ts";
 import { cookieOptions, Devices, tokenOf } from "./Devices.ts";
 import { Go2rtc } from "./go2rtc/Go2rtc.ts";
 import * as Proxy from "./go2rtc/Proxy.ts";
@@ -439,6 +440,7 @@ export const layer = (options: ServeOptions) =>
         ),
   ).pipe(
     Layer.merge(Recording.layer),
+    Layer.merge(Detector.layer),
     Layer.merge(Sync.layer),
     Layer.merge(Announce.layer(options)),
     Layer.merge(Supervisor.layer(options)),

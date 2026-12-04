@@ -434,6 +434,10 @@ disk. Live view and the server's own recording never wait.
 | `memoryLimit` | 512     | The most memory the server, go2rtc and ffmpeg may use together, in MB           |
 | `cpuShare`    | 50      | The most of the machine's CPU they may use, as a percentage, over half a minute |
 
+The detector's own memory, about 450 MB with its model on the GPU, stays
+the same while detection is on, so it's left out of `memoryLimit`; it still
+counts towards the memory kept free.
+
 It also waits while the machine is short of memory or its disks are busy,
 from Linux's pressure figures: something waiting for memory over 5% of the
 time, which means it's swapping, or for the disks over 30%. Set the limits
@@ -499,26 +503,27 @@ Assistant's backups of the app, as they're copies already.
 
 ## Settings
 
-| Variable                   | Default                          | What it sets                                                        |
-| -------------------------- | -------------------------------- | ------------------------------------------------------------------- |
-| `KESTREL_HOST`             | `::`                             | The address the server listens on; `serve:server` sets `127.0.0.1`  |
-| `KESTREL_PORT`             | `7380`                           | The server's port (`PORT` too, for Pitchfork)                       |
-| `KESTREL_FTP_PORT`         | `7381`                           | The port cameras send their clips to, with data on 7390 to 7399     |
-| `KESTREL_RTSP_PORT`        | `7383`                           | The port paired devices play live streams from over RTSP            |
-| `KESTREL_GO2RTC_PORT`      | `1984`                           | go2rtc's port                                                       |
-| `KESTREL_GO2RTC_RTSP_PORT` | `1985`                           | go2rtc's RTSP port, on 127.0.0.1 only                               |
-| `KESTREL_GO2RTC`           | `go2rtc`                         | The go2rtc binary; the desktop app uses its own                     |
-| `KESTREL_FFMPEG`           | `ffmpeg`                         | The ffmpeg binary, for recording cameras and web pages              |
-| `KESTREL_YT_DLP`           | `yt-dlp`                         | The yt-dlp binary, for web pages; the desktop app uses its own      |
-| `KESTREL_NODE`             | `node`                           | The Node.js yt-dlp runs JavaScript on; the desktop app uses its own |
-| `KESTREL_WEB`              | `packages/web/dist`              | The built web client; the desktop app uses its own                  |
-| `KESTREL_CONFIG`           | `~/.config/kestrel`              | Where `sources.json` is kept                                        |
-| `KESTREL_STATE`            | `~/.local/state/kestrel`         | Where paired devices, push subscriptions and recordings go          |
-| `KESTREL_RECORDINGS`       | `recordings` in the state folder | Where the server's own recordings go                                |
-| `KESTREL_NAME`             | The machine's name               | The name devices see the server by                                  |
-| `KESTREL_URL`              | Its address on the network       | The address other devices reach it at, for pairing links            |
-| `KESTREL_REMOTE_URL`       | None                             | Its address from outside, for `kestrel pair --remote`               |
-| `KESTREL_ANNOUNCE`         | `true`                           | Whether it announces itself over mDNS; `false` keeps it quiet       |
-| `KESTREL_INGRESS_PORT`     | None                             | A port for Home Assistant's ingress, which the app sets             |
-| `KESTREL_INGRESS_FROM`     | The Supervisor's address         | The only address the ingress port answers                           |
-| `KESTREL_APP_OPTIONS`      | None                             | The Home Assistant app's options file, which the app sets           |
+| Variable                   | Default                          | What it sets                                                       |
+| -------------------------- | -------------------------------- | ------------------------------------------------------------------ |
+| `KESTREL_HOST`             | `::`                             | The address the server listens on; `serve:server` sets `127.0.0.1` |
+| `KESTREL_PORT`             | `7380`                           | The server's port (`PORT` too, for Pitchfork)                      |
+| `KESTREL_FTP_PORT`         | `7381`                           | The port cameras send their clips to, with data on 7390 to 7399    |
+| `KESTREL_RTSP_PORT`        | `7383`                           | The port paired devices play live streams from over RTSP           |
+| `KESTREL_GO2RTC_PORT`      | `1984`                           | go2rtc's port                                                      |
+| `KESTREL_GO2RTC_RTSP_PORT` | `1985`                           | go2rtc's RTSP port, on 127.0.0.1 only                              |
+| `KESTREL_GO2RTC`           | `go2rtc`                         | The go2rtc binary; the desktop app uses its own                    |
+| `KESTREL_FFMPEG`           | `ffmpeg`                         | The ffmpeg binary, for recording, web pages and detection          |
+| `KESTREL_YT_DLP`           | `yt-dlp`                         | The yt-dlp binary, for web pages; the desktop app uses its own     |
+| `KESTREL_NODE`             | `node`                           | The Node.js yt-dlp and the detector run on; the app uses its own   |
+| `KESTREL_DETECT`           | `packages/detect/src/main.ts`    | The detector's script; the desktop app uses its own                |
+| `KESTREL_WEB`              | `packages/web/dist`              | The built web client; the desktop app uses its own                 |
+| `KESTREL_CONFIG`           | `~/.config/kestrel`              | Where `sources.json` is kept                                       |
+| `KESTREL_STATE`            | `~/.local/state/kestrel`         | Where paired devices, push subscriptions and recordings go         |
+| `KESTREL_RECORDINGS`       | `recordings` in the state folder | Where the server's own recordings go                               |
+| `KESTREL_NAME`             | The machine's name               | The name devices see the server by                                 |
+| `KESTREL_URL`              | Its address on the network       | The address other devices reach it at, for pairing links           |
+| `KESTREL_REMOTE_URL`       | None                             | Its address from outside, for `kestrel pair --remote`              |
+| `KESTREL_ANNOUNCE`         | `true`                           | Whether it announces itself over mDNS; `false` keeps it quiet      |
+| `KESTREL_INGRESS_PORT`     | None                             | A port for Home Assistant's ingress, which the app sets            |
+| `KESTREL_INGRESS_FROM`     | The Supervisor's address         | The only address the ingress port answers                          |
+| `KESTREL_APP_OPTIONS`      | None                             | The Home Assistant app's options file, which the app sets          |
