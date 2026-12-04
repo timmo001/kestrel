@@ -214,11 +214,19 @@ const take = (camera: Watching, picture: Picture) => {
 const open = (camera: Watching) => {
   camera.timer = null;
 
+  // Each picture is stamped as it arrives, so a stream whose own times jump,
+  // such as after go2rtc starts again, can't have the fps filter make up
+  // thousands of pictures to fill the gap. Two threads keep a camera's
+  // main stream, if chosen, to a few hundred MB.
   const ffmpeg = spawn(
     options.ffmpeg,
     [
       "-loglevel",
       "error",
+      "-threads",
+      "2",
+      "-use_wallclock_as_timestamps",
+      "1",
       "-rtsp_transport",
       "tcp",
       "-i",
