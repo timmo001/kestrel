@@ -121,9 +121,11 @@ with a mask of the channels they apply to (bit 0 for channel 1), a status and
 the time. The status is a mask over the same channels, or one flag for all of
 them (1 on, 0 off), and one report can carry several channels. Channels past
 32 sit in an extension further on, which Kestrel doesn't read yet. A DVR8-4575
-on SRV7.1.0 sends PIR as motion, so the kind comes from what the channel
-records for, from the status reply (614), and an end takes the
-kind its start had. Recording status (212) and disk (202, 213) reports put
+on SRV7.1.0 sends PIR as motion, and the status reply (614) names the
+channel's recording mode as motion too. So the kind comes from the recording
+search: the recorder lists the file it starts for the alarm, marked PIR,
+about a second before the report arrives. An end, which comes as that file
+closes, takes the kind its start had. Recording status (212) and disk (202, 213) reports put
 those fields elsewhere. These layouts come from the SDK header and are checked
 in real use.
 
