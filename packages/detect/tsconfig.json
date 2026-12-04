@@ -12,5 +12,5 @@
     "allowImportingTsExtensions": true,
     "types": ["bun"]
   },
-  "include": ["trial", "oxlint.config.ts"]
+  "include": ["src", "trial", "oxlint.config.ts"]
 }

@@ -1,0 +1,361 @@
+/**
+ * Kestrel's detector: a Node program the server starts with the cameras to
+ * watch (timmo001/kestrel#38). For each, ffmpeg reads its stream at 5
+ * pictures a second, scaled to fit the model; Kestrel's own motion, outside
+ * the masks, or the source's, sent by the server, has it look for 10
+ * seconds; and while it looks, YOLOX-Tiny runs on OpenVINO, on the GPU where
+ * there is one. What it finds is tracked and reported as it starts and ends,
+ * a JSON line each on stdout (see `Protocol.ts`).
+ *
+ *     node main.ts --runtime <OpenVINO's folder> --model yolox_tiny.onnx \
+ *       --ffmpeg ffmpeg [--device GPU]
+ *
+ * OpenVINO comes from the folder the server unpacked it to, so the program
+ * itself is one file with nothing native in it.
+ *
+ * @module
+ */
+import { spawn, type ChildProcess } from "node:child_process";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { parseArgs } from "node:util";
+import type { NodeAddon } from "openvino-node";
+import { insideAny, zoneOf } from "./Areas.ts";
+import { pictureReader, type Picture } from "./Frames.ts";
+import { motionWatcher } from "./Motion.ts";
+import type {
+  Incoming,
+  Label,
+  Outgoing,
+  Point,
+  WatchedCamera,
+} from "./Protocol.ts";
+import { tracker, type TrackChange } from "./Tracker.ts";
+import * as Yolox from "./Yolox.ts";
+
+const { values: options } = parseArgs({
+  options: {
+    runtime: { type: "string" },
+    model: { type: "string" },
+    ffmpeg: { type: "string", default: "ffmpeg" },
+    device: { type: "string", default: "GPU" },
+    help: { type: "boolean", default: false },
+  },
+});
+
+// So the server knows it among its processes, such as to leave its memory out of Kestrel's limit
+process.title = "kestrel-detect";
+
+const send = (message: Outgoing) => {
+  process.stdout.write(`${JSON.stringify(message)}\n`);
+};
+
+const usage =
+  "kestrel-detect --runtime <OpenVINO's folder> --model <yolox_tiny.onnx> [--ffmpeg ffmpeg] [--device GPU]\n";
+
+if (options.help) {
+  process.stdout.write(usage);
+  process.exit(0);
+}
+
+if (options.runtime === undefined || options.model === undefined) {
+  process.stderr.write(usage);
+  process.exit(2);
+}
+
+/** Pictures a second read from each camera. */
+const rate = 5;
+
+/** How long it looks after motion, in ms. */
+const lookFor = 10_000;
+
+/** How long a stream waits to open again, in ms, at first and at most. */
+const firstWait = 5_000;
+const longestWait = 60_000;
+
+const load: (file: string) => NodeAddon = createRequire(import.meta.url);
+
+const ov = load(resolve(options.runtime, "ov_node_addon.node"));
+
+const core = new ov.Core();
+
+// The GPU where there is one, else the CPU
+const device = core.getAvailableDevices().includes(options.device)
+  ? options.device
+  : "CPU";
+
+const dims = [1, 3, Yolox.size, Yolox.size];
+const model = await core.readModel(options.model);
+
+// Fixed at the size it's fed, since the GPU runs dynamic shapes slowly
+if (model.isDynamic()) model.reshape(`[${dims.join(",")}]`);
+
+const compiled = await core.compileModel(model, device, {
+  PERFORMANCE_HINT: "LATENCY",
+});
+
+const request = compiled.createInferRequest();
+
+send({ type: "ready", device });
+
+let lastId = 0;
+const nextId = () => ++lastId;
+
+interface Watching {
+  readonly config: WatchedCamera;
+  readonly key: string;
+  readonly labels: ReadonlySet<Label>;
+  readonly motion: (picture: Picture) => boolean;
+  readonly tracks: ReturnType<typeof tracker>;
+  /** Each started track's zone, by its id. */
+  readonly zones: Map<number, string | null>;
+  ffmpeg: ChildProcess | null;
+  stopped: boolean;
+  wait: number;
+  timer: NodeJS.Timeout | null;
+  lookUntil: number;
+  latest: Picture | null;
+}
+
+const watching = new Map<string, Watching>();
+
+const report = (camera: Watching, change: TrackChange) => {
+  const [left, , right, bottom] = change.box;
+  const feet: Point = [(left + right) / 2, bottom];
+
+  if (change.active) {
+    camera.zones.set(change.id, zoneOf(feet, camera.config.zones));
+  }
+
+  send({
+    type: "found",
+    camera: camera.config.camera,
+    id: change.id,
+    label: change.label,
+    zone: camera.zones.get(change.id) ?? null,
+    box: change.box,
+    score: Math.round(change.score * 100) / 100,
+    active: change.active,
+  });
+
+  if (!change.active) camera.zones.delete(change.id);
+};
+
+let busy = false;
+let turn = 0;
+
+/** Runs the model on each camera's newest picture in turn, while any has one waiting. */
+const infer = async () => {
+  if (busy) return;
+
+  busy = true;
+
+  try {
+    while (true) {
+      const cameras = [...watching.values()];
+      const waiting = cameras.filter((camera) => camera.latest !== null);
+      const camera = waiting[turn++ % Math.max(1, waiting.length)];
+
+      if (camera === undefined) break;
+
+      const picture = camera.latest;
+
+      camera.latest = null;
+
+      if (picture === null) continue;
+
+      const { tensor, placement } = Yolox.toTensor(picture);
+
+      const result = await request.inferAsync([
+        new ov.Tensor(ov.element.f32, dims, tensor),
+      ]);
+
+      const output = result.output?.getData();
+
+      if (!(output instanceof Float32Array) || camera.stopped) continue;
+
+      // Feet under a mask don't count, as motion there doesn't
+      const found = Yolox.decode(output, placement).filter(
+        (each) =>
+          camera.labels.has(each.label) &&
+          !insideAny(
+            [(each.box[0] + each.box[2]) / 2, each.box[3]],
+            camera.config.masks,
+          ),
+      );
+
+      for (const change of camera.tracks.update(found)) report(camera, change);
+    }
+  } finally {
+    busy = false;
+  }
+};
+
+const look = (camera: Watching) => {
+  camera.lookUntil = Date.now() + lookFor;
+};
+
+const take = (camera: Watching, picture: Picture) => {
+  if (camera.motion(picture)) look(camera);
+
+  if (Date.now() < camera.lookUntil) {
+    camera.latest = picture;
+    void infer().catch(fail);
+
+    return;
+  }
+
+  camera.latest = null;
+
+  for (const change of camera.tracks.clear()) report(camera, change);
+};
+
+const open = (camera: Watching) => {
+  camera.timer = null;
+
+  const ffmpeg = spawn(
+    options.ffmpeg,
+    [
+      "-loglevel",
+      "error",
+      "-rtsp_transport",
+      "tcp",
+      "-i",
+      camera.config.stream,
+      "-an",
+      "-vf",
+      `fps=${rate},scale=${Yolox.size}:${Yolox.size}:force_original_aspect_ratio=decrease`,
+      "-c:v",
+      "ppm",
+      "-f",
+      "image2pipe",
+      "-",
+    ],
+    { stdio: ["ignore", "pipe", "pipe"] },
+  );
+
+  camera.ffmpeg = ffmpeg;
+
+  const read = pictureReader();
+  let said = "";
+
+  ffmpeg.stdout.on("data", (chunk: Buffer) => {
+    camera.wait = firstWait;
+
+    for (const picture of read(chunk)) take(camera, picture);
+  });
+
+  ffmpeg.stderr.on("data", (chunk: Buffer) => {
+    said = chunk.toString().trim().split("\n").at(-1) ?? said;
+  });
+
+  ffmpeg.on("error", (error) => {
+    said = error.message;
+  });
+
+  ffmpeg.on("close", (code) => {
+    camera.ffmpeg = null;
+
+    if (camera.stopped) return;
+
+    for (const change of camera.tracks.clear()) report(camera, change);
+
+    send({
+      type: "problem",
+      camera: camera.config.camera,
+      message: `Its stream stopped (${said === "" ? `ffmpeg exited with ${code}` : said}); opening it again in ${camera.wait / 1000} seconds`,
+    });
+
+    camera.timer = setTimeout(() => open(camera), camera.wait);
+    camera.wait = Math.min(longestWait, camera.wait * 2);
+  });
+};
+
+const stop = (camera: Watching) => {
+  camera.stopped = true;
+  camera.latest = null;
+
+  if (camera.timer !== null) clearTimeout(camera.timer);
+
+  camera.ffmpeg?.kill("SIGTERM");
+
+  for (const change of camera.tracks.clear()) report(camera, change);
+};
+
+const watch = (cameras: ReadonlyArray<WatchedCamera>) => {
+  const wanted = new Map(
+    cameras.map((config) => [config.camera, config] as const),
+  );
+
+  for (const [id, camera] of watching) {
+    const config = wanted.get(id);
+
+    if (config === undefined || JSON.stringify(config) !== camera.key) {
+      stop(camera);
+      watching.delete(id);
+    }
+  }
+
+  for (const [id, config] of wanted) {
+    if (watching.has(id)) continue;
+
+    const camera: Watching = {
+      config,
+      key: JSON.stringify(config),
+      labels: new Set(config.labels),
+      motion: motionWatcher(config.masks),
+      tracks: tracker(nextId),
+      zones: new Map(),
+      ffmpeg: null,
+      stopped: false,
+      wait: firstWait,
+      timer: null,
+      lookUntil: 0,
+      latest: null,
+    };
+
+    watching.set(id, camera);
+    open(camera);
+  }
+};
+
+const quit = (code: number) => {
+  for (const camera of watching.values()) stop(camera);
+
+  process.exit(code);
+};
+
+function fail(error: Error) {
+  send({
+    type: "problem",
+    camera: null,
+    message: error.message,
+  });
+
+  quit(1);
+}
+
+createInterface({ input: process.stdin })
+  .on("line", (line) => {
+    if (line.trim() === "") return;
+
+    // From the server alone, which writes it from the same types
+    const message: Incoming = JSON.parse(line);
+
+    if (message.type === "watch") {
+      watch(message.cameras);
+    } else {
+      const camera = watching.get(message.camera);
+
+      if (camera !== undefined) look(camera);
+    }
+  })
+  // The server's gone, or wants it stopped
+  .on("close", () => quit(0));
+
+process.on("SIGTERM", () => quit(0));
+
+process.on("SIGINT", () => quit(0));
+
+process.on("uncaughtException", fail);

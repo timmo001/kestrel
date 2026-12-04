@@ -4,6 +4,9 @@
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./protocol": "./src/Protocol.ts"
+  },
   "scripts": {
     "test": "bun test --pass-with-no-tests",
     "lint": "oxlint .",

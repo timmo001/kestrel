@@ -1,0 +1,82 @@
+/**
+ * What the detector reads and writes: a JSON object a line on stdin from the
+ * server, and one a line on stdout back. It knows nothing of sources, only
+ * cameras by id and the stream addresses to read them from.
+ *
+ * @module
+ */
+
+/** A point on a picture, as fractions of its width and height from the top left. */
+export type Point = readonly [number, number];
+
+/** An area of a picture: three points or more, joined in order. */
+export type Area = ReadonlyArray<Point>;
+
+/** What the detector reports. */
+export type Label = "person" | "vehicle" | "animal";
+
+/** A box on a picture as fractions: left, top, right, bottom. */
+export type Box = readonly [number, number, number, number];
+
+/** A named area, such as Drive or Door. */
+export interface Zone {
+  readonly name: string;
+  readonly area: Area;
+}
+
+/** One camera to watch. */
+export interface WatchedCamera {
+  readonly camera: string;
+  /** The stream to read, such as go2rtc's RTSP address on this machine. */
+  readonly stream: string;
+  readonly labels: ReadonlyArray<Label>;
+  /** Left out of what's watched, for motion and for what's found. */
+  readonly masks: ReadonlyArray<Area>;
+  readonly zones: ReadonlyArray<Zone>;
+}
+
+/** From the server: the cameras to watch. Each one replaces the last. */
+export interface WatchMessage {
+  readonly type: "watch";
+  readonly cameras: ReadonlyArray<WatchedCamera>;
+}
+
+/** From the server: a camera's own source saw motion, so look for a while. */
+export interface MotionMessage {
+  readonly type: "motion";
+  readonly camera: string;
+}
+
+export type Incoming = WatchMessage | MotionMessage;
+
+/** To the server: the model's loaded, on this device. */
+export interface ReadyMessage {
+  readonly type: "ready";
+  readonly device: string;
+}
+
+/**
+ * To the server: something was found, or has gone. The same `id` starts and
+ * ends it; one that stops moving for a while ends too, such as a car that
+ * parks.
+ */
+export interface FoundMessage {
+  readonly type: "found";
+  readonly camera: string;
+  readonly id: number;
+  readonly label: Label;
+  /** The zone it was in when it was first found, or null when none holds it. */
+  readonly zone: string | null;
+  readonly box: Box;
+  readonly score: number;
+  readonly active: boolean;
+}
+
+/** To the server: something went wrong, such as a stream that won't open. */
+export interface ProblemMessage {
+  readonly type: "problem";
+  readonly camera: string | null;
+  readonly message: string;
+}
+
+export type Outgoing = ReadyMessage | FoundMessage | ProblemMessage;
