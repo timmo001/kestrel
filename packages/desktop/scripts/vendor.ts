@@ -5,7 +5,8 @@
  * login, with Node.js's licence; and the CLI
  * with the server in it, built into one script, which the bundle's
  * `kestrel` command runs on the bundle's own Bun for `kestrel serve` and
- * the rest of the CLI. yt-dlp is its unpacked build, so it goes in its own
+ * the rest of the CLI; and the detector, built the same way for Node.js.
+ * yt-dlp is its unpacked build, so it goes in its own
  * folder with the `_internal` folder it runs from.
  */
 import { chmod, copyFile, cp, mkdir, rm } from "node:fs/promises";
@@ -80,6 +81,22 @@ const cli = await Bun.build({
 
 if (!cli.success) {
   for (const log of cli.logs) console.error(log);
+
+  process.exit(1);
+}
+
+// The detector, one script with nothing native in it, which the server runs
+// on that Node.js and which loads the OpenVINO it downloads
+const detect = await Bun.build({
+  entrypoints: [join(import.meta.dir, "../../detect/src/main.ts")],
+  target: "node",
+  minify: true,
+  outdir: vendor,
+  naming: "detect.js",
+});
+
+if (!detect.success) {
+  for (const log of detect.logs) console.error(log);
 
   process.exit(1);
 }

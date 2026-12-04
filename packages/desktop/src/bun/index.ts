@@ -55,8 +55,8 @@ const localOrigin = `http://127.0.0.1:${port}`;
 const resources = join(import.meta.dir, "..");
 const web = process.env.KESTREL_WEB ?? join(resources, "web");
 
-// The go2rtc, yt-dlp and Node.js built into the app, so they run where mise
-// isn't on the path, such as at login
+// The go2rtc, yt-dlp, Node.js and detector built into the app, so they run
+// where mise isn't on the path, such as at login
 process.env.KESTREL_GO2RTC ??= join(
   resources,
   "go2rtc",
@@ -74,6 +74,8 @@ process.env.KESTREL_NODE ??= join(
   "node",
   process.platform === "win32" ? "node.exe" : "node",
 );
+
+process.env.KESTREL_DETECT ??= join(resources, "detect", "detect.js");
 
 // The recorder login `mise run auth:save` keeps, for a source in
 // sources.json that leaves it out, as `serve:server` loads it

@@ -16,6 +16,7 @@ if /i "%~1"=="serve" (
   if not defined KESTREL_GO2RTC set "KESTREL_GO2RTC=%app%go2rtc\go2rtc.exe"
   if not defined KESTREL_YT_DLP set "KESTREL_YT_DLP=%app%yt-dlp\yt-dlp.exe"
   if not defined KESTREL_NODE set "KESTREL_NODE=%app%node\node.exe"
+  if not defined KESTREL_DETECT set "KESTREL_DETECT=%app%detect\detect.js"
 )
 
 rem Settings come from the config folder and the environment, never from a

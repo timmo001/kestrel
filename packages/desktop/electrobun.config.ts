@@ -49,6 +49,8 @@ export default {
       "../../LICENSE": "LICENSE",
       // The one `kestrel` command and the CLI it runs, with the server in it
       "vendor/kestrel.js": "cli/kestrel.js",
+      // The detector, which runs on that Node.js
+      "vendor/detect.js": "detect/detect.js",
       "scripts/kestrel": "kestrel",
       "scripts/kestrel.cmd": "kestrel.cmd",
       "scripts/bunfig.toml": "cli/bunfig.toml",
