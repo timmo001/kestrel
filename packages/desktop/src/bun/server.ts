@@ -5,13 +5,14 @@
  * starts again when it stops, waiting longer each time up to 30 seconds. Or
  * it's another server the app is paired with, which reports up, out of
  * reach, unpaired or on another version; one that's moved is found again by
- * its id. Either way it gives the address that signs the window in.
+ * its id. Either way it gives the address that signs the window in, and the
+ * alerts the window's rules pick for this app to show.
  */
 import { BunServices } from "@effect/platform-bun";
 import { version, versionHeader } from "@timmo001/kestrel-core";
 import { browse } from "@timmo001/kestrel-core/discovery";
 import { Server, Sources } from "@timmo001/kestrel-server";
-import { Api } from "@timmo001/kestrel-server/api";
+import { type Alert, Api } from "@timmo001/kestrel-server/api";
 import { ownerTokenFile } from "@timmo001/kestrel-server/folders";
 import {
   Cause,
@@ -24,6 +25,7 @@ import {
   Redacted,
   Ref,
   Schedule,
+  Stream,
   SubscriptionRef,
 } from "effect";
 import {
@@ -95,6 +97,16 @@ const isUnreachable = (error: Error) =>
 const isUnpaired = (error: Error) =>
   HttpClientError.isHttpClientError(error) && error.response?.status === 401;
 
+/** A client's alerts, followed again 10 seconds after they end or fail. */
+const follow = <E, R>(
+  client: Effect.Effect<Effect.Success<ReturnType<typeof clientFor>>, E, R>,
+) =>
+  Stream.unwrap(client.pipe(Effect.flatMap((api) => api.alerts.live()))).pipe(
+    Stream.ignore,
+    Stream.concat(Stream.fromEffectDrain(Effect.sleep("10 seconds"))),
+    Stream.forever,
+  );
+
 /** The server the app uses, its status as it changes, and how to sign its window in. */
 export class DesktopServer extends Context.Service<
   DesktopServer,
@@ -107,6 +119,11 @@ export class DesktopServer extends Context.Service<
      * to be, or nothing while the server can't sign it in.
      */
     readonly signIn: Effect.Effect<Option.Option<string>>;
+    /**
+     * This app's alerts as the server sends them, by the rules saved in its
+     * window, following again 10 seconds after the server drops them.
+     */
+    readonly alerts: Stream.Stream<Alert>;
   }
 >()("@timmo001/kestrel-desktop/DesktopServer") {
   static readonly layer = (options: Options) =>
@@ -210,23 +227,34 @@ const local = (options: Options, share: boolean) =>
     // On this computer alone, the server trusts this computer. Shared, it
     // doesn't, so the window signs in as the owner, with the owner token
     // only this user can read.
-    const signIn = share
+    // The same way the window signs in, so the rules saved there apply
+    const owner = share
       ? fs.readFileString(yield* ownerTokenFile).pipe(
           Effect.flatMap((token) =>
             clientFor(origin, Option.some(Redacted.make(token.trim()))),
           ),
-          Effect.flatMap((owner) => owner.devices.link()),
+          Effect.provideService(HttpClient.HttpClient, http),
+        )
+      : Effect.succeed(client);
+
+    const signIn = share
+      ? owner.pipe(
+          Effect.flatMap((signed) => signed.devices.link()),
           Effect.map(({ path }) => Option.some(`${origin}/${path}`)),
           Effect.catch((error) =>
             Effect.logWarning(
               `Couldn't sign the window in: ${error.message}`,
             ).pipe(Effect.as(Option.some(`${origin}/`))),
           ),
-          Effect.provideService(HttpClient.HttpClient, http),
         )
       : Effect.succeed(Option.some(`${origin}/`));
 
-    return DesktopServer.of({ status, origin, signIn });
+    return DesktopServer.of({
+      status,
+      origin,
+      signIn,
+      alerts: follow(owner),
+    });
   });
 
 /** A server elsewhere this app is paired with. */
@@ -313,5 +341,6 @@ const remote = (connection: Remote, moved: (next: Remote) => void) =>
       status,
       origin: connection.server,
       signIn,
+      alerts: follow(Effect.succeed(client)),
     });
   });

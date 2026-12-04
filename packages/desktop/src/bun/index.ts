@@ -131,7 +131,7 @@ if (connection.mode === "remote") {
 
 // Set once the window opens
 let windowView = (): BrowserView | undefined => undefined;
-let notify = (_heading: string, _body: string) => {};
+let notify = (_heading: string, _body?: string) => {};
 let refreshTray = () => {};
 
 /** Lets the window load pages from `origin`, as it does the app's own. */
@@ -148,11 +148,18 @@ const allow = (origin: string) => {
   ]);
 };
 
-/** Keeps `status` and the tray in step with the runtime's server. */
+/** Keeps `status` and the tray in step with the runtime's server, and shows its alerts. */
 const watch = (current: typeof runtime) =>
   current.runFork(
     Effect.gen(function* () {
       const server = yield* DesktopServer;
+
+      yield* server.alerts.pipe(
+        Stream.runForEach((alert) =>
+          Effect.sync(() => notify(alert.title, alert.body)),
+        ),
+        Effect.forkChild,
+      );
 
       yield* SubscriptionRef.changes(server.status).pipe(
         Stream.runForEach((next) =>
@@ -438,7 +445,12 @@ windowView = () => {
   return id === undefined ? undefined : BrowserView.getById(id);
 };
 
-notify = (heading, body) => desktop.notify({ heading, body, tone: "warning" });
+notify = (heading, body) =>
+  desktop.notify(
+    body === undefined
+      ? { heading, tone: "warning" }
+      : { heading, body, tone: "warning" },
+  );
 
 refreshTray = () => desktop.setTrayItems(trayItems());
 
