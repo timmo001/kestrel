@@ -260,6 +260,12 @@ export const layer = Layer.effectDiscard(
         yield* handle.stderr.pipe(
           Stream.decodeText,
           Stream.splitLines,
+          // The Intel GPU's compiler counts its warnings on stderr each time
+          // it builds the model, which is no problem of ours
+          Stream.filter(
+            (line) =>
+              line.trim() !== "" && !/^\d+ warnings? generated\.?$/.test(line),
+          ),
           Stream.runForEach(failed),
           Effect.ignore,
           Effect.forkScoped,
