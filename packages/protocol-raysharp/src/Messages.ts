@@ -565,58 +565,88 @@ const channelAlarms: ReadonlyMap<number, AlarmKind> = new Map([
   [Subtype.inputAlarm, "alarm input"],
 ]);
 
+/** Whether a status word is a mask over the report's channels or one flag for all of them. */
+const statusOf = (channels: number, status: number) => (bit: number) =>
+  (status & channels) === 0 ? status !== 0 : ((status >>> bit) & 1) === 1;
+
 /**
- * An alarm report. Motion, PIR, video loss and alarm input reports start with
- * the channel (from 0), a status (1 on, 0 off) and the time; recording status
- * reports put the time at 4 and the channel at 12; disk reports put the time
- * at 36. This hasn't been seen from a recorder yet, so it's checked in use.
+ * An alarm report, as one event per channel it names. Motion, PIR, video loss
+ * and alarm input reports start with a mask of the channels (bit 0 for
+ * channel 1), the status and the time. The status is a mask over the same
+ * channels, or a flag (1 on, 0 off) for all of them on firmware that sends
+ * one. Channels past 32 sit in an extension this doesn't read. Recording
+ * status reports put the time at 4 and the channel at 12; disk reports put
+ * the time at 36.
  */
-export const parseAlarm = (subtype: number, bytes: Uint8Array): AlarmEvent => {
+export const parseAlarm = (
+  subtype: number,
+  bytes: Uint8Array,
+): ReadonlyArray<AlarmEvent> => {
   const body = reader(bytes);
   const size = bytes.length;
   const channelKind = channelAlarms.get(subtype);
 
   if (channelKind !== undefined) {
-    return {
+    const channels = size >= 4 ? body.u32(0) : 0;
+    const active = size >= 8 ? statusOf(channels, body.u32(4)) : null;
+    const time = size >= 16 ? readTime(body, 8) : null;
+
+    const bits = Array.from({ length: 32 }, (_, bit) => bit).filter(
+      (bit) => ((channels >>> bit) & 1) === 1,
+    );
+
+    if (bits.length === 0) {
+      return [
+        { kind: channelKind, subtype, channel: null, active: null, time, size },
+      ];
+    }
+
+    return bits.map((bit) => ({
       kind: channelKind,
       subtype,
-      channel: size >= 4 ? body.u32(0) + 1 : null,
-      active: size >= 8 ? body.i32(4) !== 0 : null,
-      time: size >= 16 ? readTime(body, 8) : null,
+      channel: bit + 1,
+      active: active === null ? null : active(bit),
+      time,
       size,
-    };
+    }));
   }
 
   if (subtype === Subtype.recordStatus) {
     const channel = body.u32(12);
 
-    return {
-      kind: "recording status",
-      subtype,
-      channel: size >= 16 && channel !== allTypes ? channel + 1 : null,
-      active: size >= 17 ? body.u8(16) !== 0 : null,
-      time: size >= 12 ? readTime(body, 4) : null,
-      size,
-    };
+    return [
+      {
+        kind: "recording status",
+        subtype,
+        channel: size >= 16 && channel !== allTypes ? channel + 1 : null,
+        active: size >= 17 ? body.u8(16) !== 0 : null,
+        time: size >= 12 ? readTime(body, 4) : null,
+        size,
+      },
+    ];
   }
 
   if (subtype === Subtype.diskStatus || subtype === Subtype.diskAlarm) {
-    return {
-      kind: subtype === Subtype.diskStatus ? "disk status" : "disk alarm",
+    return [
+      {
+        kind: subtype === Subtype.diskStatus ? "disk status" : "disk alarm",
+        subtype,
+        channel: null,
+        active: null,
+        time: size >= 44 ? readTime(body, 36) : null,
+        size,
+      },
+    ];
+  }
+
+  return [
+    {
+      kind: "other",
       subtype,
       channel: null,
       active: null,
-      time: size >= 44 ? readTime(body, 36) : null,
+      time: null,
       size,
-    };
-  }
-
-  return {
-    kind: "other",
-    subtype,
-    channel: null,
-    active: null,
-    time: null,
-    size,
-  };
+    },
+  ];
 };

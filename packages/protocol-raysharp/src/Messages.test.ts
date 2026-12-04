@@ -1,8 +1,9 @@
-/** Checks the colour page's envelope and offsets against a reply from a DVR8-4575 on SRV7.1.0. */
+/** Checks the colour page's envelope and offsets against a reply from a DVR8-4575 on SRV7.1.0, and the alarm report's channel mask. */
 import { expect, test } from "bun:test";
 import {
   channelParamRequest,
   colourSave,
+  parseAlarm,
   parseColourPage,
 } from "./Messages.ts";
 
@@ -102,4 +103,27 @@ test("a save sends the entry back with only the change in place", () => {
   expect(Array.from(colourSave(colour, "defaults"))).toEqual(
     Array.from(page([defaults])),
   );
+});
+
+/** A motion report (191): the channel mask, the status, then an empty time. */
+const motionReport = (channels: number, status: number) =>
+  parseAlarm(
+    191,
+    Uint8Array.from([...u32(channels), ...u32(status), ...u32(0), ...u32(0)]),
+  );
+
+// The SDK's layout: one report carries every channel it applies to
+test("an alarm report gives each channel in its mask an event", () => {
+  expect(motionReport(0b1010, 0b1000)).toMatchObject([
+    { kind: "motion", channel: 2, active: false },
+    { kind: "motion", channel: 4, active: true },
+  ]);
+});
+
+// Older firmware sends the status as one flag rather than a mask
+test("an alarm report's status can be one flag for all its channels", () => {
+  expect(motionReport(0b1000, 1)).toMatchObject([{ channel: 4, active: true }]);
+  expect(motionReport(0b1000, 0)).toMatchObject([
+    { channel: 4, active: false },
+  ]);
 });

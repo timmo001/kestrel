@@ -297,9 +297,10 @@ export const make = Effect.fnUntraced(function* (
 
   const dispatch = (frame: Frame) => {
     if (frame.type === MessageType.alarmReport) {
-      return PubSub.publish(alarms, parseAlarm(frame.subtype, frame.body)).pipe(
-        Effect.asVoid,
-      );
+      return PubSub.publishAll(
+        alarms,
+        parseAlarm(frame.subtype, frame.body),
+      ).pipe(Effect.asVoid);
     }
 
     const waiting = pending.get(frame.sequence);

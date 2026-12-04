@@ -322,23 +322,71 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
 
   const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
-  const receive = Effect.fnUntraced(function* (event: AlarmEvent) {
-    const received: CameraEvent = {
-      source: id,
-      camera:
-        event.channel === null ? null : cameraId(id, String(event.channel)),
-      kind: event.kind,
-      active: event.active,
-      time: event.time,
-      receivedAt: yield* now,
-    };
+  // The recorder sends PIR as motion, so the kind comes from what the
+  // channel records for, kept from a start so its end matches
+  const sensed = yield* Ref.make(new Map<number, "motion" | "PIR">());
 
-    yield* Ref.update(recent, (list) =>
-      [received, ...list].slice(0, keptEvents),
+  const kindOf = Effect.fnUntraced(function* (
+    open: Session.Session,
+    event: AlarmEvent,
+  ) {
+    const channel = event.channel;
+    const reported = event.kind;
+
+    if ((reported !== "motion" && reported !== "PIR") || channel === null) {
+      return reported;
+    }
+
+    const started = (yield* Ref.get(sensed)).get(channel);
+
+    if (event.active !== true && started !== undefined) {
+      yield* Ref.update(sensed, (map) => {
+        const next = new Map(map);
+        next.delete(channel);
+
+        return next;
+      });
+
+      return started;
+    }
+
+    const status = yield* open.status.pipe(Effect.option);
+
+    const kind = Option.flatMapNullishOr(status, (read) =>
+      read.channels.find((each) => each.channel === channel),
+    ).pipe(
+      Option.match({
+        onNone: () => reported,
+        onSome: (each): "motion" | "PIR" =>
+          each.recordingMode.includes("PIR") ? "PIR" : "motion",
+      }),
     );
 
-    yield* PubSub.publish(events, received);
+    if (event.active === true) {
+      yield* Ref.update(sensed, (map) => new Map(map).set(channel, kind));
+    }
+
+    return kind;
   });
+
+  const receive = (open: Session.Session) =>
+    Effect.fnUntraced(function* (event: AlarmEvent) {
+      const received: CameraEvent = {
+        source: id,
+        camera:
+          event.channel === null ? null : cameraId(id, String(event.channel)),
+        kind: yield* kindOf(open, event),
+        active: event.active,
+        time: event.time,
+        receivedAt: yield* now,
+      };
+
+      yield* Ref.update(recent, (list) =>
+        [received, ...list].slice(0, keptEvents),
+      );
+
+      yield* PubSub.publish(events, received);
+    });
 
   const session = Effect.scoped(
     Effect.gen(function* () {
@@ -362,7 +410,10 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
         `Logged in to ${opened.device.name} (${opened.device.firmware})`,
       );
 
-      yield* opened.alarms.pipe(Stream.runForEach(receive), Effect.forkScoped);
+      yield* opened.alarms.pipe(
+        Stream.runForEach(receive(opened)),
+        Effect.forkScoped,
+      );
 
       return yield* opened.closed;
     }),
