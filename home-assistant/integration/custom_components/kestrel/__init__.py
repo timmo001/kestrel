@@ -180,6 +180,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: KestrelConfigEntry) -> 
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
+async def async_remove_entry(hass: HomeAssistant, entry: KestrelConfigEntry) -> None:
+    """Remove a Kestrel server's repair, which only setting it up clears otherwise."""
+    ir.async_delete_issue(hass, DOMAIN, f"server_too_old_{entry.entry_id}")
+
+
 @callback
 def _remove_stale(hass: HomeAssistant, entry: KestrelConfigEntry) -> None:
     """Remove the devices of sources and cameras removed in Kestrel.

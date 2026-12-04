@@ -53,6 +53,13 @@ async def test_too_old_server_raises_an_issue(
         DOMAIN, f"server_too_old_{config_entry.entry_id}"
     )
 
+    # Removing the server takes its repair with it
+    await hass.config_entries.async_remove(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert not issue_registry.async_get_issue(
+        DOMAIN, f"server_too_old_{config_entry.entry_id}"
+    )
+
 
 async def test_lost_sign_in_starts_reauth(
     hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
