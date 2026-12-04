@@ -28,6 +28,62 @@ test("a car that drives in starts once and ends when it's gone", () => {
   ]);
 });
 
+// A car across the road, its box's edges shifting as others hide it, as
+// seen at the front door
+const across: ReadonlyArray<Box> = [
+  [0.59, 0.092, 0.704, 0.176],
+  [0.571, 0.083, 0.704, 0.176],
+  [0.6, 0.095, 0.7, 0.17],
+  [0.575, 0.085, 0.706, 0.178],
+];
+
+test("a small, distant parked car isn't reported as its box shifts", () => {
+  const tracks = numbered();
+
+  const changes = Array.from({ length: 20 }, (_, at) =>
+    tracks.update([car(across[at % across.length] ?? [0, 0, 0, 0])]),
+  ).flat();
+
+  expect(changes).toEqual([]);
+});
+
+test("a parked car the model loses for a while isn't new when it's found again", () => {
+  const tracks = numbered();
+
+  const parked = car([0.1, 0.5, 0.3, 0.7]);
+
+  // Seen still, then lost for a few pictures, then the camera stops looking
+  const seen = [
+    ...Array.from({ length: 5 }, () => [parked]),
+    ...Array.from({ length: 4 }, () => []),
+    ...Array.from({ length: 5 }, () => [parked]),
+  ].flatMap((found) => tracks.update(found));
+
+  expect(seen).toEqual([]);
+  expect(tracks.clear()).toEqual([]);
+
+  // Next time it looks, the box has crept, though the car hasn't moved
+  const changes = [0.11, 0.12, 0.13, 0.14].flatMap((left) =>
+    tracks.update([car([left, 0.5, left + 0.2, 0.7])]),
+  );
+
+  expect(changes).toEqual([]);
+});
+
+test("a parked car that drives off is reported", () => {
+  const tracks = numbered();
+
+  for (let at = 0; at < 5; at++) tracks.update([car([0.1, 0.5, 0.3, 0.7])]);
+
+  tracks.clear();
+
+  const changes = [0.1, 0.15, 0.2, 0.25, 0.3].flatMap((left) =>
+    tracks.update([car([left, 0.5, left + 0.2, 0.7])]),
+  );
+
+  expect(changes.map((change) => change.active)).toEqual([true]);
+});
+
 test("a parked car isn't reported, however long it's seen", () => {
   const tracks = numbered();
 

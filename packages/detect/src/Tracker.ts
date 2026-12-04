@@ -4,7 +4,9 @@
  * matches the track of its label it overlaps most. A track starts once it's
  * been seen in a few pictures and has moved, so one picture's mistake and a
  * parked car aren't reported, and ends once it's been missing for a while,
- * or when the camera stops looking.
+ * or when the camera stops looking. Where things sat still is remembered,
+ * so a parked car the model loses for a moment, or sees again the next time
+ * the camera looks, is measured from where it was, not started afresh.
  *
  * @module
  */
@@ -42,9 +44,22 @@ interface Track {
   started: boolean;
 }
 
-/** How far a box's middle moves, as a share of its size, or how much it grows or shrinks, to count as moving. */
-const movedBy = 0.1;
-const resizedBy = 1.3;
+/**
+ * How far a box's middle moves to count as moving: a share of its size, but
+ * never less than a share of the picture, as a small, distant box's edges
+ * shift that much as parked cars hide each other or someone walks past.
+ */
+const movedBy = 0.25;
+const movedAtLeast = 0.03;
+
+/** How much it grows or shrinks, as it also moves, to count as coming or going. */
+const resizedBy = 1.5;
+
+/** How much a box overlaps where something sat still to be it again. */
+const stillAt = 0.5;
+
+/** How many places where things sat still each camera remembers. */
+const stillKept = 50;
 
 const middle = (box: Box): readonly [number, number] => [
   (box[0] + box[2]) / 2,
@@ -55,8 +70,8 @@ const area = (box: Box) => (box[2] - box[0]) * (box[3] - box[1]);
 
 /**
  * Whether a track has moved since it was first seen, so a car parked on
- * the drive isn't reported each time someone walks past it, but one
- * arriving or leaving is.
+ * the drive or across the road isn't reported each time someone walks past
+ * it, but one arriving or leaving is.
  */
 const hasMoved = (track: Track) => {
   const [x1, y1] = middle(track.first);
@@ -67,18 +82,38 @@ const hasMoved = (track: Track) => {
     track.first[3] - track.first[1],
   );
 
+  const needed = Math.max(reach * movedBy, movedAtLeast);
+  const moved = Math.hypot(x2 - x1, y2 - y1);
   const growth = area(track.box) / Math.max(area(track.first), Number.EPSILON);
 
   return (
-    Math.hypot(x2 - x1, y2 - y1) > reach * movedBy ||
-    growth > resizedBy ||
-    growth < 1 / resizedBy
+    moved > needed ||
+    ((growth > resizedBy || growth < 1 / resizedBy) && moved > needed / 2)
   );
 };
 
 /** A tracker for one camera, numbering tracks from `nextId`. */
 export const tracker = (nextId: () => number) => {
   let tracks: Array<Track> = [];
+
+  /** Where things sat still, newest last. */
+  let still: Array<{ readonly label: Label; readonly box: Box }> = [];
+
+  const remember = (label: Label, box: Box) => {
+    still = [
+      ...still.filter(
+        (each) => each.label !== label || iou(each.box, box) < stillAt,
+      ),
+      { label, box },
+    ].slice(-stillKept);
+  };
+
+  /** Where a new find was first seen: where it sat still before, if it's there again. */
+  const firstOf = (found: Found) =>
+    still.find(
+      (each) =>
+        each.label === found.label && iou(each.box, found.box) >= stillAt,
+    )?.box ?? found.box;
 
   const ended = (track: Track): TrackChange => ({
     id: track.id,
@@ -111,7 +146,7 @@ export const tracker = (nextId: () => number) => {
           const track: Track = {
             id: nextId(),
             label: each.label,
-            first: each.box,
+            first: firstOf(each),
             box: each.box,
             score: each.score,
             seen: 1,
@@ -153,6 +188,9 @@ export const tracker = (nextId: () => number) => {
           kept.push(track);
         } else if (track.started) {
           changes.push(ended(track));
+        } else {
+          // Missed for a moment, as a parked car can be
+          remember(track.label, track.first);
         }
       }
 
@@ -160,9 +198,16 @@ export const tracker = (nextId: () => number) => {
 
       return changes;
     },
-    /** Ends every track, such as when the camera stops looking. */
+    /**
+     * Ends every track, such as when the camera stops looking, remembering
+     * where each one is, so it isn't new when the camera looks again.
+     */
     clear: (): Array<TrackChange> => {
       const changes = tracks.filter((track) => track.started).map(ended);
+
+      for (const track of tracks) {
+        remember(track.label, track.started ? track.box : track.first);
+      }
 
       tracks = [];
 
