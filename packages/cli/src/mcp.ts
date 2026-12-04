@@ -25,6 +25,7 @@ import { browse } from "@timmo001/kestrel-core/discovery";
 import {
   BackupFile,
   Device,
+  DeviceAlerts,
   Job,
   UsageReport,
 } from "@timmo001/kestrel-server/api";
@@ -142,6 +143,14 @@ const DevicesTool = Tool.make("devices", {
   failureMode: "return",
 }).annotate(Tool.Readonly, true);
 
+const AlertsTool = Tool.make("alerts", {
+  description:
+    "What each device is alerted to: its push client, the paired device that saved it, whether it has push, server problems, and each camera's kinds",
+  success: Schema.Struct({ alerts: Schema.Array(DeviceAlerts) }),
+  failure: ClientError,
+  failureMode: "return",
+}).annotate(Tool.Readonly, true);
+
 const ServersTool = Tool.make("servers", {
   description: "The Kestrel servers on this network, found over mDNS",
   success: Schema.Struct({
@@ -193,6 +202,7 @@ const Tools = Toolkit.make(
   Days,
   Events,
   DevicesTool,
+  AlertsTool,
   JobsTool,
   UsageTool,
   ServersTool,
@@ -281,6 +291,10 @@ const handlers = Effect.gen(function* () {
       client
         .call((api) => api.devices.list())
         .pipe(Effect.map((list) => ({ devices: list }))),
+    alerts: () =>
+      client
+        .call((api) => api.alerts.list())
+        .pipe(Effect.map((list) => ({ alerts: list }))),
     jobs: () =>
       client
         .call((api) => api.activity.jobs())

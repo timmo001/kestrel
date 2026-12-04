@@ -19,6 +19,7 @@ The `kestrel` CLI in `packages/cli` reads your cameras through the server's
 | `kestrel events -d <day> -c swann/1 -k <kind>`         | The newest events, or a day's, by camera and kind           |
 | `kestrel devices`                                      | The devices paired with the server                          |
 | `kestrel devices remove <id>`                          | Unpairs a device                                            |
+| `kestrel alerts`                                       | What each device is alerted to                              |
 | `kestrel jobs`                                         | What the server does by itself, and how each is getting on  |
 | `kestrel usage`                                        | The server's memory, CPU and disk use against its limits    |
 | `kestrel backups`                                      | The backups kept on the server                              |

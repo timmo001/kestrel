@@ -287,6 +287,14 @@ export const agentTools: ReadonlyArray<AgentTool> = [
     args: none,
   }),
   tool({
+    name: "alerts",
+    description:
+      "What each device is alerted to: its push client, the paired device that saved it, whether it has push, server problems, and each camera's kinds",
+    access: "read",
+    input: NoInput,
+    args: none,
+  }),
+  tool({
     name: "jobs",
     description:
       "What the server does by itself, such as copying recordings from sources, recording each camera and clearing out old recordings: each job's state, progress, last run and last error, with the recordings copied lately",

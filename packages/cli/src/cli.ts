@@ -5,7 +5,8 @@
  * `agent call` for Code Mode and `mcp` to serve the same operations over
  * MCP. `pair` pairs
  * it with a server, or shows a code for another device, `devices`
- * lists or removes the paired ones, `jobs` and `usage` say what the
+ * lists or removes the paired ones, `alerts` says what each device is
+ * alerted to, `jobs` and `usage` say what the
  * server does by itself and how much of the machine it uses, and `backups`
  * makes, lists and restores backups.
  *
@@ -34,6 +35,7 @@ import {
   type BackupFile,
   type BackupRequest,
   type Device,
+  type DeviceAlerts,
   type Job,
   lockedMark,
   type PairingCode,
@@ -109,6 +111,7 @@ type Output =
   | { readonly days: ReadonlyArray<RecordedDay> }
   | { readonly events: ReadonlyArray<CameraEvent> }
   | { readonly devices: ReadonlyArray<Device> }
+  | { readonly alerts: ReadonlyArray<DeviceAlerts> }
   | { readonly jobs: ReadonlyArray<Job> }
   | UsageReport
   | { readonly pairing: PairingCode }
@@ -781,6 +784,43 @@ const devices = devicesList.pipe(
   Command.withSubcommands([devicesRemove]),
 );
 
+const alerts = Command.make(
+  "alerts",
+  { json },
+  Effect.fn("alerts")(function* ({ json }) {
+    const list = yield* (yield* ServerClient).call((api) => api.alerts.list());
+
+    if (json) return yield* printJson({ alerts: list });
+
+    if (list.length === 0) {
+      return yield* Console.log(
+        "No device has asked for alerts yet: Settings, Notifications on each device sets them",
+      );
+    }
+
+    for (const each of list) {
+      const cameras = each.cameras.map(
+        (camera) =>
+          `${camera.camera} ${camera.kinds.length === 0 ? "nothing" : camera.kinds.join(",")}`,
+      );
+
+      yield* Console.log(
+        [
+          each.client,
+          each.device ?? "this machine",
+          each.push ? "push" : "no push",
+          each.attention ? "server problems" : "no server problems",
+          ...cameras,
+        ].join("  "),
+      );
+    }
+  }),
+).pipe(
+  Command.withDescription(
+    "What each device is alerted to, by its push client: server problems and each camera's kinds; cameras it hasn't set use the defaults",
+  ),
+);
+
 const megabyte = 1024 * 1024;
 
 /** Bytes in KB below a megabyte, MB, or GB from a gigabyte. */
@@ -1401,6 +1441,7 @@ const callable = Command.make("kestrel").pipe(
     days,
     events,
     devices,
+    alerts,
     jobs,
     usage,
     backups,
@@ -1456,6 +1497,7 @@ const cli = Command.make("kestrel").pipe(
     days,
     events,
     devices,
+    alerts,
     jobs,
     usage,
     backups,

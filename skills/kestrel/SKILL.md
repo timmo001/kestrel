@@ -20,7 +20,9 @@ A server only answers paired devices. When a call says this CLI needs
 pairing, tell the person: they get a code from Settings, Devices on a
 paired browser (or `kestrel pair` on the server), then run
 `kestrel pair <code> --server <address>`. Never ask for or print a token.
-`devices` lists what's paired, and `servers` lists the servers on the
+`devices` lists what's paired, `alerts` what each device is alerted to
+(changed only in Settings, Notifications on that device), and `servers`
+lists the servers on the
 network. The CLI and the server must run the same version: when a call says
 they differ, pass on which side to update and how, as it says, and don't
 work around it.
