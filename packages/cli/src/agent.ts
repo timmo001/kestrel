@@ -7,6 +7,7 @@
  *
  * @module
  */
+import { EventKind } from "@timmo001/kestrel-core";
 import { Duration, Effect, Schema } from "effect";
 import { ClientError } from "./operations.ts";
 
@@ -250,10 +251,32 @@ export const agentTools: ReadonlyArray<AgentTool> = [
   }),
   tool({
     name: "events",
-    description: "The newest events, such as motion and PIR, from every source",
+    description:
+      "Events, such as motion and PIR, from every source, kept for 30 days: the newest 200, or a whole day's",
     access: "read",
-    input: NoInput,
-    args: none,
+    input: Schema.Struct({
+      date: Schema.optionalKey(
+        Schema.String.annotate({
+          description: "A whole day's events, such as 2026-11-11",
+        }),
+      ),
+      camera: Schema.optionalKey(
+        Schema.String.annotate({
+          description:
+            "Only this camera's, such as swann/3; while there's one source, its own id, such as 3",
+        }),
+      ),
+      kind: Schema.optionalKey(
+        EventKind.annotate({
+          description: "Only events of this kind, such as motion",
+        }),
+      ),
+    }),
+    args: (input) => [
+      ...flag("date", input.date),
+      ...flag("camera", input.camera),
+      ...flag("kind", input.kind),
+    ],
   }),
   tool({
     name: "devices",

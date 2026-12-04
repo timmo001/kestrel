@@ -12,37 +12,37 @@ It serves **sources**, such as the recorder, and their **cameras**. A
 camera's id is its source's id and its own, such as `swann/3` for the
 recorder's channel 3, and its routes take the two as path segments.
 
-| Endpoint                                             | Returns                                                                       |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `GET /api/sources`                                   | Each source: its kind, name and whether it's connected                        |
-| `GET /api/sources/:source/details`                   | Its facts, clock, storage and each camera's state                             |
-| `GET /api/sources/kinds`                             | Each kind of source the server runs and the settings it takes                 |
-| `GET /api/sources/settings`                          | Every source's settings and the camera labels, no secrets                     |
-| `PUT /api/sources/settings`                          | Saves them and restarts the sources that changed                              |
-| `GET /api/sources/:source/uploads`                   | Whether its cameras send their clips to Kestrel now; see below                |
-| `PUT /api/sources/:source/uploads`                   | Points its cameras at Kestrel, or stops them sending; see below               |
-| `GET /api/attention`                                 | What needs you, each an `alert` or `passive`, with its source                 |
-| `GET /api/cameras`                                   | Each camera: its id, name and what it can do                                  |
-| `GET /api/cameras/:source/:camera/recordings?date=…` | A camera's recordings on one day, such as `2026-11-11`                        |
-| `GET /api/cameras/:source/:camera/video?…`           | Recorded video as MP4; see below                                              |
-| `GET /api/cameras/:source/:camera/still`             | A camera's still picture now, for one with `still`                            |
-| `GET /api/cameras/:source/:camera/ptz`               | Where a camera that moves has its lens zoomed, its presets, home and tracking |
-| `POST /api/cameras/:source/:camera/ptz`              | Moves it, zooms it, or changes its presets, home or tracking; see below       |
-| `GET /api/cameras/:source/:camera/picture`           | Its hue, brightness, contrast, saturation and sharpness, each from 0 to 1     |
-| `POST /api/cameras/:source/:camera/picture`          | Changes them, or puts back its defaults; see below                            |
-| `GET /api/recordings/days?month=…&camera=…`          | The days with recordings in a month, on any camera or on the one given        |
-| `GET /api/events/`                                   | The last 200 events from each source, newest first                            |
-| `GET /api/events/live`                               | Events as server-sent events                                                  |
-| `GET /api/health`                                    | 204 while the server is up                                                    |
-| `GET /api/activity/jobs`                             | Each background job's state, progress, last run and last error                |
-| `GET /api/activity/usage`                            | Memory, CPU and disk use against the limits, and the last hour's readings     |
-| `GET /api/activity/log?…`                            | The activity log, newest first: jobs' errors and finished runs                |
-| `GET /api/devices/server`                            | The server's lasting `id` and its `name`                                      |
-| `POST /api/devices/pair`                             | Pairs a device with a one-time code; see below                                |
-| `POST /api/devices/code`                             | A new one-time code, and the link a QR code carries                           |
-| `POST /api/devices/link`                             | A one-time sign-in path for a window, as the device asking                    |
-| `GET /api/devices/`                                  | The paired devices, each with its kind and when it was last used              |
-| `DELETE /api/devices/:id`                            | Unpairs a device; 204                                                         |
+| Endpoint                                             | Returns                                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `GET /api/sources`                                   | Each source: its kind, name and whether it's connected                                                  |
+| `GET /api/sources/:source/details`                   | Its facts, clock, storage and each camera's state                                                       |
+| `GET /api/sources/kinds`                             | Each kind of source the server runs and the settings it takes                                           |
+| `GET /api/sources/settings`                          | Every source's settings and the camera labels, no secrets                                               |
+| `PUT /api/sources/settings`                          | Saves them and restarts the sources that changed                                                        |
+| `GET /api/sources/:source/uploads`                   | Whether its cameras send their clips to Kestrel now; see below                                          |
+| `PUT /api/sources/:source/uploads`                   | Points its cameras at Kestrel, or stops them sending; see below                                         |
+| `GET /api/attention`                                 | What needs you, each an `alert` or `passive`, with its source                                           |
+| `GET /api/cameras`                                   | Each camera: its id, name and what it can do                                                            |
+| `GET /api/cameras/:source/:camera/recordings?date=…` | A camera's recordings on one day, such as `2026-11-11`                                                  |
+| `GET /api/cameras/:source/:camera/video?…`           | Recorded video as MP4; see below                                                                        |
+| `GET /api/cameras/:source/:camera/still`             | A camera's still picture now, for one with `still`                                                      |
+| `GET /api/cameras/:source/:camera/ptz`               | Where a camera that moves has its lens zoomed, its presets, home and tracking                           |
+| `POST /api/cameras/:source/:camera/ptz`              | Moves it, zooms it, or changes its presets, home or tracking; see below                                 |
+| `GET /api/cameras/:source/:camera/picture`           | Its hue, brightness, contrast, saturation and sharpness, each from 0 to 1                               |
+| `POST /api/cameras/:source/:camera/picture`          | Changes them, or puts back its defaults; see below                                                      |
+| `GET /api/recordings/days?month=…&camera=…`          | The days with recordings in a month, on any camera or on the one given                                  |
+| `GET /api/events/`                                   | The newest 200 events, newest first; `?date=` for a whole day's, `?camera=` and `?kind=` to narrow them |
+| `GET /api/events/live`                               | Events as server-sent events                                                                            |
+| `GET /api/health`                                    | 204 while the server is up                                                                              |
+| `GET /api/activity/jobs`                             | Each background job's state, progress, last run and last error                                          |
+| `GET /api/activity/usage`                            | Memory, CPU and disk use against the limits, and the last hour's readings                               |
+| `GET /api/activity/log?…`                            | The activity log, newest first: jobs' errors and finished runs                                          |
+| `GET /api/devices/server`                            | The server's lasting `id` and its `name`                                                                |
+| `POST /api/devices/pair`                             | Pairs a device with a one-time code; see below                                                          |
+| `POST /api/devices/code`                             | A new one-time code, and the link a QR code carries                                                     |
+| `POST /api/devices/link`                             | A one-time sign-in path for a window, as the device asking                                              |
+| `GET /api/devices/`                                  | The paired devices, each with its kind and when it was last used                                        |
+| `DELETE /api/devices/:id`                            | Unpairs a device; 204                                                                                   |
 
 A camera in `/api/cameras` says what it can do: `live` has its go2rtc stream
 names, or is `null` for a camera with no live view; `still` says whether it
@@ -96,7 +96,9 @@ Storage card.
 An event in `/api/events` has its source, its camera where it's about one,
 its kind (such as `motion`, `PIR`, or a camera's own `person`, `vehicle` or
 `animal` detection), whether it started or ended, the
-source's own time for it, and when the server received it.
+source's own time for it, and when the server received it. The server keeps
+them for 30 days, up to 50 MB in all, filed by the day they happened, and
+they go in backups.
 
 ## Pairing
 

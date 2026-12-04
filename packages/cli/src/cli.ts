@@ -14,6 +14,7 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun";
 import {
   cameraParts,
+  EventKind,
   hoursText,
   LocalDate,
   LocalTime,
@@ -404,17 +405,40 @@ const days = Command.make(
 
 const events = Command.make(
   "events",
-  { json },
-  Effect.fn("events")(function* ({ json }) {
+  {
+    json,
+    date: Flag.String("date").pipe(
+      Flag.withAlias("d"),
+      Flag.withDescription(
+        "A whole day's events, such as 2026-11-11; the newest 200 by default",
+      ),
+      Flag.optional,
+    ),
+    camera: camera.pipe(Flag.optional),
+    kind: Flag.Literals("kind", EventKind.literals).pipe(
+      Flag.withAlias("k"),
+      Flag.withDescription("Only events of this kind, such as motion"),
+      Flag.optional,
+    ),
+  },
+  Effect.fn("events")(function* ({ json, date, camera, kind }) {
+    const id = Option.isSome(camera)
+      ? yield* resolveCamera(camera.value)
+      : undefined;
+
     const list = yield* (yield* ServerClient).call((api) =>
-      api.events.recent({ query: {} }),
+      api.events.recent({
+        query: {
+          ...(Option.isSome(date) && { date: date.value }),
+          ...(id !== undefined && { camera: id }),
+          ...(Option.isSome(kind) && { kind: kind.value }),
+        },
+      }),
     );
 
     if (json) return yield* printJson({ events: list });
 
-    if (list.length === 0) {
-      return yield* Console.log("No events since the server started");
-    }
+    if (list.length === 0) return yield* Console.log("No events");
 
     for (const event of list) {
       yield* Console.log(
@@ -424,7 +448,7 @@ const events = Command.make(
   }),
 ).pipe(
   Command.withDescription(
-    "The newest events, such as motion and PIR, from every source",
+    "Events, such as motion and PIR, from every source, kept for 30 days: the newest, or a whole day's",
   ),
 );
 

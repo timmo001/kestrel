@@ -11,6 +11,7 @@ import {
   CameraEvent,
   cameraParts,
   Details,
+  EventKind,
   LocalDate,
   LocalMonth,
   RecordedDay,
@@ -108,7 +109,26 @@ const Days = Tool.make("days", {
 }).annotate(Tool.Readonly, true);
 
 const Events = Tool.make("events", {
-  description: "The newest events, such as motion and PIR, from every source",
+  description:
+    "Events, such as motion and PIR, from every source, kept for 30 days: the newest 200, or a whole day's",
+  parameters: Schema.Struct({
+    date: Schema.optional(
+      LocalDate.annotate({
+        description: "A whole day's events, such as 2026-11-11",
+      }),
+    ),
+    camera: Schema.optional(
+      Schema.String.annotate({
+        description:
+          "Only this camera's, such as swann/3; while there's one source, its own id, such as 3",
+      }),
+    ),
+    kind: Schema.optional(
+      EventKind.annotate({
+        description: "Only events of this kind, such as motion",
+      }),
+    ),
+  }),
   success: Schema.Struct({ events: Schema.Array(CameraEvent) }),
   failure: ClientError,
   failureMode: "return",
@@ -237,10 +257,26 @@ const handlers = Effect.gen(function* () {
       client
         .call((api) => api.recordings.days({ query: { month } }))
         .pipe(Effect.map((list) => ({ days: list }))),
-    events: () =>
-      client
-        .call((api) => api.events.recent({ query: {} }))
-        .pipe(Effect.map((list) => ({ events: list }))),
+    events: Effect.fn("mcp.events")(function* ({ date, camera, kind }) {
+      const id =
+        camera === undefined
+          ? undefined
+          : yield* resolveCamera(camera).pipe(
+              Effect.provideService(ServerClient, client),
+            );
+
+      const list = yield* client.call((api) =>
+        api.events.recent({
+          query: {
+            ...(date !== undefined && { date }),
+            ...(id !== undefined && { camera: id }),
+            ...(kind !== undefined && { kind }),
+          },
+        }),
+      );
+
+      return { events: list };
+    }),
     devices: () =>
       client
         .call((api) => api.devices.list())

@@ -16,7 +16,7 @@ The `kestrel` CLI in `packages/cli` reads your cameras through the server's
 | `kestrel recordings -c swann/1 -d <day>`               | A camera's recordings on one day, today by default          |
 | `kestrel download -c swann/1 -d <day> --from … --to …` | Saves that stretch as an MP4, across recordings             |
 | `kestrel days -m <month>`                              | The days with recordings in a month, this month by default  |
-| `kestrel events`                                       | The newest events                                           |
+| `kestrel events -d <day> -c swann/1 -k <kind>`         | The newest events, or a day's, by camera and kind           |
 | `kestrel devices`                                      | The devices paired with the server                          |
 | `kestrel devices remove <id>`                          | Unpairs a device                                            |
 | `kestrel jobs`                                         | What the server does by itself, and how each is getting on  |
