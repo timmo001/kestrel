@@ -15,6 +15,7 @@ const names = [
   "arrows-out-simple",
   "bell",
   "bell-ringing",
+  "bell-slash",
   "book-open",
   "film-strip",
   "hard-drives",

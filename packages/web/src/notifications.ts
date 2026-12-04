@@ -1,0 +1,234 @@
+/**
+ * The Notifications panel in Settings, for this device alone: whether its
+ * browser gets alerts pushed to it, with Notify me and Stop notifying, or
+ * that the desktop app shows them itself; then what it's alerted to, which
+ * is what needs you, such as a lost connection, and each camera's kinds of
+ * event. Changes save as they're made, by the push client id this browser
+ * keeps, so each device has its own.
+ */
+import {
+  AlertKind,
+  defaultAlertKinds,
+  type AlertCamera,
+  type AlertRules,
+  type AlertSettings,
+} from "@timmo001/kestrel-server/api";
+import {
+  pushState,
+  subscribePush,
+  unsubscribePush,
+  type PushState,
+} from "@timmo001/groundwork-pwa/view";
+import { call } from "./api.ts";
+import { phBell, phBellSlash } from "./icons.ts";
+import { group } from "./settings.ts";
+import { element, find } from "./shared.ts";
+
+export interface NotificationsPanel {
+  /** Reads where this browser's push stands and its rules, and shows them. */
+  readonly start: () => Promise<void>;
+}
+
+const clientKey = "kestrel:push-client";
+
+// From getRandomValues, as randomUUID is only there over HTTPS or on
+// localhost, and the page is also served over plain HTTP on the network
+const clientId =
+  localStorage.getItem(clientKey) ??
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
+localStorage.setItem(clientKey, clientId);
+
+const pushService = {
+  // The app's root, whichever page it was opened on
+  service: new URL("./", document.baseURI).href,
+  client: {
+    id: clientId,
+    name: navigator.platform || "Browser",
+    platform: "web" as const,
+  },
+};
+
+/** What each kind is called on the page. */
+const kindNames: Record<AlertKind, string> = {
+  motion: "Motion",
+  PIR: "PIR",
+  person: "People",
+  vehicle: "Vehicles",
+  animal: "Animals",
+};
+
+/** What the device's part says for where push stands, or that the app shows alerts itself. */
+const pushText = (state: PushState, app: boolean) => {
+  if (app) return "The desktop app shows alerts itself, as they happen.";
+
+  switch (state) {
+    case "subscribed":
+      return "Alerts are pushed to this browser, even while Kestrel isn't open.";
+
+    case "default":
+      return "Get alerts on this browser, even while Kestrel isn't open.";
+
+    case "denied":
+      return "Notifications are blocked for this site. Allow them in the browser's site settings to get alerts.";
+
+    case "unsupported":
+      return "This browser can't get notifications. On an iPhone or iPad, add Kestrel to the Home Screen first.";
+  }
+};
+
+const button = (text: string, icon: string) => {
+  const created = element("gw-button", text);
+
+  created.setAttribute("icon", icon);
+  created.setAttribute("appearance", "outlined");
+  created.setAttribute("variant", "neutral");
+
+  return created;
+};
+
+export const notificationsPanel = (
+  worker: Promise<ServiceWorkerRegistration | undefined>,
+): NotificationsPanel => {
+  const panel = find("gw-expansion", "settings-notifications");
+
+  let rules: AlertRules = { client: clientId, attention: true, cameras: [] };
+
+  const save = () =>
+    call((api) => api.alerts.save({ payload: rules })).catch(() => undefined);
+
+  /** A camera's kinds, with a box for each, saved as each changes. */
+  const cameraRow = (camera: AlertCamera) => {
+    const row = element("section");
+
+    row.className = "settings-group notifications-camera";
+    row.append(element("h5", camera.name));
+
+    if (camera.kinds.length === 0) {
+      row.append(
+        element("p", "It hasn't reported anything to alert about yet."),
+      );
+
+      return row;
+    }
+
+    const kinds = element("gw-row");
+
+    const current = () =>
+      rules.cameras.find((each) => each.camera === camera.camera)?.kinds ??
+      defaultAlertKinds;
+
+    kinds.append(
+      ...camera.kinds.map((kind) => {
+        const box = element("gw-checkbox");
+
+        box.label = kindNames[kind];
+        box.checked = current().includes(kind);
+        box.addEventListener("change", () => {
+          const before = current();
+
+          // Kinds it doesn't report now stay as they were, in case it does later
+          const next = AlertKind.literals.filter((each) =>
+            each === kind ? box.checked : before.includes(each),
+          );
+
+          rules = {
+            client: rules.client,
+            attention: rules.attention,
+            cameras: [
+              ...rules.cameras.filter((each) => each.camera !== camera.camera),
+              { camera: camera.camera, kinds: next },
+            ],
+          };
+          void save();
+        });
+
+        return box;
+      }),
+    );
+
+    row.append(kinds);
+
+    return row;
+  };
+
+  const show = (state: PushState, settings: AlertSettings | undefined) => {
+    if (panel === null) return;
+
+    const app = settings?.app ?? false;
+    const actions = element("gw-row");
+
+    if (!app && state === "default") {
+      const notify = button("Notify me", phBell);
+
+      notify.addEventListener("click", () => {
+        void worker
+          .then((found) => subscribePush(found, pushService))
+          .then(load);
+      });
+      actions.append(notify);
+    }
+
+    if (!app && state === "subscribed") {
+      const stop = button("Stop notifying", phBellSlash);
+
+      stop.addEventListener("click", () => {
+        void worker
+          .then((found) => unsubscribePush(found, pushService))
+          .then(load);
+      });
+      actions.append(stop);
+    }
+
+    const parts = [group("This device", pushText(state, app), actions)];
+
+    // Rules only mean something where alerts can arrive
+    if (
+      settings !== undefined &&
+      (app || state === "subscribed" || state === "default")
+    ) {
+      const attention = element("gw-switch");
+
+      attention.label = "Problems with the server";
+      attention.hint =
+        "Such as a source losing its connection or a disk failing";
+      attention.checked = rules.attention;
+      attention.addEventListener("change", () => {
+        rules = {
+          client: rules.client,
+          attention: attention.checked,
+          cameras: rules.cameras,
+        };
+        void save();
+      });
+
+      parts.push(
+        group(
+          "What to alert about",
+          "For this device only. Changes save as you make them, and a camera alerts each kind at most once every five minutes.",
+          attention,
+          ...settings.cameras.map(cameraRow),
+        ),
+      );
+    }
+
+    panel.replaceChildren(...parts);
+  };
+
+  const load = async () => {
+    const [state, settings] = await Promise.all([
+      worker.then(pushState),
+      call((api) => api.alerts.rules({ query: { client: clientId } })).catch(
+        () => undefined,
+      ),
+    ]);
+
+    if (settings !== undefined) rules = settings.rules;
+
+    show(state, settings);
+  };
+
+  return { start: load };
+};

@@ -23,12 +23,7 @@ import {
   type Camera,
   type SourceInfo,
 } from "@timmo001/kestrel-core";
-import {
-  connectPwa,
-  pushState,
-  subscribePush,
-  type PushState,
-} from "@timmo001/groundwork-pwa/view";
+import { connectPwa } from "@timmo001/groundwork-pwa/view";
 import { watchVersion } from "@timmo001/groundwork-pwa/update";
 import { pageTheme } from "@timmo001/groundwork-tokens/page";
 import {
@@ -56,7 +51,6 @@ import { eventsPage } from "./events.ts";
 import { homeAssistantSidebar } from "./home-assistant.ts";
 import { installOffer } from "./install.ts";
 import {
-  phBell,
   phBellRinging,
   phBookOpen,
   phDotsThreeVertical,
@@ -67,6 +61,7 @@ import {
   phVideoCamera,
 } from "./icons.ts";
 import { livePage } from "./live.ts";
+import { notificationsPanel } from "./notifications.ts";
 import { pairPage } from "./pair.ts";
 import { recordingsPage } from "./recordings.ts";
 import { currentLocation, href, navigate, type Location } from "./router.ts";
@@ -278,6 +273,8 @@ const reloadCameras = async () => {
 const settings = settingsPage({ onSaved: reloadCameras });
 
 void settings.start();
+
+void notificationsPanel(pwa.worker).start();
 
 const devices = devicesPanel();
 
@@ -547,8 +544,7 @@ if (appBar !== null && sidebarItem !== null) {
   homeAssistantSidebar(appBar, sidebarItem, fitNav);
 }
 
-// The bar's overflow menu: the docs, and notifications where the browser can
-// push, subscribing it to the server's pushes and saying where they stand
+// The bar's overflow menu: the docs
 const more = find("gw-menu-button", "more");
 
 more?.setAttribute("icon", phDotsThreeVertical);
@@ -573,74 +569,6 @@ if (more !== null) {
     }
   });
 }
-
-const bell = phBell;
-
-const notifyItems: Record<Exclude<PushState, "unsupported">, MenuItem> = {
-  default: {
-    value: "notify",
-    label: "Notify me",
-    description: "Alerts about your cameras, pushed to this browser",
-    icon: bell,
-  },
-  subscribed: {
-    value: "notify",
-    label: "Notifying this browser",
-    description: "Alerts about your cameras are pushed here",
-    icon: bell,
-    disabled: true,
-  },
-  denied: {
-    value: "notify",
-    label: "Notifications are blocked",
-    description: "Allow them in this site's settings to get alerts",
-    icon: bell,
-    disabled: true,
-  },
-};
-
-const clientKey = "kestrel:push-client";
-
-// From getRandomValues, as randomUUID is only there over HTTPS or on
-// localhost, and the page is also served over plain HTTP on the network
-const clientId =
-  localStorage.getItem(clientKey) ??
-  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-
-localStorage.setItem(clientKey, clientId);
-
-const pushService = {
-  // The app's root, whichever page it was opened on
-  service: new URL("./", document.baseURI).href,
-  client: {
-    id: clientId,
-    name: navigator.platform || "Browser",
-    platform: "web" as const,
-  },
-};
-
-const showNotify = (state: PushState) => {
-  if (more === null) return;
-
-  more.items =
-    state === "unsupported"
-      ? [docsItem]
-      : [notifyItems[state], { ...docsItem, separator: true }];
-};
-
-void pwa.worker.then(async (registration) => {
-  showNotify(await pushState(registration));
-
-  if (more !== null) {
-    on(more, "select", async (event) => {
-      if (event.detail.value === "notify") {
-        showNotify(await subscribePush(registration, pushService));
-      }
-    });
-  }
-});
 
 /** Every source connected, so their cameras are all known. */
 const allConnected = (list: ReadonlyArray<SourceInfo>) =>
