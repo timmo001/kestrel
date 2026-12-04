@@ -807,6 +807,18 @@ gw-table gw-sheet {
   display: none;
 }
 
+/* The tone's tint over a dark backing, like the camera's name, so a chip
+   reads over a bright picture */
+.live-sights > gw-chip::part(chip) {
+  background:
+    linear-gradient(
+      var(--gw-tone-fill, transparent),
+      var(--gw-tone-fill, transparent)
+    ),
+    rgb(0 0 0 / 55%);
+  color: #fff;
+}
+
 @container (width < 200px) {
   .live-sights {
     inset-inline-start: var(--gw-space-1);
