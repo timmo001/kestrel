@@ -88,6 +88,7 @@ const firstSettings: Settings = {
     diskShare: defaultDiskShare,
     limits: defaultLimits,
   },
+  detection: [],
 };
 
 /** Whether the server runs a source: you can turn one off without removing it. */

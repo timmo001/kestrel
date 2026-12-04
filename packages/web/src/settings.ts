@@ -2,7 +2,8 @@
  * The Settings page: each source with the settings its kind takes and a
  * switch to turn it off without removing it, the cameras of a kind you list
  * yourself, the name you give each camera and whether it's on, the order
- * they show in, and what the server records and how long it keeps it.
+ * they show in, what the server records and how long it keeps it, and what
+ * Kestrel looks for on each camera.
  * Saving sends them all to the server, which keeps them in the sources file
  * and restarts the sources that changed. Secrets never come back from the
  * server: a saved one shows as saved, and stays as it is unless you type a
@@ -28,6 +29,11 @@ import { DirtyState, on, type MenuItem } from "@timmo001/groundwork-ui";
 import { Schema } from "effect";
 import { call } from "./api.ts";
 import { ownLabel } from "./cameras.ts";
+import {
+  cameraDetection,
+  newDetection,
+  type DetectionDraft,
+} from "./detection-settings.ts";
 import { phFloppyDisk, phPlus, phTrash } from "./icons.ts";
 import { element, find } from "./shared.ts";
 
@@ -206,6 +212,7 @@ export const settingsPage = (options: SettingsOptions): SettingsPage => {
   const saveButton = find("gw-button", "settings-save");
   const orderList = find("gw-sortable", "settings-order-list");
   const recordingPanel = find("gw-expansion", "settings-recording");
+  const detectionPanel = find("gw-expansion", "settings-detection");
 
   let kinds: ReadonlyArray<KindInfo> = [];
   let drafts: Array<Draft> = [];
@@ -228,6 +235,9 @@ export const settingsPage = (options: SettingsOptions): SettingsPage => {
 
   /** What the server records and keeps, as the page edits it. */
   let recording = defaultRecording();
+
+  /** What Kestrel looks for on each camera, as the page edits it. */
+  let detection: Array<DetectionDraft> = [];
 
   /** The source whose panel is open, kept across redraws. */
   let opened: Draft | undefined;
@@ -280,6 +290,7 @@ export const settingsPage = (options: SettingsOptions): SettingsPage => {
       diskShare: settings.recording.diskShare,
       limits: { ...settings.recording.limits },
     };
+    detection = settings.detection.map((each) => ({ ...each }));
     revision = settings.revision ?? "";
     // The panel open before a save stays open after it
     opened = drafts.find((source) => source.id === opened?.id);
@@ -703,8 +714,38 @@ export const settingsPage = (options: SettingsOptions): SettingsPage => {
     );
   };
 
+  /** The Detection panel: what Kestrel looks for on each camera with live video, and where. */
+  const detectionFields = () => {
+    if (detectionPanel === null) return;
+
+    const own = cameras.filter((camera) => camera.live !== null);
+
+    detectionPanel.replaceChildren(
+      ...(own.length === 0
+        ? [element("p", "The cameras show here once their sources connect.")]
+        : own.map((camera) =>
+            cameraDetection(
+              camera,
+              labels.get(camera.id)?.trim() || ownLabel(camera),
+              detection.find((each) => each.camera === camera.id),
+              {
+                turnOn: () => {
+                  const made = newDetection(camera.id);
+
+                  detection.push(made);
+
+                  return made;
+                },
+                changed: () => dirty.update(payload()),
+              },
+            ),
+          )),
+    );
+  };
+
   const render = () => {
     recordingFields();
+    detectionFields();
 
     if (orderList !== null) {
       // The server lists cameras in their order already
@@ -805,6 +846,7 @@ export const settingsPage = (options: SettingsOptions): SettingsPage => {
     order,
     off: [...off],
     recording,
+    detection,
     revision,
   });
 

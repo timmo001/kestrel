@@ -111,6 +111,8 @@ const forFile = (settings: Settings) => ({
   // Only when a camera's off, so files with none off stay as they were
   off: settings.off.length === 0 ? undefined : settings.off,
   recording: settings.recording,
+  // Only once a camera's set up, so files without any stay as they were
+  detection: settings.detection.length === 0 ? undefined : settings.detection,
 });
 
 /** Which version of the settings these are: a hash of them as the file keeps them. */
@@ -152,6 +154,7 @@ export const shown = (
   order: settings.order,
   off: settings.off,
   recording: settings.recording,
+  detection: settings.detection,
   revision: revisionOf(settings),
 });
 
@@ -213,6 +216,21 @@ export const restored = (
     diskShare: incoming.recording.diskShare,
     limits: incoming.recording.limits,
   },
+  // One for each camera, each zone named
+  detection: incoming.detection
+    .filter(
+      (each, index) =>
+        incoming.detection.findIndex(
+          (other) => other.camera === each.camera,
+        ) === index,
+    )
+    .map((each) => ({
+      ...each,
+      zones: each.zones.map((zone, at) => ({
+        name: zone.name.trim() || `Zone ${at + 1}`,
+        area: zone.area,
+      })),
+    })),
 });
 
 /** The required fields a set of values leaves out or empty. */

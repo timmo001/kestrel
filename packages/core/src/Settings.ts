@@ -195,6 +195,76 @@ export interface RecordingSettings extends Schema.Schema.Type<
   typeof RecordingSettings
 > {}
 
+/** What Kestrel's own detection looks for. */
+export const DetectionLabel = Schema.Literals(["person", "vehicle", "animal"]);
+
+export type DetectionLabel = typeof DetectionLabel.Type;
+
+/** Every label, in the order they're offered. */
+export const detectionLabels = DetectionLabel.literals;
+
+/** Which of a camera's live streams detection reads: the small one is plenty, and far cheaper. */
+export const DetectionStream = Schema.Literals(["sub", "main"]);
+
+export type DetectionStream = typeof DetectionStream.Type;
+
+const fraction = Schema.Number.check(
+  Schema.isBetween({ minimum: 0, maximum: 1 }),
+);
+
+/**
+ * A point on a camera's picture, as fractions of its width and height from
+ * the top left, so it stays put whichever stream is read.
+ */
+export const DetectionPoint = Schema.Tuple([fraction, fraction]);
+
+export type DetectionPoint = typeof DetectionPoint.Type;
+
+/** An area drawn on a camera's picture: three points or more, joined in order. */
+export const DetectionArea = Schema.Array(DetectionPoint).check(
+  Schema.isMinLength(3),
+);
+
+export type DetectionArea = typeof DetectionArea.Type;
+
+/** A named part of a camera's picture, such as Drive or Door, that what's found is placed in. */
+export const DetectionZone = Schema.Struct({
+  name: Schema.String,
+  area: DetectionArea,
+});
+
+export interface DetectionZone extends Schema.Schema.Type<
+  typeof DetectionZone
+> {}
+
+/**
+ * What Kestrel looks for on one camera, and where. It only looks while
+ * something moves outside the masks, such as a road or a tree, and names the
+ * zone anything it finds is in.
+ */
+export const CameraDetection = Schema.Struct({
+  camera: CameraId,
+  enabled: Schema.Boolean.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(true)),
+  ),
+  stream: DetectionStream.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("sub" as const)),
+  ),
+  labels: Schema.Array(DetectionLabel).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(detectionLabels)),
+  ),
+  masks: Schema.Array(DetectionArea).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([])),
+  ),
+  zones: Schema.Array(DetectionZone).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([])),
+  ),
+});
+
+export interface CameraDetection extends Schema.Schema.Type<
+  typeof CameraDetection
+> {}
+
 /** Every source and camera label, as the sources file keeps them. */
 export const Settings = Schema.Struct({
   sources: Schema.Array(SourceSettings),
@@ -216,6 +286,10 @@ export const Settings = Schema.Struct({
   /** What the server records itself. */
   recording: RecordingSettings.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed({})),
+  ),
+  /** What Kestrel looks for on each camera it's set up for, by camera. */
+  detection: Schema.Array(CameraDetection).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
   /**
    * Which version of the settings these are, as they're read back. A save

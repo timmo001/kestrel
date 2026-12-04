@@ -1591,6 +1591,103 @@ gw-table gw-sheet {
   color: var(--gw-color-text-secondary);
 }
 
+/* The Detection panel's first camera sits at the panel's top */
+.settings-detection .settings-group:first-child {
+  margin-block-start: 0;
+}
+
+.detection-body {
+  display: grid;
+  gap: var(--gw-space-3);
+}
+
+.detection-body:empty {
+  display: none;
+}
+
+/* A camera's picture with its masks and zones over it, at the stream's own
+   shape and no taller than most of the window */
+.detection-picture {
+  position: relative;
+  max-inline-size: min(100%, calc(70dvh * 4 / 3));
+  overflow: hidden;
+  border-radius: var(--gw-radius-md, 8px);
+  background: var(--gw-color-surface-raised);
+  user-select: none;
+}
+
+.detection-picture img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: fill;
+}
+
+.detection-picture svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.detection-picture.drawing {
+  cursor: crosshair;
+}
+
+.detection-picture polygon,
+.detection-picture polyline {
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+/* A mask greys out what isn't watched; a zone is outlined */
+.detection-mask {
+  fill: rgb(0 0 0 / 55%);
+  stroke: var(--gw-color-text-secondary);
+}
+
+.detection-zone {
+  fill: color-mix(in srgb, var(--gw-color-info) 20%, transparent);
+  stroke: var(--gw-color-info);
+}
+
+.detection-drawing {
+  fill: none;
+  stroke: var(--gw-color-accent);
+  stroke-dasharray: 6 4;
+}
+
+.detection-name {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 0 var(--gw-space-1);
+  border-radius: var(--gw-radius-sm, 4px);
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: 0.8rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.detection-dot {
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--gw-color-accent);
+}
+
+.detection-list {
+  display: grid;
+  gap: var(--gw-space-2);
+}
+
+.detection-list:empty {
+  display: none;
+}
+
 /* The Activity page: each usage meter with the last hour's line under it,
    kept to its card: the value wraps under the label and the caption wraps,
    rather than running the card on */
