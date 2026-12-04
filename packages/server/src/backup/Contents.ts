@@ -2,7 +2,7 @@
  * What a backup holds and where each part comes from and goes back to: a
  * manifest first, then `config/` for the sources file and the recorder's
  * saved login, `state/` for the server's own files, such as its id, paired
- * devices, push subscriptions and events, and `recordings/` for each camera's
+ * devices, push subscriptions, alert rules and events, and `recordings/` for each camera's
  * folder as the recordings folder lays it out. This machine's own CLI and
  * desktop connections, and files the server makes again, such as go2rtc's
  * config, stay out.
@@ -26,6 +26,7 @@ export const stateFiles = [
   "devices.json",
   "owner.token",
   "push.json",
+  "alerts.json",
   "uploads.json",
   "activity.jsonl",
 ] as const;

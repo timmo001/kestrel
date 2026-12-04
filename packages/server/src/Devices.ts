@@ -167,6 +167,10 @@ export class Devices extends Context.Service<
     readonly authenticate: (
       token: string,
     ) => Effect.Effect<Option.Option<SignedIn>>;
+    /** The id of the device a request signs in as, if any: none from this machine when it's trusted without a token. */
+    readonly askedBy: (
+      request: HttpServerRequest.HttpServerRequest,
+    ) => Effect.Effect<Option.Option<string>>;
     readonly list: Effect.Effect<ReadonlyArray<Device>>;
     /**
      * A device the server pairs for itself, to hand to a program it trusts,
@@ -516,12 +520,23 @@ export class Devices extends Context.Service<
         yield* Effect.logInfo(`Unpaired ${device.name} (${device.kind})`);
       });
 
+      const askedBy = (request: HttpServerRequest.HttpServerRequest) => {
+        const token = tokenOf(request);
+
+        return token === undefined
+          ? Effect.succeed(Option.none<string>())
+          : authenticate(token).pipe(
+              Effect.map(Option.map((signedIn) => signedIn.id)),
+            );
+      };
+
       return Devices.of({
         code,
         pair,
         link,
         connect,
         authenticate,
+        askedBy,
         list,
         own,
         revoke,

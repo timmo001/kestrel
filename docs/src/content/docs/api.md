@@ -86,8 +86,8 @@ card with its state; and `cameras` gives each camera's signal, what it's
 recording and whether there's motion now. A source with nothing to show
 returns 404 with `NotSupported`.
 
-`/api/attention` is the status source the CLI's `status`, the page and push
-read. Each source works out its own. Alerts are what needs you: a source
+`/api/attention` is the status source the CLI's `status`, the page and
+alerts read. Each source works out its own. Alerts are what needs you: a source
 can't be reached, a disk is bad or unformatted, or a camera that had a signal
 while the server ran has lost it. A full disk is passive, since the recorder
 records over its oldest recordings; the page shows it in the source's
@@ -377,11 +377,30 @@ of the address. A wrong passphrase or a damaged backup fails with 400 and
 changes nothing. A download link is a path under the server's address, so a
 browser can save the backup without holding it in memory, and works once.
 
-## Push
+## Alerts and push
 
-The server pushes each alert from `/api/attention` once, when it starts, to
-every browser that subscribed. It follows Groundwork's push contract, outside
-`/api`:
+The server sends alerts to each device by the rules that device saved, in
+the Notifications panel on its Settings page: what needs you from
+`/api/attention`, once as each starts, and each camera's kinds of event. By
+default those are PIR, people, vehicles and animals, with motion off. A
+camera sends each kind at most once every five minutes. An alert's title is
+like `Person at Front Door`, and it opens Recordings at the camera 5 seconds
+before the event.
+
+| Endpoint                         | Does                                                                 |
+| -------------------------------- | -------------------------------------------------------------------- |
+| `GET /api/alerts`                | Every device's rules, with the paired device that saved them         |
+| `GET /api/alerts/rules?client=…` | One push client's rules, the cameras they can cover, and `app`       |
+| `PUT /api/alerts/rules`          | Saves a client's rules, `{ client, attention, cameras }`             |
+| `GET /api/alerts/live`           | The asking device's alerts as server-sent events, for an app to show |
+
+A camera a client hasn't set uses the defaults, so a camera added later
+alerts it too. `app` is true while an app on that device, such as the
+desktop app, follows `/api/alerts/live` and shows them itself. Unpairing a
+device drops its rules and push subscriptions with it.
+
+Browsers get them pushed. The server follows Groundwork's push contract,
+outside `/api`:
 
 | Endpoint                     | Does                                                       |
 | ---------------------------- | ---------------------------------------------------------- |
@@ -389,7 +408,8 @@ every browser that subscribed. It follows Groundwork's push contract, outside
 | `POST /push/subscriptions`   | Keeps a subscription, replacing the client's last one; 204 |
 | `DELETE /push/subscriptions` | Drops the subscription with `{ endpoint }`; 204            |
 
-The page's Notify me button subscribes. The keys and subscriptions are kept in
-`push.json`, readable only by you, under `KESTREL_STATE`, else
+The Notifications panel's Notify me button subscribes, and Stop notifying
+drops it. The keys and subscriptions are kept in `push.json`, and the rules
+in `alerts.json`, readable only by you, under `KESTREL_STATE`, else
 `$XDG_STATE_HOME/kestrel`, else `%LOCALAPPDATA%\kestrel` on Windows, else
 `~/.local/state/kestrel`.

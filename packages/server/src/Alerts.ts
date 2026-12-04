@@ -1,0 +1,588 @@
+/**
+ * What each device is alerted to, and sending it: a camera's motion, PIR or
+ * what Kestrel's detector found as it starts, and what needs you, such as a
+ * lost connection. Each device keeps its own rules, by the push client id its
+ * browser or app keeps, in `alerts.json` in the state folder; a device with
+ * none takes the default ones. A camera alerts at most once a kind every five
+ * minutes, so a busy drive doesn't buzz a phone all afternoon.
+ *
+ * An alert goes to each client's push subscription and to the apps that
+ * follow their device's alerts themselves, such as the desktop app.
+ *
+ * @module
+ */
+import {
+  cameraParts,
+  type CameraEvent,
+  type CameraId,
+  type LocalTime,
+} from "@timmo001/kestrel-core";
+import type { PushPayload } from "@timmo001/groundwork-pwa/push";
+import {
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  PubSub,
+  Ref,
+  Schedule,
+  Schema,
+  Stream,
+} from "effect";
+import {
+  type Alert,
+  type AlertCamera,
+  AlertKind,
+  AlertRules,
+  type AlertSettings,
+  type DeviceAlerts,
+  defaultAlertKinds,
+} from "./Api.ts";
+import { Attention } from "./Attention.ts";
+import { EventStore } from "./EventStore.ts";
+import { stateFolder } from "./Folders.ts";
+import { Push } from "./Push.ts";
+import { Sources } from "./Sources.ts";
+
+/** How long a camera waits before alerting the same kind again. */
+export const cooldown = Duration.minutes(5);
+
+/** How often what needs you is looked at for new alerts. */
+const checkEvery = Duration.seconds(15);
+
+/** How far before an event its link plays from, so the approach shows. */
+const leadIn = 5_000;
+
+/** One device's rules, with the paired device that saved them. */
+const Kept = Schema.Struct({
+  ...AlertRules.fields,
+  device: Schema.optionalKey(Schema.String),
+});
+
+interface Kept extends Schema.Schema.Type<typeof Kept> {}
+
+const Stored = Schema.Struct({ rules: Schema.Array(Kept) });
+
+interface Stored extends Schema.Schema.Type<typeof Stored> {}
+
+const decodeStored = Schema.decodeUnknownOption(Schema.fromJsonString(Stored));
+
+const isAlertKind = Schema.is(AlertKind);
+
+/** The rules of a device that hasn't saved any. */
+export const defaultRules = (client: string): AlertRules => ({
+  client,
+  attention: true,
+  cameras: [],
+});
+
+/** The kinds a device's rules alert it to on a camera. */
+export const kindsFor = (
+  rules: AlertRules,
+  camera: CameraId,
+): ReadonlyArray<AlertKind> =>
+  rules.cameras.find((each) => each.camera === camera)?.kinds ??
+  defaultAlertKinds;
+
+/** Whether a device's rules want an alert. */
+export const wants = (rules: AlertRules, alert: Alert) => {
+  if (alert.kind === "attention") return rules.attention;
+
+  return (
+    alert.camera !== null && kindsFor(rules, alert.camera).includes(alert.kind)
+  );
+};
+
+/**
+ * Whether a camera may alert a kind again at `now`, given when each camera
+ * and kind last did, by `tagOf`.
+ */
+export const cooledDown = (
+  sent: ReadonlyMap<string, number>,
+  tag: string,
+  now: number,
+) => {
+  const last = sent.get(tag);
+
+  return last === undefined || now - last >= Duration.toMillis(cooldown);
+};
+
+/** The tag shared by a camera's alerts of one kind, so a newer one replaces the last. */
+export const tagOf = (camera: CameraId, kind: AlertKind) => `${camera}:${kind}`;
+
+const twoDigits = (value: number) => String(value).padStart(2, "0");
+
+/** This machine's wall-clock time at a moment. */
+const localTime = (at: Date): LocalTime =>
+  `${at.getFullYear()}-${twoDigits(at.getMonth() + 1)}-${twoDigits(at.getDate())}T${twoDigits(at.getHours())}:${twoDigits(at.getMinutes())}:${twoDigits(at.getSeconds())}`;
+
+/** A wall-clock time moved back by some milliseconds, with no zone to shift it. */
+const before = (time: LocalTime, millis: number): LocalTime =>
+  new Date(Date.parse(`${time}Z`) - millis).toISOString().slice(0, 19);
+
+const titles = {
+  motion: "Motion",
+  PIR: "PIR",
+  person: "Person",
+  vehicle: "Vehicle",
+  animal: "Animal",
+} as const satisfies { readonly [Kind in AlertKind]: string };
+
+/** The camera and kind of an event that alerts as it starts; none for an end, or a kind that doesn't alert. */
+export const startOf = (
+  event: CameraEvent,
+): Option.Option<{ readonly camera: CameraId; readonly kind: AlertKind }> => {
+  const { camera, kind } = event;
+
+  return camera === null || event.active !== true || !isAlertKind(kind)
+    ? Option.none()
+    : Option.some({ camera, kind });
+};
+
+/** The alert for an event as it starts, on a camera named `name`. */
+export const alertOf = (
+  event: CameraEvent,
+  start: { readonly camera: CameraId; readonly kind: AlertKind },
+  name: string,
+  at: string,
+): Alert => {
+  const { camera, kind } = start;
+
+  const time = before(
+    event.time ?? localTime(new Date(event.receivedAt)),
+    leadIn,
+  );
+
+  const query = new URLSearchParams({
+    camera,
+    date: time.slice(0, 10),
+    at: time,
+  });
+
+  const alert = {
+    title: `${titles[kind]} at ${name}`,
+    camera,
+    kind,
+    link: `recordings?${query}`,
+    tag: tagOf(camera, kind),
+    at,
+  };
+
+  return event.zone === undefined
+    ? alert
+    : { ...alert, body: `In ${event.zone}` };
+};
+
+const tones = {
+  motion: "warning",
+  PIR: "important",
+  person: "danger",
+  vehicle: "info",
+  animal: "success",
+  attention: "warning",
+} as const;
+
+/** What a push carries for an alert, which Groundwork's service worker shows as it is. */
+export const payloadOf = (alert: Alert): PushPayload => {
+  const payload = {
+    title: alert.title,
+    tone: tones[alert.kind],
+    level: "alert" as const,
+    tag: alert.tag,
+    link: alert.link,
+    data: { kind: alert.kind, camera: alert.camera ?? "" },
+  };
+
+  return alert.body === undefined ? payload : { ...payload, body: alert.body };
+};
+
+export class Alerts extends Context.Service<
+  Alerts,
+  {
+    /** Every device's rules, and the clients with push that saved none. */
+    readonly list: Effect.Effect<Array<DeviceAlerts>>;
+    /** One device's rules, by its push client id, with the cameras they can cover. */
+    readonly settings: (
+      client: string,
+      device: Option.Option<string>,
+    ) => Effect.Effect<AlertSettings>;
+    /** Saves one device's rules, as asked by a paired device. */
+    readonly save: (
+      rules: AlertRules,
+      device: Option.Option<string>,
+    ) => Effect.Effect<AlertSettings>;
+    /** A device's alerts as they're sent, for an app that shows them itself. */
+    readonly live: (device: Option.Option<string>) => Stream.Stream<Alert>;
+    /** Drops a device's rules and push subscriptions, once it's unpaired. */
+    readonly forget: (device: string) => Effect.Effect<void>;
+  }
+>()("@timmo001/kestrel-server/Alerts") {
+  static readonly layer = Layer.effect(
+    Alerts,
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const sources = yield* Sources;
+      const events = yield* EventStore;
+      const attention = yield* Attention;
+      const push = yield* Push;
+      const directory = yield* stateFolder;
+
+      const file = path.join(directory, "alerts.json");
+
+      const loaded = yield* fs.readFileString(file).pipe(
+        Effect.map(decodeStored),
+        Effect.orElseSucceed(() => Option.none<Stored>()),
+      );
+
+      const stored = yield* Ref.make<ReadonlyArray<Kept>>(
+        Option.match(loaded, {
+          onNone: () => [],
+          onSome: ({ rules }) => rules,
+        }),
+      );
+
+      const save = Effect.gen(function* () {
+        yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
+
+        yield* fs.writeFileString(
+          file,
+          JSON.stringify({ rules: yield* Ref.get(stored) }),
+          { mode: 0o600 },
+        );
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning(`Couldn't save the alert rules: ${error.message}`),
+        ),
+      );
+
+      const rulesOf = (all: ReadonlyArray<Kept>, client: string): AlertRules =>
+        all.find((each) => each.client === client) ?? defaultRules(client);
+
+      const keyOf = (device: Option.Option<string>) => Option.getOrNull(device);
+
+      // How many apps follow each device's alerts now, by its id
+      const following = yield* Ref.make<ReadonlyMap<string | null, number>>(
+        new Map(),
+      );
+
+      // The kinds each camera has reported, read from the kept days the first
+      // time a device asks, then kept up to date as events arrive
+      const seen = yield* Ref.make<
+        Option.Option<ReadonlyMap<CameraId, ReadonlySet<AlertKind>>>
+      >(Option.none());
+
+      const addSeen = (
+        map: ReadonlyMap<CameraId, ReadonlySet<AlertKind>>,
+        event: CameraEvent,
+      ) => {
+        const { camera, kind } = event;
+
+        if (camera === null || !isAlertKind(kind)) return map;
+
+        const kinds = map.get(camera) ?? new Set();
+
+        if (kinds.has(kind)) return map;
+
+        return new Map(map).set(camera, new Set(kinds).add(kind));
+      };
+
+      const seenKinds = Effect.gen(function* () {
+        const known = yield* Ref.get(seen);
+
+        if (Option.isSome(known)) return known.value;
+
+        let map: ReadonlyMap<CameraId, ReadonlySet<AlertKind>> = new Map();
+
+        for (const date of yield* events.days) {
+          for (const event of yield* events.day(date)) {
+            map = addSeen(map, event);
+          }
+        }
+
+        yield* Ref.set(seen, Option.some(map));
+
+        return map;
+      });
+
+      /** Every camera that's on, with its label or name and the kinds it reports. */
+      const cameras = Effect.gen(function* () {
+        const settings = yield* sources.settings;
+        const labels = yield* sources.labels;
+        const reported = yield* seenKinds;
+
+        const lists = yield* Effect.forEach(yield* sources.all, (source) =>
+          source.cameras.pipe(Effect.orElseSucceed(() => [])),
+        );
+
+        return lists.flat().flatMap((camera): Array<AlertCamera> => {
+          if (settings.off.includes(camera.id)) return [];
+
+          const detection = settings.detection.find(
+            (each) => each.camera === camera.id && each.enabled,
+          );
+
+          const kinds = new Set<AlertKind>([
+            ...(reported.get(camera.id) ?? []),
+            ...(detection?.labels ?? []),
+          ]);
+
+          if (camera.events) kinds.add("motion");
+
+          return [
+            {
+              camera: camera.id,
+              name:
+                labels.find((each) => each.camera === camera.id)?.label ??
+                camera.name,
+              kinds: AlertKind.literals.filter((kind) => kinds.has(kind)),
+            },
+          ];
+        });
+      });
+
+      /** A camera's label, else its name, else its id. */
+      const nameOf = (camera: CameraId) =>
+        Effect.gen(function* () {
+          const label = (yield* sources.labels).find(
+            (each) => each.camera === camera,
+          );
+
+          if (label !== undefined) return label.label;
+
+          const source = yield* sources
+            .find(cameraParts(camera).source)
+            .pipe(Effect.option);
+
+          if (Option.isNone(source)) return camera;
+
+          const listed = yield* source.value.cameras.pipe(
+            Effect.orElseSucceed(() => []),
+          );
+
+          return listed.find((each) => each.id === camera)?.name ?? camera;
+        });
+
+      const settingsOf = (client: string, device: Option.Option<string>) =>
+        Effect.gen(function* () {
+          const apps = (yield* Ref.get(following)).get(keyOf(device)) ?? 0;
+
+          return {
+            rules: rulesOf(yield* Ref.get(stored), client),
+            cameras: yield* cameras,
+            app: apps > 0,
+          };
+        });
+
+      const hub = yield* PubSub.unbounded<Alert>();
+
+      /** Sends an alert to every client whose rules want it. */
+      const deliver = Effect.fn("Alerts.deliver")(function* (alert: Alert) {
+        const all = yield* Ref.get(stored);
+
+        const clients = (yield* push.clients)
+          .filter(({ client }) => wants(rulesOf(all, client), alert))
+          .map(({ client }) => client);
+
+        if (clients.length > 0) yield* push.send(payloadOf(alert), clients);
+
+        yield* PubSub.publish(hub, alert);
+      });
+
+      // When each camera and kind last alerted, by its tag
+      const sent = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
+
+      const onEvent = Effect.fn("Alerts.onEvent")(function* (
+        event: CameraEvent,
+      ) {
+        yield* Ref.update(
+          seen,
+          Option.map((map) => addSeen(map, event)),
+        );
+
+        const now = yield* Clock.currentTimeMillis;
+        const start = startOf(event);
+
+        if (Option.isNone(start)) return;
+
+        const { camera, kind } = start.value;
+        const tag = tagOf(camera, kind);
+
+        const due = yield* Ref.modify(sent, (map) =>
+          cooledDown(map, tag, now)
+            ? [true, new Map(map).set(tag, now)]
+            : [false, map],
+        );
+
+        if (!due) return;
+
+        yield* deliver(
+          alertOf(
+            event,
+            start.value,
+            yield* nameOf(camera),
+            new Date(now).toISOString(),
+          ),
+        );
+      });
+
+      yield* events.live.pipe(Stream.runForEach(onEvent), Effect.forkScoped);
+
+      // What needs you, each alert sent once as it starts
+      const lastAttention = yield* Ref.make<ReadonlySet<string>>(new Set());
+
+      const checkAttention = Effect.gen(function* () {
+        const items = (yield* attention.list).filter(
+          (item) => item.level === "alert",
+        );
+
+        const known = yield* Ref.getAndSet(
+          lastAttention,
+          new Set(items.map((item) => item.message)),
+        );
+
+        const at = new Date(yield* Clock.currentTimeMillis).toISOString();
+
+        yield* Effect.forEach(
+          items.filter((item) => !known.has(item.message)),
+          (item) =>
+            deliver({
+              title: "Kestrel",
+              body: item.message,
+              camera: null,
+              kind: "attention",
+              link: "./",
+              tag: item.kind,
+              at,
+            }),
+          { discard: true },
+        );
+      });
+
+      yield* checkAttention.pipe(
+        Effect.repeat(Schedule.spaced(checkEvery)),
+        Effect.forkScoped,
+      );
+
+      const list = Effect.gen(function* () {
+        const all = yield* Ref.get(stored);
+        const clients = yield* push.clients;
+
+        const pushed = new Set(clients.map(({ client }) => client));
+
+        const saved = all.map((each): DeviceAlerts => ({
+          client: each.client,
+          attention: each.attention,
+          cameras: each.cameras,
+          device: each.device ?? null,
+          push: pushed.has(each.client),
+        }));
+
+        const unsaved = clients
+          .filter(({ client }) => !all.some((each) => each.client === client))
+          .map(({ client, device }): DeviceAlerts => {
+            const rules = defaultRules(client);
+
+            return {
+              client,
+              attention: rules.attention,
+              cameras: rules.cameras,
+              device,
+              push: true,
+            };
+          });
+
+        return [...saved, ...unsaved];
+      });
+
+      const saveRules = Effect.fn("Alerts.save")(function* (
+        rules: AlertRules,
+        device: Option.Option<string>,
+      ) {
+        const kept: Kept = Option.match(device, {
+          onNone: () => rules,
+          onSome: (id) => ({
+            client: rules.client,
+            attention: rules.attention,
+            cameras: rules.cameras,
+            device: id,
+          }),
+        });
+
+        yield* Ref.update(stored, (all) => [
+          ...all.filter((each) => each.client !== rules.client),
+          kept,
+        ]);
+
+        yield* save;
+
+        return yield* settingsOf(rules.client, device);
+      });
+
+      /** The rules of every client a device saved, or the default ones for a device that saved none. */
+      const rulesOfDevice = (device: string | null) =>
+        Ref.get(stored).pipe(
+          Effect.map((all) => {
+            const own = all.filter((each) => (each.device ?? null) === device);
+
+            return own.length > 0 ? own : [defaultRules("")];
+          }),
+        );
+
+      const live = (device: Option.Option<string>) => {
+        const key = keyOf(device);
+
+        const count = (by: number) =>
+          Ref.update(following, (map) => {
+            const next = new Map(map);
+            const left = (map.get(key) ?? 0) + by;
+
+            if (left > 0) next.set(key, left);
+            else next.delete(key);
+
+            return next;
+          });
+
+        return Stream.unwrap(
+          Effect.acquireRelease(count(1), () => count(-1)).pipe(
+            Effect.as(
+              Stream.fromPubSub(hub).pipe(
+                Stream.filterEffect((alert) =>
+                  rulesOfDevice(key).pipe(
+                    Effect.map((all) =>
+                      all.some((rules) => wants(rules, alert)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      };
+
+      const forget = Effect.fn("Alerts.forget")(function* (device: string) {
+        const dropped = yield* Ref.modify(stored, (all) => {
+          const kept = all.filter((each) => each.device !== device);
+
+          return [kept.length < all.length, kept];
+        });
+
+        if (dropped) yield* save;
+
+        yield* push.forget(device);
+      });
+
+      return Alerts.of({
+        list,
+        settings: settingsOf,
+        save: saveRules,
+        live,
+        forget,
+      });
+    }),
+  );
+}

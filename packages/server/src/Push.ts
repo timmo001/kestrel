@@ -1,8 +1,10 @@
 /**
  * Web Push to phones and browsers, by Groundwork's push contract: the
- * VAPID key and subscription routes, and sending a payload to every
- * subscription. The keys and subscriptions are kept in a file only this user
- * can read, so they survive a restart.
+ * VAPID key and subscription routes, and sending a payload to the
+ * subscriptions of the clients an alert is for. The keys and subscriptions
+ * are kept in a file only this user can read, so they survive a restart.
+ * Each subscription keeps the paired device that made it, so unpairing the
+ * device drops it.
  *
  * @module
  */
@@ -26,11 +28,20 @@ import {
 } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 import * as webPush from "web-push";
+import { Devices } from "./Devices.ts";
 import { stateFolder } from "./Folders.ts";
+
+/** A subscription, with the paired device that made it, where one did. */
+const Kept = Schema.Struct({
+  ...PushSubscription.fields,
+  device: Schema.optionalKey(Schema.String),
+});
+
+interface Kept extends Schema.Schema.Type<typeof Kept> {}
 
 const Stored = Schema.Struct({
   vapid: Schema.Struct({ publicKey: Schema.String, privateKey: Schema.String }),
-  subscriptions: Schema.Array(PushSubscription),
+  subscriptions: Schema.Array(Kept),
 });
 
 interface Stored extends Schema.Schema.Type<typeof Stored> {}
@@ -42,11 +53,25 @@ const isGone = ({ cause }: Cause.UnknownError) =>
   cause instanceof webPush.WebPushError &&
   (cause.statusCode === 404 || cause.statusCode === 410);
 
+/** A client with a push subscription. */
+export interface PushClient {
+  readonly client: string;
+  /** The paired device that subscribed it, or `null` from this machine with no sign-in. */
+  readonly device: string | null;
+}
+
 export class Push extends Context.Service<
   Push,
   {
-    /** Sends a payload to every subscription, dropping the ones that are gone. */
-    readonly send: (payload: PushPayload) => Effect.Effect<void>;
+    /** Sends a payload to these clients' subscriptions, dropping the ones that are gone. */
+    readonly send: (
+      payload: PushPayload,
+      clients: ReadonlyArray<string>,
+    ) => Effect.Effect<void>;
+    /** The clients with a subscription. */
+    readonly clients: Effect.Effect<ReadonlyArray<PushClient>>;
+    /** Drops the subscriptions a device made, once it's unpaired. */
+    readonly forget: (device: string) => Effect.Effect<void>;
     /** The push contract's routes. */
     readonly routes: Layer.Layer<never, never, HttpRouter.HttpRouter>;
   }
@@ -56,6 +81,7 @@ export class Push extends Context.Service<
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
+      const devices = yield* Devices;
       const directory = yield* stateFolder;
 
       const file = path.join(directory, "push.json");
@@ -96,12 +122,32 @@ export class Push extends Context.Service<
         vapid.privateKey,
       );
 
-      const send = Effect.fn("Push.send")(function* (payload: PushPayload) {
+      /** Keeps the subscriptions that pass, saving when any went. */
+      const keep = (passes: (subscription: Kept) => boolean) =>
+        Effect.gen(function* () {
+          const dropped = yield* Ref.modify(state, (stored) => {
+            const kept = stored.subscriptions.filter(passes);
+
+            return [
+              kept.length < stored.subscriptions.length,
+              { vapid: stored.vapid, subscriptions: kept },
+            ];
+          });
+
+          if (dropped) yield* save;
+        });
+
+      const send = Effect.fn("Push.send")(function* (
+        payload: PushPayload,
+        clients: ReadonlyArray<string>,
+      ) {
         const { subscriptions } = yield* Ref.get(state);
         const body = JSON.stringify(payload);
 
         const gone = yield* Effect.forEach(
-          subscriptions,
+          subscriptions.filter((subscription) =>
+            clients.includes(subscription.client.id),
+          ),
           (subscription) =>
             Effect.tryPromise(() =>
               webPush.sendNotification(subscription, body),
@@ -119,15 +165,21 @@ export class Push extends Context.Service<
         ).pipe(Effect.map((results) => results.flatMap(Option.toArray)));
 
         if (gone.length > 0) {
-          yield* Ref.update(state, (stored) => ({
-            vapid: stored.vapid,
-            subscriptions: stored.subscriptions.filter(
-              (subscription) => !gone.includes(subscription.endpoint),
-            ),
-          }));
-
-          yield* save;
+          yield* keep((subscription) => !gone.includes(subscription.endpoint));
         }
+      });
+
+      const clients = Ref.get(state).pipe(
+        Effect.map(({ subscriptions }) =>
+          subscriptions.map((subscription): PushClient => ({
+            client: subscription.client.id,
+            device: subscription.device ?? null,
+          })),
+        ),
+      );
+
+      const forget = Effect.fn("Push.forget")(function* (device: string) {
+        yield* keep((subscription) => subscription.device !== device);
       });
 
       const noContent = HttpServerResponse.empty({ status: 204 });
@@ -145,14 +197,26 @@ export class Push extends Context.Service<
 
             if (subscription === undefined) return badRequest;
 
+            const device = yield* devices.askedBy(request);
+
+            const kept: Kept = Option.match(device, {
+              onNone: () => subscription,
+              onSome: (id) => ({
+                endpoint: subscription.endpoint,
+                keys: subscription.keys,
+                client: subscription.client,
+                device: id,
+              }),
+            });
+
             // One subscription per client: a new one replaces its last
             yield* Ref.update(state, (stored) => ({
               vapid: stored.vapid,
               subscriptions: [
                 ...stored.subscriptions.filter(
-                  (kept) => kept.client.id !== subscription.client.id,
+                  (each) => each.client.id !== subscription.client.id,
                 ),
-                subscription,
+                kept,
               ],
             }));
 
@@ -167,21 +231,16 @@ export class Push extends Context.Service<
 
             if (unsubscribe === undefined) return badRequest;
 
-            yield* Ref.update(state, (stored) => ({
-              vapid: stored.vapid,
-              subscriptions: stored.subscriptions.filter(
-                (kept) => kept.endpoint !== unsubscribe.endpoint,
-              ),
-            }));
-
-            yield* save;
+            yield* keep(
+              (subscription) => subscription.endpoint !== unsubscribe.endpoint,
+            );
 
             return noContent;
           }).pipe(Effect.orElseSucceed(() => badRequest)),
         ),
       );
 
-      return Push.of({ send, routes });
+      return Push.of({ send, clients, forget, routes });
     }),
   );
 }

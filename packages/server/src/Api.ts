@@ -2,7 +2,8 @@
  * The server's HTTP API, shared by the server, the web client and the CLI
  * so each side encodes and decodes the same shapes. Each group is named
  * after its path: sources, attention, cameras, recordings, events, the
- * server's health, its jobs and usage, the paired devices and backups. A camera's routes take its id as two path segments, so
+ * server's health, its jobs and usage, the paired devices, what each device
+ * is alerted to and backups. A camera's routes take its id as two path segments, so
  * `swann/3` reads as itself, such as `/api/cameras/swann/3/recordings`.
  *
  * @module
@@ -615,6 +616,118 @@ export class DevicesGroup extends HttpApiGroup.make("devices")
   )
   .prefix("/api/devices") {}
 
+/** The kinds of event a device can be alerted to. */
+export const AlertKind = Schema.Literals([
+  "motion",
+  "PIR",
+  "person",
+  "vehicle",
+  "animal",
+]);
+
+export type AlertKind = typeof AlertKind.Type;
+
+/** The kinds a device is alerted to on a camera it hasn't picked any for: all but plain motion, which is the noisy one. */
+export const defaultAlertKinds: ReadonlyArray<AlertKind> = [
+  "PIR",
+  "person",
+  "vehicle",
+  "animal",
+];
+
+/** The kinds one camera alerts a device to. */
+export const CameraAlerts = Schema.Struct({
+  camera: CameraId,
+  kinds: Schema.Array(AlertKind),
+});
+
+export interface CameraAlerts extends Schema.Schema.Type<typeof CameraAlerts> {}
+
+/**
+ * What one device is alerted to, by the push client id its browser or app
+ * keeps: the server's own alerts, such as a lost connection or a bad disk,
+ * and each camera's kinds. A camera it lists no kinds for takes the default
+ * ones, so a camera added later alerts it too.
+ */
+export const AlertRules = Schema.Struct({
+  client: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  attention: Schema.Boolean,
+  cameras: Schema.Array(CameraAlerts),
+});
+
+export interface AlertRules extends Schema.Schema.Type<typeof AlertRules> {}
+
+/** A camera a device can be alerted about, with its label or name and the kinds of event it reports. */
+export const AlertCamera = Schema.Struct({
+  camera: CameraId,
+  name: Schema.String,
+  kinds: Schema.Array(AlertKind),
+});
+
+export interface AlertCamera extends Schema.Schema.Type<typeof AlertCamera> {}
+
+/** One device's rules, the cameras they can cover, and whether an app on the device shows its alerts itself. */
+export const AlertSettings = Schema.Struct({
+  rules: AlertRules,
+  cameras: Schema.Array(AlertCamera),
+  /** Whether an app on this device, such as the desktop app, follows its alerts now. */
+  app: Schema.Boolean,
+});
+
+export interface AlertSettings extends Schema.Schema.Type<
+  typeof AlertSettings
+> {}
+
+/** Every device's rules, with the paired device that saved them and whether it has push. */
+export const DeviceAlerts = Schema.Struct({
+  ...AlertRules.fields,
+  /** The paired device that saved them, or `null` from this machine with no sign-in. */
+  device: Schema.NullOr(Schema.String),
+  /** Whether the client has a push subscription. */
+  push: Schema.Boolean,
+});
+
+export interface DeviceAlerts extends Schema.Schema.Type<typeof DeviceAlerts> {}
+
+/** An alert as sent to a device. */
+export const Alert = Schema.Struct({
+  /** Such as `Person at Front Door`, or `Kestrel` for the server's own. */
+  title: Schema.String,
+  body: Schema.optionalKey(Schema.String),
+  camera: Schema.NullOr(CameraId),
+  kind: Schema.Union([AlertKind, Schema.Literal("attention")]),
+  /** The page it opens, relative to the app's root, such as Recordings at the camera and time. */
+  link: Schema.String,
+  /** The same for each camera and kind, so a newer alert replaces the last. */
+  tag: Schema.String,
+  /** When the server sent it, as an ISO time. */
+  at: Schema.String,
+});
+
+export interface Alert extends Schema.Schema.Type<typeof Alert> {}
+
+/** What each device is alerted to, and the alerts themselves. */
+export class AlertsGroup extends HttpApiGroup.make("alerts")
+  .add(
+    /** Every device's rules. */
+    HttpApiEndpoint.get("list", "/", { success: Schema.Array(DeviceAlerts) }),
+    /** One device's rules, by its push client id, with the cameras they can cover. */
+    HttpApiEndpoint.get("rules", "/rules", {
+      query: { client: AlertRules.fields.client },
+      success: AlertSettings,
+    }),
+    /** Saves one device's rules. */
+    HttpApiEndpoint.put("save", "/rules", {
+      payload: AlertRules,
+      success: AlertSettings,
+    }),
+    /** The asking device's alerts as they're sent, as server-sent events, for an app that shows them itself. */
+    HttpApiEndpoint.get("live", "/live", {
+      success: HttpApiSchema.StreamSse({ data: Alert }),
+    }),
+  )
+  .prefix("/api/alerts") {}
+
 /** What goes in a backup. Settings and the server's own files always do. */
 export const BackupRequest = Schema.Struct({
   /** Whether recordings go in; they do unless this is `false`. */
@@ -761,6 +874,7 @@ export class Api extends HttpApi.make("kestrel")
   .add(SystemGroup)
   .add(ActivityGroup)
   .add(DevicesGroup)
+  .add(AlertsGroup)
   .add(BackupsGroup) {}
 
 /** The cookie a paired browser signs in with. */

@@ -74,6 +74,8 @@ export class EventStore extends Context.Service<
     readonly live: Stream.Stream<CameraEvent>;
     /** The newest events, newest first. */
     readonly recent: Effect.Effect<Array<CameraEvent>>;
+    /** The days it keeps, oldest first. */
+    readonly days: Effect.Effect<Array<LocalDate>>;
     /** A day's events, newest first. */
     readonly day: (date: LocalDate) => Effect.Effect<Array<CameraEvent>>;
     /** Keeps and passes on an event that came from Kestrel itself, such as its detector. */
@@ -200,6 +202,7 @@ export class EventStore extends Context.Service<
       return EventStore.of({
         live: Stream.fromPubSub(hub),
         recent: Ref.get(recent).pipe(Effect.map((list) => [...list])),
+        days,
         day,
         publish: keep,
       });

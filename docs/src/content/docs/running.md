@@ -461,7 +461,7 @@ If it doesn't come up without a saved login, `op run` may be waiting for
 A backup holds everything a server needs to come back as it was: the
 sources and their logins (`sources.json`, and `recorder.env` where there's
 one), the server's id, its paired devices and owner token, push
-subscriptions, the uploads it's been sent, the activity log, and the
+subscriptions and alert rules, the uploads it's been sent, the activity log, and the
 recordings. Make one in the Backups panel on the Settings page, or with
 `kestrel backups make` (see [Agents](/agents)). It takes every camera's
 recordings by default; leave them out, or keep to some cameras or days.

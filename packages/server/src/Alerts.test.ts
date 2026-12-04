@@ -1,0 +1,111 @@
+/**
+ * Checks the two ways alerts could go wrong without anyone noticing: a flood
+ * from a busy camera, and a device getting alerts it turned off, or none of
+ * those it should get by default.
+ */
+import type { CameraEvent } from "@timmo001/kestrel-core";
+import { expect, test } from "bun:test";
+import { Duration, Option } from "effect";
+import {
+  alertOf,
+  cooledDown,
+  cooldown,
+  defaultRules,
+  startOf,
+  tagOf,
+  wants,
+} from "./Alerts.ts";
+
+const event = (overrides: Partial<CameraEvent> = {}): CameraEvent => ({
+  source: "reolink-front-door",
+  camera: "reolink-front-door/1",
+  kind: "person",
+  active: true,
+  time: "2026-12-04T14:04:01",
+  receivedAt: "2026-12-04T14:04:01.000Z",
+  ...overrides,
+});
+
+const alertFor = (overrides: Partial<CameraEvent> = {}) => {
+  const found = event(overrides);
+  const start = startOf(found);
+
+  if (Option.isNone(start)) throw new Error("It doesn't alert");
+
+  return alertOf(found, start.value, "Front Door", "2026-12-04T14:04:02Z");
+};
+
+test("only a start of a camera's motion, PIR or detection alerts", () => {
+  expect(Option.isSome(startOf(event()))).toBe(true);
+  expect(Option.isNone(startOf(event({ active: false })))).toBe(true);
+  expect(Option.isNone(startOf(event({ active: null })))).toBe(true);
+  expect(Option.isNone(startOf(event({ camera: null })))).toBe(true);
+  expect(Option.isNone(startOf(event({ kind: "video loss" })))).toBe(true);
+});
+
+test("an alert names the camera and opens Recordings just before it", () => {
+  const alert = alertFor({ zone: "Drive" });
+
+  expect(alert.title).toBe("Person at Front Door");
+  expect(alert.body).toBe("In Drive");
+  expect(alert.tag).toBe("reolink-front-door/1:person");
+
+  const link = new URL(alert.link, "http://kestrel/");
+
+  expect(link.pathname).toBe("/recordings");
+  expect(link.searchParams.get("camera")).toBe("reolink-front-door/1");
+  expect(link.searchParams.get("date")).toBe("2026-12-04");
+  expect(link.searchParams.get("at")).toBe("2026-12-04T14:03:56");
+});
+
+test("a camera alerts a kind once every five minutes", () => {
+  const tag = tagOf("swann/1", "motion");
+  const now = 1_000_000;
+  const sent = new Map([[tag, now]]);
+  const wait = Duration.toMillis(cooldown);
+
+  expect(cooledDown(new Map(), tag, now)).toBe(true);
+  expect(cooledDown(sent, tag, now + wait - 1)).toBe(false);
+  expect(cooledDown(sent, tag, now + wait)).toBe(true);
+  expect(cooledDown(sent, tagOf("swann/1", "PIR"), now)).toBe(true);
+  expect(cooledDown(sent, tagOf("swann/2", "motion"), now)).toBe(true);
+});
+
+test("a device that saved no rules gets all but plain motion", () => {
+  const rules = defaultRules("phone");
+
+  expect(wants(rules, alertFor())).toBe(true);
+  expect(wants(rules, alertFor({ kind: "PIR" }))).toBe(true);
+  expect(wants(rules, alertFor({ kind: "motion" }))).toBe(false);
+});
+
+test("a device's own kinds for a camera replace the default ones", () => {
+  const rules = {
+    client: "phone",
+    attention: false,
+    cameras: [{ camera: "reolink-front-door/1", kinds: ["motion" as const] }],
+  };
+
+  expect(wants(rules, alertFor({ kind: "motion" }))).toBe(true);
+  expect(wants(rules, alertFor())).toBe(false);
+
+  // A camera it lists nothing for still takes the default ones
+  expect(
+    wants(
+      rules,
+      alertFor({ source: "swann", camera: "swann/1", kind: "person" }),
+    ),
+  ).toBe(true);
+
+  const attention = {
+    title: "Kestrel",
+    camera: null,
+    kind: "attention" as const,
+    link: "./",
+    tag: "disk",
+    at: "2026-12-04T14:04:02Z",
+  };
+
+  expect(wants(rules, attention)).toBe(false);
+  expect(wants(defaultRules("phone"), attention)).toBe(true);
+});

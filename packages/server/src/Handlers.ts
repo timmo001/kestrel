@@ -28,6 +28,7 @@ import {
   HttpApiSecurity,
 } from "effect/http-api";
 import { ActivityLog } from "./ActivityLog.ts";
+import { Alerts } from "./Alerts.ts";
 import {
   Api,
   connectPath,
@@ -353,6 +354,7 @@ const DevicesHandlers = HttpApiBuilder.group(
   "devices",
   Effect.fn(function* (handlers) {
     const devices = yield* Devices;
+    const alerts = yield* Alerts;
     const identity = yield* Identity;
     const rtsp = yield* Rtsp;
 
@@ -406,7 +408,11 @@ const DevicesHandlers = HttpApiBuilder.group(
         }),
       )
       .handle("list", () => devices.list)
-      .handle("revoke", ({ params }) => devices.revoke(params.id));
+      .handle("revoke", ({ params }) =>
+        devices
+          .revoke(params.id)
+          .pipe(Effect.andThen(alerts.forget(params.id))),
+      );
   }),
 );
 
@@ -470,7 +476,32 @@ const BackupsHandlers = HttpApiBuilder.group(
   }),
 );
 
-/** The API's routes, needing the `Sources`, `Attention`, `Devices`, `Identity`, `Jobs` and `Usage`. */
+const AlertsHandlers = HttpApiBuilder.group(
+  Api,
+  "alerts",
+  Effect.fn(function* (handlers) {
+    const alerts = yield* Alerts;
+    const devices = yield* Devices;
+
+    const askedBy = HttpServerRequest.HttpServerRequest.pipe(
+      Effect.flatMap(devices.askedBy),
+    );
+
+    return handlers
+      .handle("list", () => alerts.list)
+      .handle("rules", ({ query }) =>
+        askedBy.pipe(
+          Effect.flatMap((device) => alerts.settings(query.client, device)),
+        ),
+      )
+      .handle("save", ({ payload }) =>
+        askedBy.pipe(Effect.flatMap((device) => alerts.save(payload, device))),
+      )
+      .handle("live", () => askedBy.pipe(Effect.map(alerts.live)));
+  }),
+);
+
+/** The API's routes, needing the `Sources`, `Attention`, `Devices`, `Alerts`, `Identity`, `Jobs` and `Usage`. */
 export const routes = HttpApiBuilder.layer(Api, {
   openapiPath: "/api/openapi.json",
 }).pipe(
@@ -483,6 +514,7 @@ export const routes = HttpApiBuilder.layer(Api, {
     SystemHandlers,
     ActivityHandlers,
     DevicesHandlers,
+    AlertsHandlers,
     BackupsHandlers,
   ]),
 );
