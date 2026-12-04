@@ -1596,6 +1596,16 @@ gw-table gw-sheet {
   margin-block-start: 0;
 }
 
+/* A camera's kinds in the Notifications panel, its name just above them */
+.notifications-camera {
+  gap: var(--gw-space-2);
+  margin-block-start: var(--gw-space-3);
+}
+
+.notifications-camera h5 {
+  margin: 0;
+}
+
 .detection-body {
   display: grid;
   gap: var(--gw-space-3);

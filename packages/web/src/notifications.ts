@@ -60,6 +60,8 @@ const kindNames: Record<AlertKind, string> = {
   animal: "Animals",
 };
 
+const listFormat = new Intl.ListFormat(undefined, { type: "conjunction" });
+
 /** What the device's part says for where push stands, or that the app shows alerts itself. */
 const pushText = (state: PushState, app: boolean) => {
   if (app) return "The desktop app shows alerts itself, as they happen.";
@@ -75,7 +77,9 @@ const pushText = (state: PushState, app: boolean) => {
       return "Notifications are blocked for this site. Allow them in the browser's site settings to get alerts.";
 
     case "unsupported":
-      return "This browser can't get notifications. On an iPhone or iPad, add Kestrel to the Home Screen first.";
+      return window.isSecureContext
+        ? "This browser can't get notifications. On an iPhone or iPad, add Kestrel to the Home Screen first."
+        : "Browsers only allow notifications on a secure address. Open Kestrel over HTTPS, or use the desktop app.";
   }
 };
 
@@ -105,14 +109,6 @@ export const notificationsPanel = (
 
     row.className = "settings-group notifications-camera";
     row.append(element("h5", camera.name));
-
-    if (camera.kinds.length === 0) {
-      row.append(
-        element("p", "It hasn't reported anything to alert about yet."),
-      );
-
-      return row;
-    }
 
     const kinds = element("gw-row");
 
@@ -204,12 +200,30 @@ export const notificationsPanel = (
         void save();
       });
 
+      // Cameras with nothing to alert about share a line, rather than a row each
+      const quiet = settings.cameras
+        .filter((camera) => camera.kinds.length === 0)
+        .map((camera) => camera.name);
+
+      const rows = settings.cameras
+        .filter((camera) => camera.kinds.length > 0)
+        .map(cameraRow);
+
+      if (quiet.length > 0) {
+        rows.push(
+          element(
+            "p",
+            `${listFormat.format(quiet)} ${quiet.length === 1 ? "hasn't" : "haven't"} reported anything to alert about yet.`,
+          ),
+        );
+      }
+
       parts.push(
         group(
           "What to alert about",
           "For this device only. Changes save as you make them, and a camera alerts each kind at most once every five minutes.",
           attention,
-          ...settings.cameras.map(cameraRow),
+          ...rows,
         ),
       );
     }
