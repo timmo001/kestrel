@@ -1,5 +1,5 @@
-A small follow-up to 0.7.8: what a camera sees now is easier to read on Live.
+A fix for Swann and other Raysharp recorders: PIR now shows as PIR.
 
 ## Fixes
 
-- The chips for motion, PIR, person, vehicle and animal now sit on a dark backing, like each camera's name, so they stay readable over a bright picture such as a lawn in daylight. Before, their light tint all but disappeared there.
+- On a Swann or other Raysharp recorder, a camera's PIR now shows as PIR on Live, Recordings and Events, and to Home Assistant. Some firmware sends PIR as plain motion and names the camera's recording mode as motion too, so 0.7.8's fix still showed every one as motion. Kestrel now looks at the recording the recorder makes for the alarm, which it files as PIR, and the event's end takes the same kind as its start.
