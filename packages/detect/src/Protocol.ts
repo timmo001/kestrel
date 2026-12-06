@@ -74,6 +74,19 @@ export interface FoundMessage {
   readonly active: boolean;
 }
 
+/**
+ * To the server: the person with this `id` carried something up and left
+ * without it, as they go, with the zone they carried it surest in.
+ */
+export interface ParcelMessage {
+  readonly type: "parcel";
+  readonly camera: string;
+  readonly id: number;
+  readonly zone: string | null;
+  /** How sure the parcel look was that they carried something. */
+  readonly score: number;
+}
+
 /** To the server: something went wrong, such as a stream that won't open. */
 export interface ProblemMessage {
   readonly type: "problem";
@@ -81,4 +94,5 @@ export interface ProblemMessage {
   readonly message: string;
 }
 
-export type Outgoing = ReadyMessage | FoundMessage | ProblemMessage;
+export type Outgoing =
+  ReadyMessage | FoundMessage | ParcelMessage | ProblemMessage;

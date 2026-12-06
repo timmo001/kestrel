@@ -1,9 +1,10 @@
 /**
  * The files Kestrel's detector needs and doesn't ship with, as most never
- * turn detection on: YOLOX-Tiny, and OpenVINO's runtime for this machine.
- * Each downloads the first time a camera has detection on, to `detect/` in
- * the state folder, and is checked against a SHA-256 pinned here; one that
- * doesn't match is deleted, not used.
+ * turn detection on: YOLOX-Tiny, SigLIP's image half for the parcel look,
+ * and OpenVINO's runtime for this machine. Each downloads the first time a
+ * camera has detection on, to `detect/` in the state folder, and is checked
+ * against a SHA-256 pinned here; one that doesn't match is deleted, not
+ * used.
  *
  * @module
  */
@@ -19,6 +20,16 @@ const model = {
   name: "yolox_tiny.onnx",
   url: "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx",
   sha256: "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+};
+
+/**
+ * SigLIP base's image half as ONNX in fp16, Google's model, Apache 2.0, as
+ * exported for transformers.js at a pinned revision.
+ */
+const parcelModel = {
+  name: "siglip-base-patch16-224-vision-fp16.onnx",
+  url: "https://huggingface.co/Xenova/siglip-base-patch16-224/resolve/4649052661e53c7000355844105f8a1792088239/onnx/vision_model_fp16.onnx",
+  sha256: "7287a8e9cbf4f2eedd66e8dc5cf584be03108f4e4a24331879ac6ef7ac7c878f",
 };
 
 /** The openvino-node release whose runtime the detector loads, Apache 2.0. */
@@ -94,21 +105,29 @@ export const detectorFiles = Effect.fn("Models.detectorFiles")(
 
     yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 });
 
-    const modelFile = path.join(folder, model.name);
+    /** A model in the folder, downloaded where it isn't there whole. */
+    const modelIn = Effect.fnUntraced(function* (each: typeof model) {
+      const file = path.join(folder, each.name);
 
-    // Read back and checked each start, so a damaged file is fetched again
-    const kept = yield* fs.readFile(modelFile).pipe(
-      Effect.map((bytes) => sha256(bytes) === model.sha256),
-      Effect.orElseSucceed(() => false),
-    );
+      // Read back and checked each start, so a damaged file is fetched again
+      const kept = yield* fs.readFile(file).pipe(
+        Effect.map((bytes) => sha256(bytes) === each.sha256),
+        Effect.orElseSucceed(() => false),
+      );
 
-    if (!kept) {
-      yield* Effect.logInfo(`Downloading ${model.name} for detection`);
+      if (!kept) {
+        yield* Effect.logInfo(`Downloading ${each.name} for detection`);
 
-      yield* fs.remove(modelFile, { force: true });
+        yield* fs.remove(file, { force: true });
 
-      yield* fs.writeFile(modelFile, yield* download(model.url, model.sha256));
-    }
+        yield* fs.writeFile(file, yield* download(each.url, each.sha256));
+      }
+
+      return file;
+    });
+
+    const modelFile = yield* modelIn(model);
+    const parcelsFile = yield* modelIn(parcelModel);
 
     const runtime = path.join(folder, `openvino-${openvino}-${key}`);
 
@@ -153,7 +172,7 @@ export const detectorFiles = Effect.fn("Models.detectorFiles")(
       yield* fs.rename(partial, runtime);
     }
 
-    return { model: modelFile, runtime };
+    return { model: modelFile, parcels: parcelsFile, runtime };
   },
   Effect.provide(FetchHttpClient.layer),
   Effect.mapError((error) =>

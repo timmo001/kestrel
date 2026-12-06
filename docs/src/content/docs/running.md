@@ -436,7 +436,9 @@ disk. Live view and the server's own recording never wait.
 
 The detector's own memory, about 450 MB with its model on the GPU, stays
 the same while detection is on, so it's left out of `memoryLimit`; it still
-counts towards the memory kept free.
+counts towards the memory kept free. A camera with Parcels on adds about
+1 GB more, for the second look at each person, which runs on the CPU and
+only loads once a camera wants it.
 
 It also waits while the machine is short of memory or its disks are busy,
 from Linux's pressure figures: something waiting for memory over 5% of the

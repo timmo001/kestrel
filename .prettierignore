@@ -26,3 +26,5 @@ packages/desktop/vendor/
 .ruff_cache/
 connector/python/build/
 connector/python/*.egg-info/
+# Made by packages/detect/trial/words.js: SigLIP's embeddings of the parcel phrases
+packages/detect/src/parcel-words.json

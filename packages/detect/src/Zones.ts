@@ -60,6 +60,8 @@ export const zoneFollower = (zones: ReadonlyArray<Zone>) => {
 
       return zone;
     },
+    /** The zone a track is in now, as last reported. */
+    current: (id: number) => followed.get(id)?.zone ?? null,
     /** A track ending: the last zone it was in. */
     end: (id: number) => {
       const zone = followed.get(id)?.zone ?? null;

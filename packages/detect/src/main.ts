@@ -6,10 +6,13 @@
  * seconds; and while it looks, YOLOX-Tiny runs on OpenVINO, on the GPU where
  * there is one. What it finds is tracked and reported as it starts, as it
  * walks into another zone and as it ends, a JSON line each on stdout (see
- * `Protocol.ts`).
+ * `Protocol.ts`). On a camera that looks for parcels, SigLIP takes a second
+ * look at each person who comes close, on the CPU, and someone who carried
+ * something up and left without it is reported as a parcel as they go (see
+ * `Parcels.ts`).
  *
  *     node main.ts --runtime <OpenVINO's folder> --model yolox_tiny.onnx \
- *       --ffmpeg ffmpeg [--device GPU]
+ *       --ffmpeg ffmpeg [--device GPU] [--parcels vision_model_fp16.onnx]
  *
  * OpenVINO comes from the folder the server unpacked it to, so the program
  * itself is one file with nothing native in it.
@@ -25,6 +28,7 @@ import type { NodeAddon } from "openvino-node";
 import { insideAny } from "./Areas.ts";
 import { pictureReader, type Picture } from "./Frames.ts";
 import { motionWatcher } from "./Motion.ts";
+import * as Parcels from "./Parcels.ts";
 import type {
   Box,
   Incoming,
@@ -43,6 +47,7 @@ const { values: options } = parseArgs({
     model: { type: "string" },
     ffmpeg: { type: "string", default: "ffmpeg" },
     device: { type: "string", default: "GPU" },
+    parcels: { type: "string" },
     help: { type: "boolean", default: false },
   },
 });
@@ -55,7 +60,7 @@ const send = (message: Outgoing) => {
 };
 
 const usage =
-  "kestrel-detect --runtime <OpenVINO's folder> --model <yolox_tiny.onnx> [--ffmpeg ffmpeg] [--device GPU]\n";
+  "kestrel-detect --runtime <OpenVINO's folder> --model <yolox_tiny.onnx> [--ffmpeg ffmpeg] [--device GPU] [--parcels <SigLIP's vision_model_fp16.onnx>]\n";
 
 if (options.help) {
   process.stdout.write(usage);
@@ -102,6 +107,30 @@ const request = compiled.createInferRequest();
 
 send({ type: "ready", device });
 
+const parcelDims = [1, 3, Parcels.size, Parcels.size];
+
+/**
+ * SigLIP's image half, compiled the first time a camera looks for parcels,
+ * so it takes no memory until then. On the CPU: Intel's integrated graphics
+ * can't compile it in fp16, and in fp32 took three times as long as the CPU.
+ */
+let parcelLook: Promise<ReturnType<typeof compiled.createInferRequest>> | null =
+  null;
+
+/** Whether the parcel look failed, so it isn't tried again on every picture. */
+let parcelsBroken = false;
+
+const parcelRequest = (file: string) =>
+  (parcelLook ??= core.readModel(file).then(async (vision) => {
+    if (vision.isDynamic()) vision.reshape(`[${parcelDims.join(",")}]`);
+
+    const each = await core.compileModel(vision, "CPU", {
+      PERFORMANCE_HINT: "LATENCY",
+    });
+
+    return each.createInferRequest();
+  }));
+
 let lastId = 0;
 const nextId = () => ++lastId;
 
@@ -112,6 +141,23 @@ interface Watching {
   readonly motion: (picture: Picture) => boolean;
   readonly tracks: ReturnType<typeof tracker>;
   readonly zones: ReturnType<typeof zoneFollower>;
+  /** Each person's last parcel look and the tallest they've been, as a share of the picture, by their track's id. */
+  readonly people: Map<
+    number,
+    { readonly last: number; readonly tallest: number }
+  >;
+  /**
+   * The parcel looks at everyone close since someone came close, in order,
+   * as one visit, since a person's track can break in two as they turn at
+   * the door: each score, the zone and track it was of, and when anyone
+   * was last close.
+   */
+  visit: {
+    readonly scores: Array<number>;
+    readonly zones: Array<string | null>;
+    readonly ids: Array<number>;
+    close: number;
+  } | null;
   ffmpeg: ChildProcess | null;
   stopped: boolean;
   wait: number;
@@ -132,6 +178,9 @@ const sendFound = (
   change: TrackChange,
   zone: string | null,
 ) => {
+  // People tracked only for the parcel look aren't reported themselves
+  if (!camera.labels.has(change.label)) return;
+
   send({
     type: "found",
     camera: camera.config.camera,
@@ -145,13 +194,111 @@ const sendFound = (
 };
 
 const report = (camera: Watching, change: TrackChange) => {
-  sendFound(
-    camera,
-    change,
-    change.active
-      ? camera.zones.start(change.id, feetOf(change.box))
-      : camera.zones.end(change.id),
-  );
+  if (change.active) {
+    sendFound(
+      camera,
+      change,
+      camera.zones.start(change.id, feetOf(change.box)),
+    );
+
+    return;
+  }
+
+  sendFound(camera, change, camera.zones.end(change.id));
+  camera.people.delete(change.id);
+};
+
+/** The end of a visit: a parcel, if someone carried something up and left without it. */
+const endVisit = (camera: Watching) => {
+  const visit = camera.visit;
+
+  camera.visit = null;
+
+  const score = visit === null ? undefined : Parcels.delivered(visit.scores);
+
+  if (visit === null || score === undefined) return;
+
+  // Where it was carried surest, such as the door, not where they left by
+  const surest = visit.scores.indexOf(Math.max(...visit.scores));
+
+  send({
+    type: "parcel",
+    camera: camera.config.camera,
+    id: visit.ids[surest] ?? 0,
+    zone: visit.zones[surest] ?? null,
+    score: Math.round(score * 100) / 100,
+  });
+};
+
+/**
+ * A second look at each person close enough, at most every `lookEvery`,
+ * for something they're carrying, and the visit's end once nobody's been
+ * close for a while.
+ */
+const lookForParcels = async (
+  camera: Watching,
+  picture: Picture,
+  file: string,
+) => {
+  const now = Date.now();
+  let close = false;
+
+  for (const track of camera.tracks.started()) {
+    if (track.label !== "person") continue;
+
+    const [, top, , bottom] = track.box;
+    const height = bottom - top;
+    const person = camera.people.get(track.id);
+    const tallest = Math.max(height, person?.tallest ?? 0);
+    const last = person?.last ?? 0;
+
+    camera.people.set(track.id, { last, tallest });
+
+    if (height < Parcels.closeEnough) continue;
+
+    close = true;
+
+    if (now - last < Parcels.lookEvery || Parcels.cutOff(track.box, tallest)) {
+      continue;
+    }
+
+    const vision = await parcelRequest(file);
+
+    const result = await vision.inferAsync([
+      new ov.Tensor(
+        ov.element.f32,
+        parcelDims,
+        Parcels.toTensor(picture, track.box),
+      ),
+    ]);
+
+    // Its pooled embedding, the one output of one row, whatever it's named
+    const embedding = Object.values(result)
+      .find((output) => output.getShape().length === 2)
+      ?.getData();
+
+    if (!(embedding instanceof Float32Array) || camera.stopped) continue;
+
+    const visit = (camera.visit ??= {
+      scores: [],
+      zones: [],
+      ids: [],
+      close: now,
+    });
+
+    visit.scores.push(Parcels.parcelScore(embedding));
+    visit.zones.push(camera.zones.current(track.id));
+    visit.ids.push(track.id);
+    camera.people.set(track.id, { last: now, tallest });
+  }
+
+  if (camera.visit === null) return;
+
+  if (close) {
+    camera.visit.close = now;
+  } else if (now - camera.visit.close > Parcels.visitEnds) {
+    endVisit(camera);
+  }
 };
 
 let busy = false;
@@ -187,10 +334,17 @@ const infer = async () => {
 
       if (!(output instanceof Float32Array) || camera.stopped) continue;
 
-      // Feet under a mask don't count, as motion there doesn't
+      const parcels =
+        camera.labels.has("parcel") &&
+        options.parcels !== undefined &&
+        !parcelsBroken;
+
+      // Feet under a mask don't count, as motion there doesn't, and people
+      // are followed for the parcel look even where they aren't reported
       const found = Yolox.decode(output, placement).filter(
         (each) =>
-          camera.labels.has(each.label) &&
+          (camera.labels.has(each.label) ||
+            (parcels && each.label === "person")) &&
           !insideAny(
             [(each.box[0] + each.box[2]) / 2, each.box[3]],
             camera.config.masks,
@@ -204,6 +358,21 @@ const infer = async () => {
         const zone = camera.zones.move(track.id, feetOf(track.box));
 
         if (zone !== undefined) sendFound(camera, track, zone);
+      }
+
+      // Its failing, such as a model that won't load, stops only the parcel look
+      if (parcels && options.parcels !== undefined) {
+        try {
+          await lookForParcels(camera, picture, options.parcels);
+        } catch (error) {
+          parcelsBroken = true;
+
+          send({
+            type: "problem",
+            camera: null,
+            message: `The parcel look stopped: ${String(error)}`,
+          });
+        }
       }
     }
   } finally {
@@ -227,8 +396,15 @@ const take = (camera: Watching, picture: Picture) => {
 
   camera.latest = null;
 
-  for (const change of camera.tracks.clear()) report(camera, change);
+  clear(camera);
 };
+
+/** Ends every track as the camera stops looking, and the visit with them. */
+function clear(camera: Watching) {
+  for (const change of camera.tracks.clear()) report(camera, change);
+
+  if (camera.visit !== null) endVisit(camera);
+}
 
 const open = (camera: Watching) => {
   camera.timer = null;
@@ -286,7 +462,7 @@ const open = (camera: Watching) => {
 
     if (camera.stopped) return;
 
-    for (const change of camera.tracks.clear()) report(camera, change);
+    clear(camera);
 
     send({
       type: "problem",
@@ -307,7 +483,7 @@ const stop = (camera: Watching) => {
 
   camera.ffmpeg?.kill("SIGTERM");
 
-  for (const change of camera.tracks.clear()) report(camera, change);
+  clear(camera);
 };
 
 const watch = (cameras: ReadonlyArray<WatchedCamera>) => {
@@ -334,6 +510,8 @@ const watch = (cameras: ReadonlyArray<WatchedCamera>) => {
       motion: motionWatcher(config.masks),
       tracks: tracker(nextId),
       zones: zoneFollower(config.zones),
+      people: new Map(),
+      visit: null,
       ffmpeg: null,
       stopped: false,
       wait: firstWait,

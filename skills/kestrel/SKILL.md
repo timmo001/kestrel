@@ -49,8 +49,9 @@ for the recorder's channel 3.
    camera and a day. Each recording's `reasons` say why it was made: `PIR`
    and `motion` are events, `normal` is continuous recording.
 4. `events` lists the newest 200 events, each with its source
-   and camera, and its kind: `motion`, `PIR`, or a camera's `person`,
-   `vehicle` or `animal` detection, among others. The server keeps them for
+   and camera, and its kind: `motion`, `PIR`, a camera's `person`,
+   `vehicle` or `animal` detection, or a `parcel` someone left, which comes
+   once and neither starts nor ends, among others. The server keeps them for
    30 days: `--date` gives a whole day's, and `--camera` and `--kind`
    narrow them. They aren't confirmed on
    every firmware yet, so when it's empty, look for `PIR` and `motion`

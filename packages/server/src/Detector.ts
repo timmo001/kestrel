@@ -5,8 +5,9 @@
  * serves one connection however many watch it. A save sends it the cameras
  * again rather than starting it again, and each source's own motion is
  * passed on, so it looks then too. What it finds is kept and passed on as
- * events, `by` Kestrel, and how it's getting on is the `detect` job. Its
- * model and OpenVINO download the first time it's needed (see `Models.ts`).
+ * events, `by` Kestrel, parcels among them (timmo001/kestrel#40), and how
+ * it's getting on is the `detect` job. Its models and OpenVINO download the
+ * first time it's needed (see `Models.ts`).
  *
  * @module
  */
@@ -61,6 +62,13 @@ const Outgoing: Schema.Codec<Protocol.Outgoing> = Schema.Union([
     ]),
     score: Schema.Number,
     active: Schema.Boolean,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("parcel"),
+    camera: Schema.String,
+    id: Schema.Number,
+    zone: Schema.NullOr(Schema.String),
+    score: Schema.Number,
   }),
   Schema.Struct({
     type: Schema.Literal("problem"),
@@ -171,13 +179,15 @@ export const layer = Layer.effectDiscard(
       ),
     ).pipe(Stream.encodeText);
 
-    const found = (message: Protocol.FoundMessage) =>
+    const found = (message: Protocol.FoundMessage | Protocol.ParcelMessage) =>
       Effect.gen(function* () {
         const event = {
           source: cameraParts(message.camera).source,
           camera: message.camera,
-          kind: message.label,
-          active: message.active,
+          // A parcel is seen once, as whoever left it goes, so it neither starts nor ends
+          ...(message.type === "parcel"
+            ? { kind: "parcel" as const, active: null }
+            : { kind: message.label, active: message.active }),
           time: null,
           receivedAt: yield* now,
           by: "kestrel",
@@ -216,6 +226,7 @@ export const layer = Layer.effectDiscard(
         }
 
         case "found":
+        case "parcel":
           return found(message.value);
 
         case "problem":
@@ -249,6 +260,8 @@ export const layer = Layer.effectDiscard(
               files.model,
               "--ffmpeg",
               ffmpeg,
+              "--parcels",
+              files.parcels,
             ],
             {
               // In the server's own process group, so stopping it stops the detector too
