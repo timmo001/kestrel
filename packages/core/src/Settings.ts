@@ -195,8 +195,16 @@ export interface RecordingSettings extends Schema.Schema.Type<
   typeof RecordingSettings
 > {}
 
-/** What Kestrel's own detection looks for. */
-export const DetectionLabel = Schema.Literals(["person", "vehicle", "animal"]);
+/**
+ * What Kestrel's own detection looks for. A parcel is something a person
+ * carries up and leaves without, found by a second look at each person.
+ */
+export const DetectionLabel = Schema.Literals([
+  "person",
+  "vehicle",
+  "animal",
+  "parcel",
+]);
 
 export type DetectionLabel = typeof DetectionLabel.Type;
 

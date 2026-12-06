@@ -108,7 +108,7 @@ const nextId = () => ++lastId;
 interface Watching {
   readonly config: WatchedCamera;
   readonly key: string;
-  readonly labels: ReadonlySet<Label>;
+  readonly labels: ReadonlySet<Label | "parcel">;
   readonly motion: (picture: Picture) => boolean;
   readonly tracks: ReturnType<typeof tracker>;
   readonly zones: ReturnType<typeof zoneFollower>;

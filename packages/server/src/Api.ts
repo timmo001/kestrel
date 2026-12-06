@@ -623,6 +623,7 @@ export const AlertKind = Schema.Literals([
   "person",
   "vehicle",
   "animal",
+  "parcel",
 ]);
 
 export type AlertKind = typeof AlertKind.Type;
@@ -633,6 +634,7 @@ export const defaultAlertKinds: ReadonlyArray<AlertKind> = [
   "person",
   "vehicle",
   "animal",
+  "parcel",
 ];
 
 /** The zones a kind only alerts from, such as vehicles on the Drive alone. */

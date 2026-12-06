@@ -296,8 +296,12 @@ class Attention:
 DETECTIONS = ("motion", "PIR", "person", "vehicle", "animal")
 """The kinds of event that say something was seen, which start and end."""
 
+SIGHTINGS = ("parcel",)
+"""The kinds of event that say something was seen once, which neither start nor end."""
+
 EVENT_KINDS = (
     *DETECTIONS,
+    *SIGHTINGS,
     "video loss",
     "alarm input",
     "disk alarm",

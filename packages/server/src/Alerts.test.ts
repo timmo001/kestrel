@@ -35,10 +35,13 @@ const alertFor = (overrides: Partial<CameraEvent> = {}) => {
   return alertOf(found, start.value, "Front Door", "2026-12-04T14:04:02Z");
 };
 
-test("only a start of a camera's motion, PIR or detection alerts", () => {
+test("only a start of a camera's motion, PIR or detection alerts, or a parcel", () => {
   expect(Option.isSome(startOf(event()))).toBe(true);
   expect(Option.isNone(startOf(event({ active: false })))).toBe(true);
   expect(Option.isNone(startOf(event({ active: null })))).toBe(true);
+  expect(Option.isSome(startOf(event({ kind: "parcel", active: null })))).toBe(
+    true,
+  );
   expect(Option.isNone(startOf(event({ camera: null })))).toBe(true);
   expect(Option.isNone(startOf(event({ kind: "video loss" })))).toBe(true);
 });

@@ -340,6 +340,7 @@ export const sightKinds = [
   "person",
   "vehicle",
   "animal",
+  "parcel",
 ] as const satisfies ReadonlyArray<EventKind>;
 
 export type SightKind = (typeof sightKinds)[number];
@@ -354,6 +355,7 @@ export const eventTones: Record<SightKind, string> = {
   person: "danger",
   vehicle: "info",
   animal: "success",
+  parcel: "accent",
 };
 
 /** Chips for a row's reasons, which the row keeps as one comma-separated value. */

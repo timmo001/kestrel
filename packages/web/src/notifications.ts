@@ -60,10 +60,16 @@ const kindNames: Record<AlertKind, string> = {
   person: "People",
   vehicle: "Vehicles",
   animal: "Animals",
+  parcel: "Parcels",
 };
 
 /** The kinds Kestrel's detector finds, which carry a zone and can be limited to one. */
-const detectedKinds: ReadonlyArray<AlertKind> = ["person", "vehicle", "animal"];
+const detectedKinds: ReadonlyArray<AlertKind> = [
+  "person",
+  "vehicle",
+  "animal",
+  "parcel",
+];
 
 const listFormat = new Intl.ListFormat(undefined, { type: "conjunction" });
 

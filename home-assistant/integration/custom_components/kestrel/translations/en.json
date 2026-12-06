@@ -138,7 +138,8 @@
               "pir": "PIR",
               "person": "Person",
               "vehicle": "Vehicle",
-              "animal": "Animal"
+              "animal": "Animal",
+              "parcel": "Parcel"
             }
           },
           "camera": {

@@ -1,6 +1,6 @@
 /**
  * The Detection panel on the Settings page: for each camera with live
- * video, whether Kestrel looks for people, vehicles and animals on it, which
+ * video, whether Kestrel looks for people, vehicles, animals and parcels on it, which
  * of its streams it reads, and the masks and zones drawn over a picture from
  * that stream. A mask is left out of what's watched for motion, such as a
  * road or a tree, and a zone names where something was found, such as Drive.
@@ -30,6 +30,7 @@ const labelNames: Record<DetectionLabel, string> = {
   person: "People",
   vehicle: "Vehicles",
   animal: "Animals",
+  parcel: "Parcels",
 };
 
 /** A camera's detection when it's first turned on: the small stream, everything, nowhere left out. */

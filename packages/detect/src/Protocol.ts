@@ -29,7 +29,8 @@ export interface WatchedCamera {
   readonly camera: string;
   /** The stream to read, such as go2rtc's RTSP address on this machine. */
   readonly stream: string;
-  readonly labels: ReadonlyArray<Label>;
+  /** What to report, with `parcel` for a second look at each person who comes close. */
+  readonly labels: ReadonlyArray<Label | "parcel">;
   /** Left out of what's watched, for motion and for what's found. */
   readonly masks: ReadonlyArray<Area>;
   readonly zones: ReadonlyArray<Zone>;

@@ -1,6 +1,7 @@
 /**
  * What each device is alerted to, and sending it: a camera's motion, PIR or
- * what Kestrel's detector found as it starts, and what needs you, such as a
+ * what Kestrel's detector found as it starts, a parcel as it's left, and
+ * what needs you, such as a
  * lost connection. Each device keeps its own rules, by the push client id its
  * browser or app keeps, in `alerts.json` in the state folder; a device with
  * none takes the default ones, and can limit a camera's people, vehicles or
@@ -150,15 +151,22 @@ const titles = {
   person: "Person",
   vehicle: "Vehicle",
   animal: "Animal",
+  parcel: "Parcel",
 } as const satisfies { readonly [Kind in AlertKind]: string };
 
-/** The camera and kind of an event that alerts as it starts; none for an end, or a kind that doesn't alert. */
+/**
+ * The camera and kind of an event that alerts as it starts, or as it's seen
+ * for a parcel, which neither starts nor ends; none for an end, or a kind
+ * that doesn't alert.
+ */
 export const startOf = (
   event: CameraEvent,
 ): Option.Option<{ readonly camera: CameraId; readonly kind: AlertKind }> => {
-  const { camera, kind } = event;
+  const { camera, kind, active } = event;
 
-  return camera === null || event.active !== true || !isAlertKind(kind)
+  const starts = active === true || (active === null && kind === "parcel");
+
+  return camera === null || !starts || !isAlertKind(kind)
     ? Option.none()
     : Option.some({ camera, kind });
 };
@@ -203,6 +211,7 @@ const tones = {
   person: "danger",
   vehicle: "info",
   animal: "success",
+  parcel: "accent",
   attention: "warning",
 } as const;
 

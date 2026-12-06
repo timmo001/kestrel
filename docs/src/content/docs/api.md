@@ -98,7 +98,10 @@ its kind (such as `motion`, `PIR`, or a camera's own `person`, `vehicle` or
 `animal` detection), whether it started or ended, the
 source's own time for it, and when the server received it. What Kestrel's
 own detector found has `by` set to `kestrel`, with `score`, how sure it was
-from 0 to 1, and `zone`, the zone it was first seen in, where there is one.
+from 0 to 1, and `zone`, the zone it's in, where there is one; something
+that walks into another zone starts again there. A `parcel` is something a
+person carried up and left without, from Kestrel's detector, and neither
+starts nor ends: it comes once, as they leave.
 The server keeps
 them for 30 days, up to 50 MB in all, filed by the day they happened, and
 they go in backups.
@@ -382,7 +385,7 @@ browser can save the backup without holding it in memory, and works once.
 The server sends alerts to each device by the rules that device saved, in
 the Notifications panel on its Settings page: what needs you from
 `/api/attention`, once as each starts, and each camera's kinds of event. By
-default those are PIR, people, vehicles and animals, with motion off. A
+default those are PIR, people, vehicles, animals and parcels, with motion off. A
 camera sends each kind at most once every five minutes from each of its
 zones, so a car on the road doesn't hold back one on the drive. An alert's
 title is like `Person at Front Door`, its body names the zone, such as `In

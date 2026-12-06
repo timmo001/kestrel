@@ -1,4 +1,4 @@
-"""Event entities for automations: one per camera, fired as each detection starts, and one per source for its other events, such as video loss or a disk alarm."""
+"""Event entities for automations: one per camera, fired as each detection starts and as a parcel is left, and one per source for its other events, such as video loss or a disk alarm."""
 
 from typing import override
 
@@ -6,7 +6,14 @@ from homeassistant.components.event import EventDeviceClass, EventEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from kestrelconnector import DETECTIONS, EVENT_KINDS, Camera, CameraEvent, SourceInfo
+from kestrelconnector import (
+    DETECTIONS,
+    EVENT_KINDS,
+    SIGHTINGS,
+    Camera,
+    CameraEvent,
+    SourceInfo,
+)
 
 from . import KestrelConfigEntry
 from .coordinator import KestrelCoordinator
@@ -21,8 +28,11 @@ from .entity import (
 
 PARALLEL_UPDATES = 0
 
-ALERTS = [kind for kind in EVENT_KINDS if kind not in DETECTIONS]
-"""The kinds a source's alert entity fires: everything but detections."""
+SEEN = (*DETECTIONS, *SIGHTINGS)
+"""The kinds a camera's detection entity fires: what it saw start, and what it saw once."""
+
+ALERTS = [kind for kind in EVENT_KINDS if kind not in SEEN]
+"""The kinds a source's alert entity fires: everything else."""
 
 
 def _event_type(kind: str) -> str:
@@ -98,7 +108,7 @@ class _LiveEvent(KestrelEntity[KestrelCoordinator], EventEntity):
 
 
 class DetectionEvent(KestrelCameraEntity[KestrelCoordinator], _LiveEvent):
-    """What a camera has seen start: motion, PIR, a person, a vehicle or an animal."""
+    """What a camera has seen start, motion, PIR, a person, a vehicle or an animal, or a parcel left."""
 
     _attr_device_class = EventDeviceClass.MOTION
     _attr_translation_key = "detection"
@@ -109,11 +119,11 @@ class DetectionEvent(KestrelCameraEntity[KestrelCoordinator], _LiveEvent):
         """Follow a camera's detections."""
         super().__init__(coordinator, coordinator, camera, "detection")
         self._detections = detections
-        self._attr_event_types = [_event_type(kind) for kind in DETECTIONS]
+        self._attr_event_types = [_event_type(kind) for kind in SEEN]
 
     @override
     def _matches(self, event: CameraEvent) -> bool:
-        return event.camera == self.camera_id and event.kind in DETECTIONS
+        return event.camera == self.camera_id and event.kind in SEEN
 
 
 class AlertEvent(KestrelSourceEntity[KestrelCoordinator], _LiveEvent):
