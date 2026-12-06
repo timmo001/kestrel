@@ -1,9 +1,5 @@
-Smoother starts and stops for the server.
+Detection follows people into the zone they walk to.
 
-## Server
+## Detection
 
-- go2rtc waits up to 8 seconds, the first time, for sources that are still connecting, so it starts with every camera's streams. It used to start with the sources ready so far and start again about 5 seconds later, cutting off recording, Live and detection, and logging a few 404s for the camera that was late.
-
-## Linux packages
-
-- Stopping the server through systemd counts as a clean stop. The server exits with 130 when it's interrupted, which systemd took as a failure, so each stop or restart was logged as failed.
+- Someone Kestrel's detector finds is reported again when they walk into another zone, such as up the drive to the door. It used to keep the zone they were in when it first found them, so a visitor who came up the drive read as Drive the whole time, and an alert limited to the door never came. Their feet have to stay in the new zone for a few pictures, so someone standing on a zone's edge isn't reported back and forth, and the end of the sighting carries the last zone they were in.
