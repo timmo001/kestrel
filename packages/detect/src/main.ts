@@ -4,8 +4,9 @@
  * pictures a second, scaled to fit the model; Kestrel's own motion, outside
  * the masks, or the source's, sent by the server, has it look for 10
  * seconds; and while it looks, YOLOX-Tiny runs on OpenVINO, on the GPU where
- * there is one. What it finds is tracked and reported as it starts and ends,
- * a JSON line each on stdout (see `Protocol.ts`).
+ * there is one. What it finds is tracked and reported as it starts, as it
+ * walks into another zone and as it ends, a JSON line each on stdout (see
+ * `Protocol.ts`).
  *
  *     node main.ts --runtime <OpenVINO's folder> --model yolox_tiny.onnx \
  *       --ffmpeg ffmpeg [--device GPU]
@@ -21,10 +22,11 @@ import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import type { NodeAddon } from "openvino-node";
-import { insideAny, zoneOf } from "./Areas.ts";
+import { insideAny } from "./Areas.ts";
 import { pictureReader, type Picture } from "./Frames.ts";
 import { motionWatcher } from "./Motion.ts";
 import type {
+  Box,
   Incoming,
   Label,
   Outgoing,
@@ -33,6 +35,7 @@ import type {
 } from "./Protocol.ts";
 import { tracker, type TrackChange } from "./Tracker.ts";
 import * as Yolox from "./Yolox.ts";
+import { zoneFollower } from "./Zones.ts";
 
 const { values: options } = parseArgs({
   options: {
@@ -108,8 +111,7 @@ interface Watching {
   readonly labels: ReadonlySet<Label>;
   readonly motion: (picture: Picture) => boolean;
   readonly tracks: ReturnType<typeof tracker>;
-  /** Each started track's zone, by its id. */
-  readonly zones: Map<number, string | null>;
+  readonly zones: ReturnType<typeof zoneFollower>;
   ffmpeg: ChildProcess | null;
   stopped: boolean;
   wait: number;
@@ -120,26 +122,36 @@ interface Watching {
 
 const watching = new Map<string, Watching>();
 
-const report = (camera: Watching, change: TrackChange) => {
-  const [left, , right, bottom] = change.box;
-  const feet: Point = [(left + right) / 2, bottom];
+const feetOf = ([left, , right, bottom]: Box): Point => [
+  (left + right) / 2,
+  bottom,
+];
 
-  if (change.active) {
-    camera.zones.set(change.id, zoneOf(feet, camera.config.zones));
-  }
-
+const sendFound = (
+  camera: Watching,
+  change: TrackChange,
+  zone: string | null,
+) => {
   send({
     type: "found",
     camera: camera.config.camera,
     id: change.id,
     label: change.label,
-    zone: camera.zones.get(change.id) ?? null,
+    zone,
     box: change.box,
     score: Math.round(change.score * 100) / 100,
     active: change.active,
   });
+};
 
-  if (!change.active) camera.zones.delete(change.id);
+const report = (camera: Watching, change: TrackChange) => {
+  sendFound(
+    camera,
+    change,
+    change.active
+      ? camera.zones.start(change.id, feetOf(change.box))
+      : camera.zones.end(change.id),
+  );
 };
 
 let busy = false;
@@ -186,6 +198,13 @@ const infer = async () => {
       );
 
       for (const change of camera.tracks.update(found)) report(camera, change);
+
+      // Started again in a zone it's walked into, such as up the drive to the door
+      for (const track of camera.tracks.started()) {
+        const zone = camera.zones.move(track.id, feetOf(track.box));
+
+        if (zone !== undefined) sendFound(camera, track, zone);
+      }
     }
   } finally {
     busy = false;
@@ -314,7 +333,7 @@ const watch = (cameras: ReadonlyArray<WatchedCamera>) => {
       labels: new Set(config.labels),
       motion: motionWatcher(config.masks),
       tracks: tracker(nextId),
-      zones: new Map(),
+      zones: zoneFollower(config.zones),
       ffmpeg: null,
       stopped: false,
       wait: firstWait,

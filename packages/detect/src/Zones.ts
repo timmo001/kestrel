@@ -1,0 +1,72 @@
+/**
+ * Which zone each of a camera's tracks is in as it moves, so someone who
+ * walks up the drive to the door is reported at the door too, not only on
+ * the drive where they were first found. A track moves into another zone
+ * once its feet have stayed there for a few pictures, so feet on a zone's
+ * edge don't flip it back and forth, and one that leaves every zone keeps
+ * the last.
+ *
+ * @module
+ */
+import { zoneOf } from "./Areas.ts";
+import type { Point, Zone } from "./Protocol.ts";
+
+/** Pictures a track's feet stay in another zone before it moves there. */
+const heldFor = 3;
+
+interface Followed {
+  zone: string | null;
+  /** The zone its feet are in now, while it isn't the track's own, and for how many pictures. */
+  next: string | null;
+  held: number;
+}
+
+/** Follows the zones of one camera's tracks, by their ids. */
+export const zoneFollower = (zones: ReadonlyArray<Zone>) => {
+  const followed = new Map<number, Followed>();
+
+  return {
+    /** A track starting, with its feet: the zone it's in. */
+    start: (id: number, feet: Point) => {
+      const zone = zoneOf(feet, zones);
+
+      followed.set(id, { zone, next: null, held: 0 });
+
+      return zone;
+    },
+    /** A started track's feet in this picture: the zone it's moved into, if it has. */
+    move: (id: number, feet: Point): string | undefined => {
+      const track = followed.get(id);
+
+      if (track === undefined) return undefined;
+
+      const zone = zoneOf(feet, zones);
+
+      if (zone === null || zone === track.zone) {
+        track.next = null;
+        track.held = 0;
+
+        return undefined;
+      }
+
+      track.held = zone === track.next ? track.held + 1 : 1;
+      track.next = zone;
+
+      if (track.held < heldFor) return undefined;
+
+      track.zone = zone;
+      track.next = null;
+      track.held = 0;
+
+      return zone;
+    },
+    /** A track ending: the last zone it was in. */
+    end: (id: number) => {
+      const zone = followed.get(id)?.zone ?? null;
+
+      followed.delete(id);
+
+      return zone;
+    },
+  };
+};

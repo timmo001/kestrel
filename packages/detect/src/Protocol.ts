@@ -58,14 +58,15 @@ export interface ReadyMessage {
 /**
  * To the server: something was found, or has gone. The same `id` starts and
  * ends it; one that stops moving for a while ends too, such as a car that
- * parks.
+ * parks. One that walks into another zone starts again there, with the same
+ * `id`, before it ends.
  */
 export interface FoundMessage {
   readonly type: "found";
   readonly camera: string;
   readonly id: number;
   readonly label: Label;
-  /** The zone it was in when it was first found, or null when none holds it. */
+  /** The zone it's in, or the last one it was in, or null when none has held it. */
   readonly zone: string | null;
   readonly box: Box;
   readonly score: number;

@@ -198,6 +198,11 @@ export const tracker = (nextId: () => number) => {
 
       return changes;
     },
+    /** The tracks that have started and not ended, as they are now. */
+    started: (): Array<TrackChange> =>
+      tracks
+        .filter((track) => track.started)
+        .map((track) => ({ ...ended(track), active: true })),
     /**
      * Ends every track, such as when the camera stops looking, remembering
      * where each one is, so it isn't new when the camera looks again.
