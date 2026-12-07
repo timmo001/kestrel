@@ -199,6 +199,10 @@ const roomFor = (
 const sum = (files: ReadonlyArray<Nvr.StoredFile>) =>
   files.reduce((total, file) => total + file.bytes, 0);
 
+/** A recording by its camera and start. */
+const keyOf = (want: Wanted) =>
+  `${want.recording.camera}@${want.recording.begin}`;
+
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const sources = yield* Sources;
@@ -225,6 +229,13 @@ export const layer = Layer.effectDiscard(
 
     /** What the job says while it works, kept for after a wait. */
     const doing = yield* Ref.make("Looking at what sources have");
+
+    /**
+     * Recordings a source lists but has nothing in, such as a recorder's
+     * clip whose video was recorded over, by camera and start. Each is tried
+     * once a run, rather than again on every look.
+     */
+    const empty = new Set<string>();
 
     const working = (detail: string) =>
       Ref.set(doing, detail).pipe(
@@ -277,24 +288,18 @@ export const layer = Layer.effectDiscard(
       const newestFirst = (a: Wanted, b: Wanted) =>
         b.recording.begin.localeCompare(a.recording.begin);
 
+      const all = found.flat().filter((want) => !empty.has(keyOf(want)));
+
       const queue = [
-        ...found
-          .flat()
-          .filter((want) => !want.continuous)
-          .toSorted(newestFirst),
-        ...found
-          .flat()
-          .filter((want) => want.continuous)
-          .toSorted(newestFirst),
+        ...all.filter((want) => !want.continuous).toSorted(newestFirst),
+        ...all.filter((want) => want.continuous).toSorted(newestFirst),
       ];
 
       const bySource = new Map<string, CopySource>(
-        found
-          .flat()
-          .map((want) => [
-            want.source.id,
-            { source: want.source.id, copied: 0, left: 0, bytes: 0 },
-          ]),
+        all.map((want) => [
+          want.source.id,
+          { source: want.source.id, copied: 0, left: 0, bytes: 0 },
+        ]),
       );
 
       for (const want of queue) {
@@ -423,6 +428,16 @@ export const layer = Layer.effectDiscard(
               yield* Ref.set(stored, yield* Nvr.stored(folder));
             }
           }).pipe(
+            Effect.catchTag("NoRecordings", (error) =>
+              Effect.sync(() => empty.add(keyOf(want))).pipe(
+                Effect.andThen(
+                  failed(
+                    `${want.recording.camera} from ${want.recording.begin} can't be copied, so it's skipped until the server starts again: ${String(error)}`,
+                  ),
+                ),
+                Effect.andThen(tally(want, 0)),
+              ),
+            ),
             Effect.catch((error) =>
               failed(
                 `${want.recording.camera} from ${want.recording.begin} can't be copied: ${String(error)}`,
