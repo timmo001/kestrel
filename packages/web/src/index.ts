@@ -21,6 +21,7 @@ import {
   version,
   type Attention,
   type Camera,
+  type CameraEvent,
   type SourceInfo,
 } from "@timmo001/kestrel-core";
 import { connectPwa } from "@timmo001/groundwork-pwa/view";
@@ -40,6 +41,7 @@ import config from "../pwa.config.ts";
 import { aboutPanel } from "./about.ts";
 import { backupsPanel } from "./backups.ts";
 import { call, listenForEvents, onMismatched, onUnpaired } from "./api.ts";
+import { commandBar } from "./command-bar.ts";
 import {
   forgetCameras,
   keptCameras,
@@ -112,6 +114,28 @@ if (themePicker !== null) {
   on(themePicker, "theme", (event) => theme.setTheme(event.detail.id));
 }
 
+// The command bar in the app bar, on Cmd+K or Ctrl+K: every page, camera,
+// source, day of recordings and recent event, and the theme
+const commands = commandBar({
+  setTheme: (id) => theme.setTheme(id),
+  setMode: (mode) => {
+    if (isThemeMode(mode)) theme.setMode(mode);
+  },
+});
+
+commands.update({ themes });
+
+/** The newest motion and PIR events, for the command bar. */
+let recentEvents: ReadonlyArray<CameraEvent> = [];
+
+const keepEvents = (more: ReadonlyArray<CameraEvent>) => {
+  recentEvents = [
+    ...more.filter((event) => event.kind === "motion" || event.kind === "PIR"),
+    ...recentEvents,
+  ].slice(0, 50);
+  commands.update({ events: recentEvents });
+};
+
 const pwa = connectPwa(config);
 
 const install = installOffer(pwa);
@@ -153,6 +177,8 @@ const onTiles = (item: Attention) =>
   (cameras ?? []).some((camera) => camera.source === item.source);
 
 const showAttention = (all: ReadonlyArray<Attention>) => {
+  commands.update({ attention: all });
+
   const items = all.filter((item) => !isStorageNote(item) && !onTiles(item));
 
   live.showProblems(
@@ -260,6 +286,7 @@ const reloadCameras = async () => {
   const known = await loadCameras().catch(() => cameras ?? []);
 
   cameras = known;
+  commands.update({ cameras: known });
   recordings.start(today, recordedCameras(known));
 
   const list = await showConnection();
@@ -345,6 +372,8 @@ const showSources = async (list: ReadonlyArray<SourceInfo>) => {
   const clock = await sources.show(list, attention);
 
   today = clock?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
+
+  commands.update({ sources: list, today });
 };
 
 // Pages: one shown at a time, from the router's current location, so each
@@ -416,6 +445,14 @@ const showPage = (location: Location) => {
   if (location.name === "live") live.open(location.search);
 
   if (location.name === "embed") live.open({ ...location.search, embed: true });
+
+  commands.update({
+    page,
+    camera:
+      location.name === "live" || location.name === "recordings"
+        ? location.search.camera
+        : undefined,
+  });
 
   if (page === left) return;
 
@@ -513,6 +550,8 @@ const linkIcon = 20 + 6;
 const fitNav = () => {
   if (appBar === null || brand === null) return;
 
+  const commandButton = document.querySelector("gw-command-button");
+
   // The text keeps its width whether the link is in the bar or the menu
   const links = navLinks.reduce(
     (total, link) =>
@@ -527,6 +566,8 @@ const fitNav = () => {
     brand.getBoundingClientRect().width +
       links +
       barExtras +
+      (commandButton?.getBoundingClientRect().width ?? 0) +
+      12 +
       (appBar.hasAttribute("data-ha-sidebar") ? sidebarButton : 0),
   );
 };
@@ -623,16 +664,21 @@ const start = async () => {
   const recorded = recordedCameras(known);
 
   cameras = known;
+  commands.update({ cameras: known });
 
   // One stream of events for every page, opened before the newest are asked
   // for so none falls between
   listenForEvents((event) => {
     live.showEvent(event);
     events.showEvent(event);
+    keepEvents([event]);
   });
 
   void call((api) => api.events.recent({ query: {} }))
-    .then((recent) => live.showEvents(recent))
+    .then((recent) => {
+      live.showEvents(recent);
+      keepEvents(recent);
+    })
     .catch(() => undefined);
 
   // Live doesn't wait on the sources' details, and starts its players again
@@ -656,6 +702,7 @@ const kept = keptCameras();
 
 if (kept !== undefined) {
   cameras = kept;
+  commands.update({ cameras: kept });
 
   if (showsLive(currentPage)) void live.show(kept);
 }
