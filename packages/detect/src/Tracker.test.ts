@@ -84,6 +84,44 @@ test("a parked car that drives off is reported", () => {
   expect(changes.map((change) => change.active)).toEqual([true]);
 });
 
+test("a parked car isn't reported as someone walks in front of it", () => {
+  const tracks = numbered();
+
+  // Whole, then its left and right halves hidden in turn, then whole again
+  const boxes: ReadonlyArray<Box> = [
+    ...Array.from({ length: 4 }, (): Box => [0.1, 0.5, 0.3, 0.7]),
+    ...Array.from({ length: 3 }, (): Box => [0.2, 0.5, 0.3, 0.7]),
+    ...Array.from({ length: 3 }, (): Box => [0.1, 0.5, 0.2, 0.7]),
+    ...Array.from({ length: 4 }, (): Box => [0.1, 0.5, 0.3, 0.7]),
+  ];
+
+  expect(boxes.flatMap((box) => tracks.update([car(box)]))).toEqual([]);
+});
+
+test("a parked car isn't new when the model finds only a sliver of it", () => {
+  const tracks = numbered();
+
+  for (let at = 0; at < 4; at++) tracks.update([car([0.1, 0.5, 0.3, 0.7])]);
+
+  // Too little of it to be the same box, then all of it as the person passes
+  const changes = [
+    ...Array.from({ length: 3 }, (): Box => [0.25, 0.5, 0.3, 0.7]),
+    ...Array.from({ length: 4 }, (): Box => [0.1, 0.5, 0.3, 0.7]),
+  ].flatMap((box) => tracks.update([car(box)]));
+
+  expect(changes).toEqual([]);
+});
+
+test("a car coming towards the camera is reported", () => {
+  const tracks = numbered();
+
+  const changes = [0.1, 0.12, 0.14, 0.16, 0.18].flatMap((grow) =>
+    tracks.update([car([0.4 - grow, 0.4 - grow, 0.6 + grow, 0.6 + grow])]),
+  );
+
+  expect(changes.map((change) => change.active)).toEqual([true]);
+});
+
 test("a parked car isn't reported, however long it's seen", () => {
   const tracks = numbered();
 

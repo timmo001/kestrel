@@ -2,11 +2,13 @@
  * Follows what the model finds on one camera from picture to picture, so a
  * person who walks up the drive is one event, not one a picture. A box
  * matches the track of its label it overlaps most. A track starts once it's
- * been seen in a few pictures and has moved, so one picture's mistake and a
- * parked car aren't reported, and ends once it's been missing for a while,
- * or when the camera stops looking. Where things sat still is remembered,
- * so a parked car the model loses for a moment, or sees again the next time
- * the camera looks, is measured from where it was, not started afresh.
+ * been seen in a few pictures and has moved out of where it was first seen,
+ * so one picture's mistake and a parked car aren't reported, even as
+ * someone walks in front of it, and ends once it's been missing for a
+ * while, or when the camera stops looking. Where things sat still is
+ * remembered, so a parked car the model loses for a moment, or sees again
+ * the next time the camera looks, is measured from where it was, not
+ * started afresh.
  *
  * @module
  */
@@ -35,7 +37,10 @@ export interface TrackChange {
 interface Track {
   readonly id: number;
   readonly label: Label;
-  /** Where it was first seen. */
+  /**
+   * Where it was first seen, taken out to where it sat still before when
+   * that holds it, such as a parked car first seen half hidden.
+   */
   readonly first: Box;
   box: Box;
   score: number;
@@ -45,28 +50,48 @@ interface Track {
 }
 
 /**
- * How far a box's middle moves to count as moving: a share of its size, but
- * never less than a share of the picture, as a small, distant box's edges
- * shift that much as parked cars hide each other or someone walks past.
+ * How much of a box has to lie outside where it was first seen to count as
+ * moving. A parked car that someone walks in front of only shrinks inside
+ * its own outline, and one whose edges jitter barely leaves it, while one
+ * driving off, arriving or coming closer soon does. One going straight away
+ * from the camera shrinks inside it too, so isn't reported until it turns.
  */
-const movedBy = 0.25;
-const movedAtLeast = 0.03;
+const outsideBy = 0.25;
 
-/** How much it grows or shrinks, as it also moves, to count as coming or going. */
-const resizedBy = 1.5;
+/** How far round where it was first seen still counts as there: a share of its size, but never less than a share of the picture, as a small, distant box's edges shift that much. */
+const slackBy = 0.1;
+const slackAtLeast = 0.02;
 
 /** How much a box overlaps where something sat still to be it again. */
 const stillAt = 0.5;
 
+/** How much of a new box has to lie inside where something sat still to be part of it, such as a parked car half hidden. */
+const insideAt = 0.7;
+
 /** How many places where things sat still each camera remembers. */
 const stillKept = 50;
 
-const middle = (box: Box): readonly [number, number] => [
-  (box[0] + box[2]) / 2,
-  (box[1] + box[3]) / 2,
-];
+const area = (box: Box) =>
+  Math.max(0, box[2] - box[0]) * Math.max(0, box[3] - box[1]);
 
-const area = (box: Box) => (box[2] - box[0]) * (box[3] - box[1]);
+const overlap = (a: Box, b: Box) =>
+  area([
+    Math.max(a[0], b[0]),
+    Math.max(a[1], b[1]),
+    Math.min(a[2], b[2]),
+    Math.min(a[3], b[3]),
+  ]);
+
+/** How much of `box` lies inside `around`. */
+const inside = (box: Box, around: Box) =>
+  overlap(box, around) / Math.max(area(box), Number.EPSILON);
+
+const union = (a: Box, b: Box): Box => [
+  Math.min(a[0], b[0]),
+  Math.min(a[1], b[1]),
+  Math.max(a[2], b[2]),
+  Math.max(a[3], b[3]),
+];
 
 /**
  * Whether a track has moved since it was first seen, so a car parked on
@@ -74,22 +99,21 @@ const area = (box: Box) => (box[2] - box[0]) * (box[3] - box[1]);
  * it, but one arriving or leaving is.
  */
 const hasMoved = (track: Track) => {
-  const [x1, y1] = middle(track.first);
-  const [x2, y2] = middle(track.box);
+  const { first } = track;
 
-  const reach = Math.max(
-    track.first[2] - track.first[0],
-    track.first[3] - track.first[1],
+  const slack = Math.max(
+    Math.max(first[2] - first[0], first[3] - first[1]) * slackBy,
+    slackAtLeast,
   );
 
-  const needed = Math.max(reach * movedBy, movedAtLeast);
-  const moved = Math.hypot(x2 - x1, y2 - y1);
-  const growth = area(track.box) / Math.max(area(track.first), Number.EPSILON);
+  const around: Box = [
+    first[0] - slack,
+    first[1] - slack,
+    first[2] + slack,
+    first[3] + slack,
+  ];
 
-  return (
-    moved > needed ||
-    ((growth > resizedBy || growth < 1 / resizedBy) && moved > needed / 2)
-  );
+  return 1 - inside(track.box, around) > outsideBy;
 };
 
 /** A tracker for one camera, numbering tracks from `nextId`. */
@@ -108,12 +132,32 @@ export const tracker = (nextId: () => number) => {
     ].slice(-stillKept);
   };
 
-  /** Where a new find was first seen: where it sat still before, if it's there again. */
-  const firstOf = (found: Found) =>
-    still.find(
+  /**
+   * Where a new find was first seen: taken out to where something of its
+   * label sits still, before or now, when it's there again or mostly inside
+   * it, such as part of a parked car the model finds as someone hides the
+   * rest.
+   */
+  const firstOf = (found: Found) => {
+    const places = [
+      ...still,
+      ...tracks
+        .filter((track) => !track.started)
+        .map((track) => ({
+          label: track.label,
+          box: track.first,
+        })),
+    ];
+
+    const place = places.find(
       (each) =>
-        each.label === found.label && iou(each.box, found.box) >= stillAt,
-    )?.box ?? found.box;
+        each.label === found.label &&
+        (iou(each.box, found.box) >= stillAt ||
+          inside(found.box, each.box) >= insideAt),
+    );
+
+    return place === undefined ? found.box : union(place.box, found.box);
+  };
 
   const ended = (track: Track): TrackChange => ({
     id: track.id,
@@ -190,7 +234,7 @@ export const tracker = (nextId: () => number) => {
           changes.push(ended(track));
         } else {
           // Missed for a moment, as a parked car can be
-          remember(track.label, track.first);
+          remember(track.label, union(track.first, track.box));
         }
       }
 
@@ -211,7 +255,10 @@ export const tracker = (nextId: () => number) => {
       const changes = tracks.filter((track) => track.started).map(ended);
 
       for (const track of tracks) {
-        remember(track.label, track.started ? track.box : track.first);
+        remember(
+          track.label,
+          track.started ? track.box : union(track.first, track.box),
+        );
       }
 
       tracks = [];
