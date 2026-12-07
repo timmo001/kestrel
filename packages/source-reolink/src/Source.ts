@@ -1741,7 +1741,12 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
     Effect.mapError(() => unavailable("can't be reached from this machine")),
   );
 
-  /** What the camera is given to find this machine: its DNS name where the network has one, or else its address. */
+  /**
+   * This machine's address, and the DNS name for it where there is one, or
+   * else the address again. The name may be one only this machine knows,
+   * such as systemd-resolved makes up for its own host name, so the camera
+   * is only left with it once its own test finds Kestrel by it.
+   */
   const ownHost = ownAddress.pipe(
     Effect.flatMap((address) =>
       nameOf(address).pipe(
@@ -1781,16 +1786,15 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
         };
       }
 
-      const { host } = yield* ownHost;
+      const own = yield* ownHost;
 
-      const param = pointedAt({
-        host,
-        port: target.port,
-        user: target.user,
-        password: Redacted.value(target.password),
-      });
-
-      yield* set("SetFtp", param);
+      const at = (host: string) =>
+        pointedAt({
+          host,
+          port: target.port,
+          user: target.user,
+          password: Redacted.value(target.password),
+        });
 
       // Older firmware answers TestFtp without trying, so it's only asked where it says it can
       const testable = yield* call([
@@ -1801,27 +1805,46 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
         Effect.orElseSucceed(() => false),
       );
 
+      // Only the camera can say whether it finds this machine by name, so one that can't test is given the address
       if (!testable) {
+        yield* set("SetFtp", at(own.address));
+
         return {
           on: true,
           tested: null,
-          message: `${name} sends its clips to Kestrel at ${host} now. It has no test of its own, so its first clip shows it works.`,
+          message: `${name} sends its clips to Kestrel at ${own.address} now. It has no test of its own, so its first clip shows it works.`,
         };
       }
 
-      const test = (yield* call([command("TestFtp", param)]))[0];
+      // The name first, so it follows this machine to a new address, then the address where the camera can't find the name
+      const hosts =
+        own.host === own.address ? [own.address] : [own.host, own.address];
 
-      return test?.code === 0
-        ? {
+      let detail: string | undefined;
+
+      for (const host of hosts) {
+        const param = at(host);
+
+        yield* set("SetFtp", param);
+
+        const test = (yield* call([command("TestFtp", param)]))[0];
+
+        if (test?.code === 0) {
+          return {
             on: true,
             tested: true,
             message: `${name} reached Kestrel at ${host}`,
-          }
-        : {
-            on: true,
-            tested: false,
-            message: `${name} couldn't reach Kestrel at ${host}${test?.error?.detail === undefined ? "" : `: ${test.error.detail}`}`,
           };
+        }
+
+        detail = test?.error?.detail;
+      }
+
+      return {
+        on: true,
+        tested: false,
+        message: `${name} couldn't reach Kestrel at ${hosts.join(" or ")}${detail === undefined ? "" : `: ${detail}`}`,
+      };
     }),
     clip: (path) =>
       opened.pipe(

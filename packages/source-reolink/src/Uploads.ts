@@ -115,10 +115,11 @@ export const addressToward = (host: string) =>
   });
 
 /**
- * The network's DNS name for `address`, such as `homeassistant`, so a
- * camera finds this machine by name after its address changes; `null` where
- * there's none. It isn't looked up again forwards, since in a container
- * that can give an address only the container has.
+ * A DNS name for `address`, such as `homeassistant`, so a camera finds this
+ * machine by name after its address changes; `null` where there's none.
+ * It isn't looked up again forwards, since in a container that can give an
+ * address only the container has, and it may still be one only this
+ * machine knows, so the camera's own test decides whether it's kept.
  */
 export const nameOf = (address: string) =>
   Effect.tryPromise(() => reverse(address)).pipe(
