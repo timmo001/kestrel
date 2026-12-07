@@ -1,14 +1,9 @@
-Quieter detection and copying, from the first weekend of running detection.
+Reolink cameras that send clips to Kestrel now get an FTP server they can actually find, and the bundled yt-dlp is up to date.
 
-## Detection
+## Reolink
 
-- Parked cars no longer count as arriving when someone walks in front of them. Something now counts as moving only once its box reaches outside where it was first seen, or outside where something already sat still. A car partly hidden by a passer-by only shrinks inside its own outline. Over the weekend the front door reported about 100 of these a day, none in its zones.
-- A car heading straight away from the camera shrinks inside its outline too, so it's reported once it turns, rather than straight away.
+- Turning on **Send clips to Kestrel** no longer gives a camera a host name only the server knows. On a server using systemd-resolved, such as Arch, the server's own DNS made up a name for itself that the camera couldn't look up, so nothing arrived while uploads still read as on. Now a camera with its own FTP test is given the name first, and the address if it can't reach Kestrel by the name. A camera without the test is given the address. Cameras already set up either way keep reading as on (timmo001/kestrel#37).
 
-## Fixes
+## Web streams
 
-- A recording a source lists but has nothing in, such as one the recorder has recorded over, is tried once a run instead of on every copy pass. One such Swann recording was retried 218 times over the weekend.
-
-## Updates
-
-- Effect, and svgpath 2.7.0.
+- The bundled yt-dlp is now 2026.12.06.
