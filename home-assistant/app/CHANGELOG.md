@@ -1,15 +1,14 @@
-Kestrel's detector can now tell you a parcel was left.
+Quieter detection and copying, from the first weekend of running detection.
 
 ## Detection
 
-- **Parcels.** Turn on Parcels for a camera in Settings, beside people, vehicles and animals. Kestrel then takes a second look at each person who comes close, asking a small image model (SigLIP, Apache 2.0) whether they're carrying something. Someone who carried something up and leaves without it, such as a courier handing over a box or a takeaway, is reported as a `parcel` as they go, with the zone they carried it surest in. It works at night in infrared too.
-- The second look runs on the CPU, as Intel's integrated graphics ran it slower. Its model, about 190 MB, downloads with the detector's others the first time detection runs. It only loads once a camera has Parcels on, and then adds about 1 GB to the detector's memory.
-- Parcels follows the people it finds even on a camera with People off, without reporting them.
+- Parked cars no longer count as arriving when someone walks in front of them. Something now counts as moving only once its box reaches outside where it was first seen, or outside where something already sat still. A car partly hidden by a passer-by only shrinks inside its own outline. Over the weekend the front door reported about 100 of these a day, none in its zones.
+- A car heading straight away from the camera shrinks inside its outline too, so it's reported once it turns, rather than straight away.
 
-## Alerts and events
+## Fixes
 
-- `parcel` is a new kind of event. It comes once rather than starting and ending, and alerts by default like people and vehicles, titled like `Parcel at Front Door` with the zone in the body. It shows on Live and the Recordings timeline, and can be limited to some zones in Notifications.
+- A recording a source lists but has nothing in, such as one the recorder has recorded over, is tried once a run instead of on every copy pass. One such Swann recording was retried 218 times over the weekend.
 
-## Home Assistant
+## Updates
 
-- A camera's Detection event entity fires a `parcel` event type. Being a one-off, it gets no on/off sensor.
+- Effect, and svgpath 2.7.0.
