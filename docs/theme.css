@@ -461,5 +461,37 @@
     --gw-shadow-m: 0 4px 12px rgb(0 0 0 / 0.24);
     --gw-shadow-l: 0 12px 32px rgb(0 0 0 / 0.36);
   }
+
+  @media (prefers-contrast: more) {
+    [data-gw-theme="kestrel"] {
+      --gw-color-text-secondary: oklch(43.2% 0.0058 261.66);
+      --gw-color-border-quiet: oklch(63.31% 0.0088 261.66);
+      --gw-color-border-normal: oklch(57.69% 0.0088 261.66);
+      --gw-color-border-loud: oklch(53.52% 0.0088 261.66);
+    }
+
+    [data-gw-theme="kestrel"][data-gw-mode="dark"] {
+      --gw-color-text-secondary: oklch(79.62% 0.0058 261.66);
+      --gw-color-border-quiet: oklch(57.3% 0.0146 261.66);
+      --gw-color-border-normal: oklch(62.71% 0.0146 261.66);
+      --gw-color-border-loud: oklch(67.34% 0.0146 261.66);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      [data-gw-theme="kestrel"]:not([data-gw-mode]) {
+        --gw-color-text-secondary: oklch(79.62% 0.0058 261.66);
+        --gw-color-border-quiet: oklch(57.3% 0.0146 261.66);
+        --gw-color-border-normal: oklch(62.71% 0.0146 261.66);
+        --gw-color-border-loud: oklch(67.34% 0.0146 261.66);
+      }
+    }
+
+    [data-gw-theme="kestrel"][data-gw-mode="darker"] {
+      --gw-color-text-secondary: oklch(78.04% 0.0058 261.66);
+      --gw-color-border-quiet: oklch(55.94% 0.0146 261.66);
+      --gw-color-border-normal: oklch(61.37% 0.0146 261.66);
+      --gw-color-border-loud: oklch(66.02% 0.0146 261.66);
+    }
+  }
 }
 /* kestrel.theme.json, rendered by scripts/theme.ts: end */
