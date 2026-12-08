@@ -5,6 +5,7 @@
   "categories": ["security_safety.cameras"],
   "codeowners": ["@timmo001"],
   "config_flow": true,
+  "connectivity": ["network"],
   "dependencies": ["http"],
   "documentation": "https://kestrel.timmo.dev/home-assistant",
   "integration_type": "hub",
