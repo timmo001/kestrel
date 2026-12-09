@@ -56,7 +56,7 @@ export const cooldown = Duration.minutes(5);
 /** How often what needs you is looked at for new alerts. */
 const checkEvery = Duration.seconds(15);
 
-/** How far before an event its link plays from, so the approach shows. */
+/** How far before an event its recording plays from, so the approach shows. */
 const leadIn = 5_000;
 
 /** One device's rules, with the paired device that saved them. */
@@ -171,7 +171,11 @@ export const startOf = (
     : Option.some({ camera, kind });
 };
 
-/** The alert for an event as it starts, on a camera named `name`. */
+/**
+ * The alert for an event as it starts, on a camera named `name`: it opens
+ * the camera on Live, as it's happening now, with its recording from just
+ * before the event a button away.
+ */
 export const alertOf = (
   event: CameraEvent,
   start: { readonly camera: CameraId; readonly kind: AlertKind },
@@ -185,7 +189,7 @@ export const alertOf = (
     leadIn,
   );
 
-  const query = new URLSearchParams({
+  const recording = new URLSearchParams({
     camera,
     date: time.slice(0, 10),
     at: time,
@@ -195,7 +199,8 @@ export const alertOf = (
     title: `${titles[kind]} at ${name}`,
     camera,
     kind,
-    link: `recordings?${query}`,
+    link: `./?${new URLSearchParams({ camera })}`,
+    recording: `recordings?${recording}`,
     tag: tagOf(camera, kind),
     at,
   };
@@ -215,7 +220,10 @@ const tones = {
   attention: "warning",
 } as const;
 
-/** What a push carries for an alert, which Groundwork's service worker shows as it is. */
+/**
+ * What a push carries for an alert, which Groundwork's service worker shows
+ * as it is: a camera's alert has Live and Recording buttons.
+ */
 export const payloadOf = (alert: Alert): PushPayload => {
   const payload = {
     title: alert.title,
@@ -226,7 +234,18 @@ export const payloadOf = (alert: Alert): PushPayload => {
     data: { kind: alert.kind, camera: alert.camera ?? "" },
   };
 
-  return alert.body === undefined ? payload : { ...payload, body: alert.body };
+  const withBody =
+    alert.body === undefined ? payload : { ...payload, body: alert.body };
+
+  return alert.recording === undefined
+    ? withBody
+    : {
+        ...withBody,
+        actions: [
+          { title: "Live", link: alert.link },
+          { title: "Recording", link: alert.recording },
+        ],
+      };
 };
 
 export class Alerts extends Context.Service<

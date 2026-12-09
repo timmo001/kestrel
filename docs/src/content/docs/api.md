@@ -389,7 +389,9 @@ default those are PIR, people, vehicles, animals and parcels, with motion off. A
 camera sends each kind at most once every five minutes from each of its
 zones, so a car on the road doesn't hold back one on the drive. An alert's
 title is like `Person at Front Door`, its body names the zone, such as `In
-Drive`, and it opens Recordings at the camera 5 seconds before the event.
+Drive`, and it opens the camera on Live. Its two buttons are Live, and
+Recording, which opens Recordings at the camera 5 seconds before the event,
+the alert's `recording`. Some browsers, such as Safari, show no buttons.
 
 | Endpoint                         | Does                                                                 |
 | -------------------------------- | -------------------------------------------------------------------- |

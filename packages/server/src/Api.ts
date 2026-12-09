@@ -713,8 +713,10 @@ export const Alert = Schema.Struct({
   kind: Schema.Union([AlertKind, Schema.Literal("attention")]),
   /** The zone what was found was in, for Kestrel's own detections. */
   zone: Schema.optionalKey(Schema.String),
-  /** The page it opens, relative to the app's root, such as Recordings at the camera and time. */
+  /** The page it opens, relative to the app's root, such as the camera on Live. */
   link: Schema.String,
+  /** A camera's recording, on Recordings at the camera from just before the event. */
+  recording: Schema.optionalKey(Schema.String),
   /** The same for each camera and kind, so a newer alert replaces the last. */
   tag: Schema.String,
   /** When the server sent it, as an ISO time. */

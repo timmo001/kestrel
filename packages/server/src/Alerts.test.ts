@@ -12,6 +12,7 @@ import {
   cooldown,
   cooldownKey,
   defaultRules,
+  payloadOf,
   startOf,
   wants,
 } from "./Alerts.ts";
@@ -46,7 +47,7 @@ test("only a start of a camera's motion, PIR or detection alerts, or a parcel", 
   expect(Option.isNone(startOf(event({ kind: "video loss" })))).toBe(true);
 });
 
-test("an alert names the camera and opens Recordings just before it", () => {
+test("an alert names the camera, opens it on Live and has its recording from just before it", () => {
   const alert = alertFor({ zone: "Drive" });
 
   expect(alert.title).toBe("Person at Front Door");
@@ -54,12 +55,23 @@ test("an alert names the camera and opens Recordings just before it", () => {
   expect(alert.zone).toBe("Drive");
   expect(alert.tag).toBe("reolink-front-door/1:person");
 
-  const link = new URL(alert.link, "http://kestrel/");
+  const live = new URL(alert.link, "http://kestrel/");
 
-  expect(link.pathname).toBe("/recordings");
-  expect(link.searchParams.get("camera")).toBe("reolink-front-door/1");
-  expect(link.searchParams.get("date")).toBe("2026-12-04");
-  expect(link.searchParams.get("at")).toBe("2026-12-04T14:03:56");
+  expect(live.pathname).toBe("/");
+  expect(live.searchParams.get("camera")).toBe("reolink-front-door/1");
+
+  const recording = new URL(alert.recording ?? "", "http://kestrel/");
+
+  expect(recording.pathname).toBe("/recordings");
+  expect(recording.searchParams.get("camera")).toBe("reolink-front-door/1");
+  expect(recording.searchParams.get("date")).toBe("2026-12-04");
+  expect(recording.searchParams.get("at")).toBe("2026-12-04T14:03:56");
+
+  // Live first, then the recording, as the notification's buttons
+  expect(payloadOf(alert).actions).toEqual([
+    { title: "Live", link: alert.link },
+    { title: "Recording", link: alert.recording ?? "" },
+  ]);
 });
 
 test("a camera alerts a kind once every five minutes in each zone", () => {
