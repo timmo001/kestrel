@@ -322,6 +322,20 @@ void androidApp.then((app) => {
 
   if (row !== null) row.description = app.address;
 
+  // The app icon's long-press shortcuts, the same pages the installed web
+  // app's manifest gives, at this server's address
+  void app.mobile
+    .setShortcuts(
+      (config.shortcuts ?? []).map(({ name, url: link }) => {
+        const url = new URL(link, document.baseURI);
+        const page = url.pathname.split("/").pop() ?? "";
+        const shortcut = { id: page, label: name, url: url.href };
+
+        return isPage(page) ? { ...shortcut, icon: pageIcons[page] } : shortcut;
+      }),
+    )
+    .catch(() => undefined);
+
   find("gw-button", "settings-android-change")?.addEventListener(
     "click",
     () => {
