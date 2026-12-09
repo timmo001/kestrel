@@ -69,10 +69,21 @@ test("an alert names the camera, opens it on Live and has its recording from jus
   expect(recording.searchParams.get("at")).toBe("2026-12-04T14:03:56");
 
   // Live first, then the recording, as the notification's buttons
-  expect(payloadOf(alert).actions).toEqual([
+  expect(payloadOf(alert, true).actions).toEqual([
     { title: "Live", link: alert.link },
     { title: "Recording", link: alert.recording ?? "" },
   ]);
+});
+
+test("a push says its kind and whether the device plays its sound, for the Android app's channels", () => {
+  const alert = alertFor();
+
+  expect(payloadOf(alert, true).data).toEqual({
+    kind: "person",
+    camera: "reolink-front-door/1",
+    sound: "true",
+  });
+  expect(payloadOf(alert, false).data?.["sound"]).toBe("false");
 });
 
 test("only someone at the door and a parcel play a sound until a device picks its own", () => {

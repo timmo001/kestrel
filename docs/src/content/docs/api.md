@@ -415,8 +415,11 @@ and a parcel do. Each alert on `/api/alerts/live` says in `sound` whether
 the asking device plays it. The sounds are the app's own, at
 `/sounds/<kind>.wav`, such as `/sounds/person.wav`.
 
-Browsers get them pushed. The server follows Groundwork's push contract,
-outside `/api`:
+Browsers and the [Android app](/running#android-app) get them pushed. Each
+push's `data` holds the alert's `kind`, its `camera`, and `sound`, `"true"`
+when the device it goes to plays the kind's sound, which the Android app
+reads to pick the kind's notification channel. The server follows
+Groundwork's push contract, outside `/api`:
 
 | Endpoint                     | Does                                                       |
 | ---------------------------- | ---------------------------------------------------------- |

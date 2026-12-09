@@ -231,16 +231,23 @@ const tones = {
 
 /**
  * What a push carries for an alert, which Groundwork's service worker shows
- * as it is: a camera's alert has Live and Recording buttons.
+ * as it is: a camera's alert has Live and Recording buttons. `sound` says
+ * whether the device it goes to plays the kind's sound, which the Android
+ * app reads to pick the kind's notification channel, since it plays the
+ * sound with the app closed.
  */
-export const payloadOf = (alert: Alert): PushPayload => {
+export const payloadOf = (alert: Alert, sound: boolean): PushPayload => {
   const payload = {
     title: alert.title,
     tone: tones[alert.kind],
     level: "alert" as const,
     tag: alert.tag,
     link: alert.link,
-    data: { kind: alert.kind, camera: alert.camera ?? "" },
+    data: {
+      kind: alert.kind,
+      camera: alert.camera ?? "",
+      sound: String(sound),
+    },
   };
 
   const withBody =
@@ -438,15 +445,26 @@ export class Alerts extends Context.Service<
 
       const hub = yield* PubSub.unbounded<Alert>();
 
-      /** Sends an alert to every client whose rules want it. */
+      /**
+       * Sends an alert to every client whose rules want it, saying to each
+       * whether it plays the sound.
+       */
       const deliver = Effect.fn("Alerts.deliver")(function* (alert: Alert) {
         const all = yield* Ref.get(stored);
 
         const clients = (yield* push.clients)
-          .filter(({ client }) => wants(rulesOf(all, client), alert))
-          .map(({ client }) => client);
+          .map(({ client }) => rulesOf(all, client))
+          .filter((rules) => wants(rules, alert));
 
-        if (clients.length > 0) yield* push.send(payloadOf(alert), clients);
+        for (const sound of [true, false]) {
+          const group = clients
+            .filter((rules) => playsSound(rules, alert) === sound)
+            .map((rules) => rules.client);
+
+          if (group.length > 0) {
+            yield* push.send(payloadOf(alert, sound), group);
+          }
+        }
 
         yield* PubSub.publish(hub, alert);
       });
