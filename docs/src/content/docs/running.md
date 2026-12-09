@@ -113,6 +113,31 @@ in the app as it does in a browser, and your password manager can fill it.
 Then pair the phone with the server as you would a browser. A server on
 your home network needs the app to be allowed to reach it on Android 17 and
 later. Settings, Kestrel's address, Change goes back to the address page.
+A long press on the app's icon opens Recordings, Events or Sources, once
+the app has opened the server.
+
+Passkeys work in the app, and password managers match your saved login to
+it, once the site that signs you in says the app may use its logins. Serve
+this as `/.well-known/assetlinks.json` from that site, the one whose
+address shows while you sign in, with the type `application/json`:
+
+```json
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.timmo.kestrel",
+      "sha256_cert_fingerprints": [
+        "05:17:61:D7:05:4F:13:47:18:0D:D8:CB:4B:82:D4:53:E3:13:EE:34:72:9D:03:C3:A0:40:4F:FB:C1:C1:DB:07"
+      ]
+    }
+  }
+]
+```
 
 Notify me in Settings, Notifications gets this phone alerts. Each kind of
 alert has a channel of its own in the phone's notification settings, with

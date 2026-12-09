@@ -2,7 +2,8 @@
  * Kestrel's activity: the shell, opening Kestrel's own web client at the
  * address the person gave, or the bundled address page until there's one.
  * Whatever signs in before Kestrel, such as a login page in front of it,
- * stays in the app as in a browser, so a password manager fills it in. The
+ * stays in the app as in a browser, so a password manager fills it in, and
+ * its passkeys work where the site lists the app in its assetlinks.json. The
  * page's push requests carry the WebView's sign-in, so they get past that
  * login too, and are sent again each time the app opens, in case Android
  * renewed the push address while the app was closed.
@@ -17,6 +18,8 @@ import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import androidx.webkit.WebResourceErrorCompat
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import dev.timmo.groundwork.shell.Bridge
 import dev.timmo.groundwork.shell.Push
 import dev.timmo.groundwork.shell.ShellActivity
@@ -53,6 +56,13 @@ class MainActivity : ShellActivity() {
    */
   override fun createWebView(): WebView =
     super.createWebView().apply {
+      // Passkeys, through Credential Manager and the phone's passkey
+      // providers, such as a password manager. Android only offers a site's
+      // passkeys to the app when the site lists it in its assetlinks.json
+      if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
+        WebSettingsCompat.setWebAuthenticationSupport(settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP)
+      }
+
       webViewClient =
         object : ShellWebViewClient() {
           override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
