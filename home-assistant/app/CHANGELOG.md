@@ -1,11 +1,9 @@
-Camera alerts now open Live, so you see who's at the door as they're there, with the recording a button away.
+Alerts now play a sound that fits what happened, in the desktop app and in the web app while it's open.
 
-## Alerts
+## Alert sounds
 
-- Tapping a camera alert, such as Person at Front Door, opens that camera on Live instead of Recordings.
-- Camera alerts have two buttons: Live, and Recording, which opens Recordings at the camera 5 seconds before the event, as a tap did before. Browsers that show no notification buttons, such as Safari on iPhone and iPad, open Live on a tap.
-- The alerts API gives each camera alert its recording's page as `recording`, beside `link`, which is now the camera on Live.
-
-## Dependencies
-
-- Groundwork is now 0.62.0, from 0.60.0.
+- Each kind of alert has its own sound: a doorbell for a person, three knocks for a parcel, two soft horn beeps for a vehicle, bird chirps for an animal, rustling leaves for motion, a sonar ping for PIR, and a machine winding down for a problem with the server. They're made by Kestrel itself rather than recorded, and all play at the same loudness.
+- Notifications in Settings has a new Sounds group for each device: a box for each kind's sound and a button to hear it. Out of the box only People and Parcels play a sound.
+- The desktop app plays the sound as it shows an alert, even with its window closed to the tray.
+- In a browser that gets pushed alerts, the open Kestrel page plays the sound. Browsers only allow sound once you've clicked or typed in the page, and the phone or computer still makes its own notification sound too.
+- The alerts API keeps each device's picks in `sounds`, and each alert on `/api/alerts/live` says in `sound` whether the device plays it.
