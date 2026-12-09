@@ -3,13 +3,15 @@
  * CSS into `android/app/src/main/assets/web/`, with Kestrel's solved theme
  * and the theme boot script inlined so the theme applies before the first
  * paint, the logo beside it, and `mobile.config.ts` as JSON for the shell.
- * The theme and logo are the web client's.
+ * It also renders the logo as the F-Droid listing's icon. The theme and
+ * logo are the web client's.
  */
 import { copyFile, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { resolveConfig } from "@timmo001/groundwork-mobile";
 import { themeBootScript } from "@timmo001/groundwork-tokens/page";
 import { parseTheme, runtimeTheme } from "@timmo001/groundwork-tokens/runtime";
+import sharp from "sharp";
 import mobileConfig from "../mobile.config.ts";
 import { themeSettings } from "./theme.ts";
 
@@ -59,6 +61,18 @@ await Bun.write(
 );
 
 await copyFile(path.join(web, "logo.svg"), path.join(outDir, "logo.svg"));
+
+// The F-Droid listing's icon, which F-Droid can't read from the app's
+// adaptive icon. The release copies the fdroid folder into the repository
+// before `fdroid update`, which takes it from the app's localized metadata
+const listing = path.join(root, "fdroid/metadata/dev.timmo.kestrel/en-US");
+
+await mkdir(listing, { recursive: true });
+
+await sharp(path.join(web, "logo.svg"), { density: 384 })
+  .resize(512, 512)
+  .png()
+  .toFile(path.join(listing, "icon.png"));
 
 await mkdir(path.join(assets, "groundwork"), { recursive: true });
 
