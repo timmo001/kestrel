@@ -1,13 +1,10 @@
-Kestrel fits a phone's screen properly now, and its pickers are easier to close.
+The Linux desktop app no longer goes blank, and its alerts show as notifications.
 
-## Android app and phones
+## Desktop app
 
-- Pages no longer scroll sideways on a phone. The buttons at the end of the top bar could push the page wider than the screen, which pulled every page, the Recordings page included, a little off the side.
-- The Cameras picker on Recordings fits the screen as a bottom sheet, with every camera's tick in view.
-- A picker that takes several choices, such as Cameras, has a Done button under its list beside Clear, so the sheet closes without having to find a gap above it.
-- The back gesture closes an open picker, sheet or menu rather than leaving the page.
-- Opening a picker on a phone no longer brings up the keyboard over half the list. Tap its search field to type.
+- Alerts show as system notifications, with their sound, while the window is closed or the app is in the tray. Before, they only showed inside the window, so with it closed you heard the sound and saw nothing.
+- On Linux the app needs `notify-send` for them: `libnotify` is now a recommended package for the Arch, Debian (`libnotify-bin`) and RPM packages.
 
-## Updates
+## Fixes
 
-- Groundwork 0.64.0, wrangler 4.172.0 and @effect/tsgo 0.76.2.
+- The Linux desktop window no longer goes blank on its first page change or a Live relayout. WebKitGTK 2.54 crashed the page in View Transitions, so the app now changes pages without them on Linux. The web app, Android and Windows keep their transitions.
