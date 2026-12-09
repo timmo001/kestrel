@@ -1,7 +1,17 @@
-The Android app gets passkeys, the web app's shortcuts and an icon in F-Droid.
+A test alert to check your notifications, full screen in the Android app, and a page that no longer slides sideways on a phone.
+
+## Notifications
+
+- Settings, Notifications has a Test alert: pick one of your cameras and a kind, and it sends this device an alert as that camera would now, with its name, the Live and Recording buttons and this device's sound for the kind. Only the device you send it from gets it, and it doesn't replace a real alert from the camera. The API has it as `POST /api/alerts/test`.
 
 ## Android app
 
-- Passkeys work in the app. When a login page in front of your server offers one, such as Authelia's, the phone's passkey providers, password managers included, can answer it. The site that signs you in has to list the app in its `/.well-known/assetlinks.json` first; [the Android app](https://kestrel.timmo.dev/running#android-app) in the docs has the file to serve. The same file lets password managers match your saved login to the app.
-- A long press on the app's icon opens Recordings, Events or Sources, the same shortcuts the installed web app has, once the app has opened your server.
-- The F-Droid listing shows Kestrel's icon. F-Droid can't read the app's own adaptive icon, so the build now renders the logo for it.
+- Full screen works. The player covers the screen with the status and navigation bars hidden, and back leaves full screen.
+
+## Web app
+
+- Docs is now a button in Settings, About, beside Release notes, rather than a menu of its own in the app bar. The desktop app still opens the docs built into it.
+
+## Fixes
+
+- On a phone with a larger font size, the app bar's menu was pushed past the edge of the screen and the whole page could slide sideways, which looked like it had zoomed. The menu is gone, and the page no longer pans sideways whatever overflows.
