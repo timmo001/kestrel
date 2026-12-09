@@ -1,9 +1,11 @@
 /**
  * The service worker, bundled to `sw.js` by `buildPwa`: keeps the app shell
  * so the app starts offline, and shows the server's pushes as notifications.
- * Each build's worker carries its own version, so it replaces the last one
- * and its cache, and takes over open pages by itself.
+ * It also hands each pushed alert to one open page, so the page can play
+ * its sound. Each build's worker carries its own version, so it replaces the
+ * last one and its cache, and takes over open pages by itself.
  */
+import { decodePushPayload } from "@timmo001/groundwork-pwa/push";
 import {
   networkFirst,
   servePush,
@@ -12,8 +14,23 @@ import {
   type ShellWorkerScope,
 } from "@timmo001/groundwork-pwa/worker";
 import config from "../pwa.config.ts";
+import { alertMessageType, type AlertMessage } from "./alert-message.ts";
 
 declare const self: ShellWorkerScope & PushWorkerScope;
+
+/** The worker's open pages, which an alert's kind is posted to. */
+declare const clients: {
+  readonly matchAll: (options: {
+    readonly type: "window";
+    readonly includeUncontrolled: boolean;
+  }) => Promise<
+    ReadonlyArray<{
+      readonly focused: boolean;
+      readonly visibilityState: DocumentVisibilityState;
+      readonly postMessage: (message: AlertMessage) => void;
+    }>
+  >;
+};
 
 const resolve = (path: string) => new URL(path, self.location.href).href;
 
@@ -40,3 +57,24 @@ serveShell(self, config, {
 });
 
 servePush(self, config);
+
+// One page plays the sound, so two open tabs don't play it twice: the one
+// in front, else one that's showing, else any
+self.addEventListener("push", (event) => {
+  const kind = decodePushPayload(event.data?.text() ?? "")?.data?.["kind"];
+
+  if (kind === undefined) return;
+
+  event.waitUntil(
+    clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((pages) => {
+        const page =
+          pages.find(({ focused }) => focused) ??
+          pages.find(({ visibilityState }) => visibilityState === "visible") ??
+          pages[0];
+
+        page?.postMessage({ type: alertMessageType, kind });
+      }),
+  );
+});

@@ -9,7 +9,9 @@
  * every five minutes, so a busy drive doesn't buzz a phone all afternoon.
  *
  * An alert goes to each client's push subscription and to the apps that
- * follow their device's alerts themselves, such as the desktop app.
+ * follow their device's alerts themselves, such as the desktop app, which
+ * hear from it whether the device plays the alert's sound: by default only
+ * for someone at the door and a parcel.
  *
  * @module
  */
@@ -31,9 +33,11 @@ import {
   Path,
   PubSub,
   Ref,
+  Result,
   Schedule,
   Schema,
   Stream,
+  Struct,
 } from "effect";
 import {
   type Alert,
@@ -43,6 +47,7 @@ import {
   type AlertSettings,
   type DeviceAlerts,
   defaultAlertKinds,
+  defaultAlertSounds,
 } from "./Api.ts";
 import { Attention } from "./Attention.ts";
 import { EventStore } from "./EventStore.ts";
@@ -81,6 +86,10 @@ export const defaultRules = (client: string): AlertRules => ({
   attention: true,
   cameras: [],
 });
+
+/** Whether a device's rules play an alert's sound: those of its picked kinds, or the default ones. */
+export const playsSound = (rules: AlertRules, alert: Alert) =>
+  (rules.sounds ?? defaultAlertSounds).includes(alert.kind);
 
 /** The kinds a device's rules alert it to on a camera. */
 export const kindsFor = (
@@ -523,13 +532,12 @@ export class Alerts extends Context.Service<
 
         const pushed = new Set(clients.map(({ client }) => client));
 
-        const saved = all.map((each): DeviceAlerts => ({
-          client: each.client,
-          attention: each.attention,
-          cameras: each.cameras,
-          device: each.device ?? null,
-          push: pushed.has(each.client),
-        }));
+        const saved = all.map((each): DeviceAlerts =>
+          Struct.assign(each, {
+            device: each.device ?? null,
+            push: pushed.has(each.client),
+          }),
+        );
 
         const unsaved = clients
           .filter(({ client }) => !all.some((each) => each.client === client))
@@ -554,12 +562,7 @@ export class Alerts extends Context.Service<
       ) {
         const kept: Kept = Option.match(device, {
           onNone: () => rules,
-          onSome: (id) => ({
-            client: rules.client,
-            attention: rules.attention,
-            cameras: rules.cameras,
-            device: id,
-          }),
+          onSome: (id) => Struct.assign(rules, { device: id }),
         });
 
         yield* Ref.update(stored, (all) => [
@@ -600,11 +603,23 @@ export class Alerts extends Context.Service<
           Effect.acquireRelease(count(1), () => count(-1)).pipe(
             Effect.as(
               Stream.fromPubSub(hub).pipe(
-                Stream.filterEffect((alert) =>
+                Stream.filterMapEffect((alert) =>
                   rulesOfDevice(key).pipe(
-                    Effect.map((all) =>
-                      all.some((rules) => wants(rules, alert)),
-                    ),
+                    Effect.map((all) => {
+                      const wanting = all.filter((rules) =>
+                        wants(rules, alert),
+                      );
+
+                      return wanting.length === 0
+                        ? Result.failVoid
+                        : Result.succeed(
+                            Struct.assign(alert, {
+                              sound: wanting.some((rules) =>
+                                playsSound(rules, alert),
+                              ),
+                            }),
+                          );
+                    }),
                   ),
                 ),
               ),

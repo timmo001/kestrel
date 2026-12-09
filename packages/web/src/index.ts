@@ -64,6 +64,7 @@ import {
 } from "./icons.ts";
 import { livePage } from "./live.ts";
 import { notificationsPanel } from "./notifications.ts";
+import { followAlertSounds } from "./alert-sounds.ts";
 import { pairPage } from "./pair.ts";
 import { recordingsPage } from "./recordings.ts";
 import { currentLocation, href, navigate, type Location } from "./router.ts";
@@ -301,7 +302,12 @@ const settings = settingsPage({ onSaved: reloadCameras });
 
 void settings.start();
 
-void notificationsPanel(pwa.worker).start();
+const notifications = notificationsPanel(pwa.worker);
+
+void notifications.start();
+
+// Each pushed alert's sound, while the page is open
+followAlertSounds(notifications.plays);
 
 const devices = devicesPanel();
 

@@ -1,11 +1,12 @@
 /**
  * Builds the app into `dist/`, which the server serves: the page script and
  * its CSS, and the page with Kestrel's solved theme and the theme boot
- * script inlined, so the theme applies before the first paint. Groundwork's
+ * script inlined, so the theme applies before the first paint, and the
+ * alert sounds. Groundwork's
  * `buildPwa` then adds the manifest and icons from `pwa.config.ts` and the
  * logo, the service worker and the PWA's head tags.
  */
-import { rm } from "node:fs/promises";
+import { cp, rm } from "node:fs/promises";
 import path from "node:path";
 import { buildPwa } from "@timmo001/groundwork-pwa/build";
 import { themeBootScript } from "@timmo001/groundwork-tokens/page";
@@ -60,6 +61,12 @@ if (misses.length > 0) {
 
   process.exit(1);
 }
+
+// The alert sounds, kept under their own names so the desktop app finds them
+// in its copy of the build
+await cp(path.join(root, "src/sounds"), path.join(outDir, "sounds"), {
+  recursive: true,
+});
 
 const html = await Bun.file(path.join(root, "src/index.html")).text();
 

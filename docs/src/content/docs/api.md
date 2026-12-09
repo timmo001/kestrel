@@ -397,7 +397,7 @@ the alert's `recording`. Some browsers, such as Safari, show no buttons.
 | -------------------------------- | -------------------------------------------------------------------- |
 | `GET /api/alerts`                | Every device's rules, with the paired device that saved them         |
 | `GET /api/alerts/rules?client=…` | One push client's rules, the cameras they can cover, and `app`       |
-| `PUT /api/alerts/rules`          | Saves a client's rules, `{ client, attention, cameras }`             |
+| `PUT /api/alerts/rules`          | Saves a client's rules, `{ client, attention, cameras, sounds }`     |
 | `GET /api/alerts/live`           | The asking device's alerts as server-sent events, for an app to show |
 
 A camera a client hasn't set uses the defaults, so a camera added later
@@ -408,6 +408,12 @@ camera's zone names. A detection outside those zones, or in none, doesn't
 alert that client. `app` is true while an app on that device, such as the
 desktop app, follows `/api/alerts/live` and shows them itself. Unpairing a
 device drops its rules and push subscriptions with it.
+
+`sounds` lists the kinds whose alerts play a sound while Kestrel is open on
+the device, `attention` among them for what needs you. Without it, a person
+and a parcel do. Each alert on `/api/alerts/live` says in `sound` whether
+the asking device plays it. The sounds are the app's own, at
+`/sounds/<kind>.wav`, such as `/sounds/person.wav`.
 
 Browsers get them pushed. The server follows Groundwork's push contract,
 outside `/api`:

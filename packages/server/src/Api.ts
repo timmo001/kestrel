@@ -637,6 +637,20 @@ export const defaultAlertKinds: ReadonlyArray<AlertKind> = [
   "parcel",
 ];
 
+/** What an alert can be about: a camera's kind of event, or a problem with the server. */
+export const AnyAlertKind = Schema.Union([
+  AlertKind,
+  Schema.Literal("attention"),
+]);
+
+export type AnyAlertKind = typeof AnyAlertKind.Type;
+
+/** The kinds whose alerts play a sound on a device that hasn't picked: someone at the door, and a parcel left there. */
+export const defaultAlertSounds: ReadonlyArray<AnyAlertKind> = [
+  "person",
+  "parcel",
+];
+
 /** The zones a kind only alerts from, such as vehicles on the Drive alone. */
 export const KindZones = Schema.Struct({
   kind: AlertKind,
@@ -666,6 +680,11 @@ export const AlertRules = Schema.Struct({
   client: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
   attention: Schema.Boolean,
   cameras: Schema.Array(CameraAlerts),
+  /**
+   * The kinds whose alerts play a sound while Kestrel is open on the device;
+   * without it, `defaultAlertSounds`.
+   */
+  sounds: Schema.optionalKey(Schema.Array(AnyAlertKind)),
 });
 
 export interface AlertRules extends Schema.Schema.Type<typeof AlertRules> {}
@@ -710,7 +729,7 @@ export const Alert = Schema.Struct({
   title: Schema.String,
   body: Schema.optionalKey(Schema.String),
   camera: Schema.NullOr(CameraId),
-  kind: Schema.Union([AlertKind, Schema.Literal("attention")]),
+  kind: AnyAlertKind,
   /** The zone what was found was in, for Kestrel's own detections. */
   zone: Schema.optionalKey(Schema.String),
   /** The page it opens, relative to the app's root, such as the camera on Live. */
@@ -721,6 +740,8 @@ export const Alert = Schema.Struct({
   tag: Schema.String,
   /** When the server sent it, as an ISO time. */
   at: Schema.String,
+  /** For an app that shows the device's alerts itself: whether the device plays its sound. */
+  sound: Schema.optionalKey(Schema.Boolean),
 });
 
 export interface Alert extends Schema.Schema.Type<typeof Alert> {}

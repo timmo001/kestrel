@@ -1,11 +1,11 @@
 /**
- * Checks the two ways alerts could go wrong without anyone noticing: a flood
- * from a busy camera, and a device getting alerts it turned off, or none of
- * those it should get by default.
+ * Checks the ways alerts could go wrong without anyone noticing: a flood
+ * from a busy camera, a device getting alerts it turned off, or none of
+ * those it should get by default, and sounds playing for the wrong kinds.
  */
 import type { CameraEvent } from "@timmo001/kestrel-core";
 import { expect, test } from "bun:test";
-import { Duration, Option } from "effect";
+import { Duration, Option, Struct } from "effect";
 import {
   alertOf,
   cooledDown,
@@ -13,6 +13,7 @@ import {
   cooldownKey,
   defaultRules,
   payloadOf,
+  playsSound,
   startOf,
   wants,
 } from "./Alerts.ts";
@@ -72,6 +73,21 @@ test("an alert names the camera, opens it on Live and has its recording from jus
     { title: "Live", link: alert.link },
     { title: "Recording", link: alert.recording ?? "" },
   ]);
+});
+
+test("only someone at the door and a parcel play a sound until a device picks its own", () => {
+  const rules = defaultRules("phone");
+
+  expect(playsSound(rules, alertFor())).toBe(true);
+  expect(playsSound(rules, alertFor({ kind: "parcel", active: null }))).toBe(
+    true,
+  );
+  expect(playsSound(rules, alertFor({ kind: "vehicle" }))).toBe(false);
+
+  const picked = Struct.assign(rules, { sounds: ["vehicle" as const] });
+
+  expect(playsSound(picked, alertFor({ kind: "vehicle" }))).toBe(true);
+  expect(playsSound(picked, alertFor())).toBe(false);
 });
 
 test("a camera alerts a kind once every five minutes in each zone", () => {

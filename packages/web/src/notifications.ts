@@ -3,13 +3,15 @@
  * browser gets alerts pushed to it, with Notify me and Stop notifying, or
  * that the desktop app shows them itself; then what it's alerted to, which
  * is what needs you, such as a lost connection, and each camera's kinds of
- * event. Changes save as they're made, by the push client id this browser
- * keeps, so each device has its own.
+ * event, and which of those play a sound. Changes save as they're made, by
+ * the push client id this browser keeps, so each device has its own.
  */
 import {
   AlertKind,
   defaultAlertKinds,
+  defaultAlertSounds,
   type AlertCamera,
+  type AnyAlertKind,
   type AlertRules,
   type AlertSettings,
   type CameraAlerts,
@@ -21,14 +23,17 @@ import {
   unsubscribePush,
   type PushState,
 } from "@timmo001/groundwork-pwa/view";
+import { playSound } from "./alert-sounds.ts";
 import { call } from "./api.ts";
-import { phBell, phBellSlash } from "./icons.ts";
+import { phBell, phBellSlash, phPlay } from "./icons.ts";
 import { group } from "./settings.ts";
 import { element, find } from "./shared.ts";
 
 export interface NotificationsPanel {
   /** Reads where this browser's push stands and its rules, and shows them. */
   readonly start: () => Promise<void>;
+  /** Whether this device's rules play a kind's sound. */
+  readonly plays: (kind: AnyAlertKind) => boolean;
 }
 
 const clientKey = "kestrel:push-client";
@@ -61,6 +66,23 @@ const kindNames: Record<AlertKind, string> = {
   vehicle: "Vehicles",
   animal: "Animals",
   parcel: "Parcels",
+};
+
+/** Every kind that can play a sound, in the order the Sounds group lists them: the door first. */
+const soundKinds: ReadonlyArray<AnyAlertKind> = [
+  "person",
+  "parcel",
+  "vehicle",
+  "animal",
+  "motion",
+  "PIR",
+  "attention",
+];
+
+/** What each kind's sound is called on the page. */
+const soundNames: Record<AnyAlertKind, string> = {
+  ...kindNames,
+  attention: "Problems with the server",
 };
 
 /** The kinds Kestrel's detector finds, which carry a zone and can be limited to one. */
@@ -109,7 +131,13 @@ export const notificationsPanel = (
 ): NotificationsPanel => {
   const panel = find("gw-expansion", "settings-notifications");
 
-  let rules: AlertRules = { client: clientId, attention: true, cameras: [] };
+  // Always with its sounds, the default ones until this device saves its own
+  let rules: Required<AlertRules> = {
+    client: clientId,
+    attention: true,
+    cameras: [],
+    sounds: defaultAlertSounds,
+  };
 
   const save = () =>
     call((api) => api.alerts.save({ payload: rules })).catch(() => undefined);
@@ -141,6 +169,7 @@ export const notificationsPanel = (
           ...rules.cameras.filter((each) => each.camera !== camera.camera),
           next,
         ],
+        sounds: rules.sounds,
       };
       void save();
     };
@@ -215,6 +244,38 @@ export const notificationsPanel = (
     return row;
   };
 
+  /** A kind's sound: a box to turn it on or off, and a button to hear it. */
+  const soundRow = (kind: AnyAlertKind) => {
+    const row = element("gw-row");
+    const box = element("gw-checkbox");
+    const hear = element("gw-button");
+
+    box.label = soundNames[kind];
+    box.checked = rules.sounds.includes(kind);
+    box.addEventListener("change", () => {
+      rules = {
+        client: rules.client,
+        attention: rules.attention,
+        cameras: rules.cameras,
+        sounds: soundKinds.filter((each) =>
+          each === kind ? box.checked : rules.sounds.includes(each),
+        ),
+      };
+      void save();
+    });
+
+    hear.setAttribute("icon", phPlay);
+    hear.setAttribute("label", `Hear the sound for ${soundNames[kind]}`);
+    hear.setAttribute("appearance", "plain");
+    hear.setAttribute("variant", "neutral");
+    hear.setAttribute("size", "small");
+    hear.addEventListener("click", () => playSound(kind));
+
+    row.append(box, hear);
+
+    return row;
+  };
+
   const show = (state: PushState, settings: AlertSettings | undefined) => {
     if (panel === null) return;
 
@@ -261,6 +322,7 @@ export const notificationsPanel = (
           client: rules.client,
           attention: attention.checked,
           cameras: rules.cameras,
+          sounds: rules.sounds,
         };
         void save();
       });
@@ -291,6 +353,19 @@ export const notificationsPanel = (
           ...rows,
         ),
       );
+
+      // Sounds come with the alerts, so only once they arrive here
+      if (app || state === "subscribed") {
+        parts.push(
+          group(
+            "Sounds",
+            app
+              ? "Which alerts play a sound as the desktop app shows them."
+              : "Which alerts play a sound while Kestrel is open on this device. Your phone or computer still makes its own notification sound.",
+            ...soundKinds.map(soundRow),
+          ),
+        );
+      }
     }
 
     panel.replaceChildren(...parts);
@@ -304,10 +379,17 @@ export const notificationsPanel = (
       ),
     ]);
 
-    if (settings !== undefined) rules = settings.rules;
+    if (settings !== undefined) {
+      rules = {
+        client: settings.rules.client,
+        attention: settings.rules.attention,
+        cameras: settings.rules.cameras,
+        sounds: settings.rules.sounds ?? defaultAlertSounds,
+      };
+    }
 
     show(state, settings);
   };
 
-  return { start: load };
+  return { start: load, plays: (kind) => rules.sounds.includes(kind) };
 };

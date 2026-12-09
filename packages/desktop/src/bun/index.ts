@@ -2,7 +2,8 @@
  * The desktop app's main process: runs this computer's Kestrel server or
  * uses another one it's paired with, opens the server's page in a window
  * with Groundwork's desktop defaults, through the front door that signs it
- * in, and keeps running in the tray once the window closes. The tray shows
+ * in, and keeps running in the tray once the window closes, showing alerts
+ * with their sounds as they come. The tray shows
  * how the server is doing, chooses the server, shares this computer's with
  * other devices, updates the app where it no longer matches the server, and
  * opens the docs built into the app, and the page asks where they are for
@@ -43,6 +44,7 @@ import {
 import { DesktopDocs } from "./docs.ts";
 import { startGate } from "./gate.ts";
 import { clientFor, DesktopServer, type Status } from "./server.ts";
+import { playSound } from "./sound.ts";
 import {
   installVersion,
   releasePage,
@@ -156,7 +158,14 @@ const watch = (current: typeof runtime) =>
 
       yield* server.alerts.pipe(
         Stream.runForEach((alert) =>
-          Effect.sync(() => notify(alert.title, alert.body)),
+          Effect.sync(() => {
+            notify(alert.title, alert.body);
+
+            // The sounds come with the web client the app carries
+            if (alert.sound === true) {
+              playSound(join(web, "sounds", `${alert.kind}.wav`));
+            }
+          }),
         ),
         Effect.forkChild,
       );
