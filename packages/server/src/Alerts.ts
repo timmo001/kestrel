@@ -17,6 +17,7 @@
  */
 import {
   cameraParts,
+  UnknownCamera,
   type CameraEvent,
   type CameraId,
   type LocalTime,
@@ -46,6 +47,7 @@ import {
   AlertRules,
   type AlertSettings,
   type DeviceAlerts,
+  type TestAlert,
   defaultAlertKinds,
   defaultAlertSounds,
 } from "./Api.ts";
@@ -283,6 +285,14 @@ export class Alerts extends Context.Service<
     readonly live: (device: Option.Option<string>) => Stream.Stream<Alert>;
     /** Drops a device's rules and push subscriptions, once it's unpaired. */
     readonly forget: (device: string) => Effect.Effect<void>;
+    /**
+     * Sends a test alert from one of the cameras to one device alone, by its
+     * own sound picks, as the camera would send it now.
+     */
+    readonly test: (
+      request: TestAlert,
+      device: Option.Option<string>,
+    ) => Effect.Effect<Alert, UnknownCamera>;
   }
 >()("@timmo001/kestrel-server/Alerts") {
   static readonly layer = Layer.effect(
@@ -443,7 +453,11 @@ export class Alerts extends Context.Service<
           };
         });
 
-      const hub = yield* PubSub.unbounded<Alert>();
+      // Each alert as it's sent, with the one device it's for when it's a test
+      const hub = yield* PubSub.unbounded<{
+        readonly alert: Alert;
+        readonly only: Option.Option<string | null>;
+      }>();
 
       /**
        * Sends an alert to every client whose rules want it, saying to each
@@ -466,7 +480,7 @@ export class Alerts extends Context.Service<
           }
         }
 
-        yield* PubSub.publish(hub, alert);
+        yield* PubSub.publish(hub, { alert, only: Option.none() });
       });
 
       // When each camera, kind and zone last alerted, by its cooldown key
@@ -621,12 +635,19 @@ export class Alerts extends Context.Service<
           Effect.acquireRelease(count(1), () => count(-1)).pipe(
             Effect.as(
               Stream.fromPubSub(hub).pipe(
-                Stream.filterMapEffect((alert) =>
+                Stream.filter(({ only }) =>
+                  Option.match(only, {
+                    onNone: () => true,
+                    onSome: (device) => device === key,
+                  }),
+                ),
+                Stream.filterMapEffect(({ alert, only }) =>
                   rulesOfDevice(key).pipe(
                     Effect.map((all) => {
-                      const wanting = all.filter((rules) =>
-                        wants(rules, alert),
-                      );
+                      // A test arrives whatever the rules want, with their sound
+                      const wanting = Option.isSome(only)
+                        ? all
+                        : all.filter((rules) => wants(rules, alert));
 
                       return wanting.length === 0
                         ? Result.failVoid
@@ -658,12 +679,63 @@ export class Alerts extends Context.Service<
         yield* push.forget(device);
       });
 
+      const test = Effect.fn("Alerts.test")(function* (
+        request: TestAlert,
+        device: Option.Option<string>,
+      ) {
+        const { client, camera, kind } = request;
+
+        const known = (yield* cameras).some((each) => each.camera === camera);
+
+        if (!known) {
+          return yield* new UnknownCamera({
+            message: `There's no camera ${camera} that's on`,
+          });
+        }
+
+        const now = yield* Clock.currentTimeMillis;
+
+        const event: CameraEvent = {
+          source: cameraParts(camera).source,
+          camera,
+          kind,
+          active: true,
+          time: localTime(new Date(now)),
+          receivedAt: new Date(now).toISOString(),
+        };
+
+        const real = alertOf(
+          event,
+          { camera, kind },
+          yield* nameOf(camera),
+          new Date(now).toISOString(),
+        );
+
+        // Its own tag, so it doesn't replace a real alert from the camera
+        const alert: Alert = Struct.assign(real, {
+          body: "A test alert from Settings",
+          tag: `${real.tag}:test`,
+        });
+
+        const rules = rulesOf(yield* Ref.get(stored), client);
+
+        yield* push.send(payloadOf(alert, playsSound(rules, alert)), [client]);
+
+        yield* PubSub.publish(hub, {
+          alert,
+          only: Option.some(keyOf(device)),
+        });
+
+        return alert;
+      });
+
       return Alerts.of({
         list,
         settings: settingsOf,
         save: saveRules,
         live,
         forget,
+        test,
       });
     }),
   );

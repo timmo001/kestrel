@@ -746,6 +746,19 @@ export const Alert = Schema.Struct({
 
 export interface Alert extends Schema.Schema.Type<typeof Alert> {}
 
+/**
+ * A test alert for one device: as one of its real cameras would send it, by
+ * the device's own sound picks, to that device alone.
+ */
+export const TestAlert = Schema.Struct({
+  /** The device's push client id. */
+  client: AlertRules.fields.client,
+  camera: CameraId,
+  kind: AlertKind,
+});
+
+export interface TestAlert extends Schema.Schema.Type<typeof TestAlert> {}
+
 /** What each device is alerted to, and the alerts themselves. */
 export class AlertsGroup extends HttpApiGroup.make("alerts")
   .add(
@@ -764,6 +777,12 @@ export class AlertsGroup extends HttpApiGroup.make("alerts")
     /** The asking device's alerts as they're sent, as server-sent events, for an app that shows them itself. */
     HttpApiEndpoint.get("live", "/live", {
       success: HttpApiSchema.StreamSse({ data: Alert }),
+    }),
+    /** Sends one device a test alert from one of its cameras, and answers the alert it sent. */
+    HttpApiEndpoint.post("test", "/test", {
+      payload: TestAlert,
+      success: Alert,
+      error: [UnknownCamera],
     }),
   )
   .prefix("/api/alerts") {}

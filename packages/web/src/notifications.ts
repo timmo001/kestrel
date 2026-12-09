@@ -28,7 +28,7 @@ import {
 import { playSound } from "./alert-sounds.ts";
 import type { AndroidApp } from "./android-app.ts";
 import { call } from "./api.ts";
-import { phBell, phBellSlash, phPlay } from "./icons.ts";
+import { phBell, phBellRinging, phBellSlash, phPlay } from "./icons.ts";
 import { group } from "./settings.ts";
 import { element, find } from "./shared.ts";
 
@@ -424,10 +424,93 @@ export const notificationsPanel = (
             ...soundKinds.map(soundRow),
           ),
         );
+
+        if (settings.cameras.length > 0) {
+          parts.push(testGroup(settings.cameras));
+        }
       }
     }
 
     panel.replaceChildren(...parts);
+  };
+
+  /**
+   * A test alert from one of the cameras, as it would arrive here for real:
+   * its name, this device's sound pick and its buttons, to this device alone.
+   */
+  const testGroup = (cameras: ReadonlyArray<AlertCamera>) => {
+    const pickCamera = element("gw-select");
+    const pickKind = element("gw-select");
+    const send = button("Send a test alert", phBellRinging);
+    const result = element("p");
+
+    const kindsOf = (id: string) => {
+      const reported = cameras.find((each) => each.camera === id)?.kinds ?? [];
+
+      return reported.length > 0 ? reported : AlertKind.literals;
+    };
+
+    const showKinds = () => {
+      const kinds = kindsOf(pickCamera.value);
+
+      pickKind.options = kinds.map((kind) => ({
+        value: kind,
+        label: kindNames[kind],
+      }));
+      pickKind.value = kinds.includes("person") ? "person" : (kinds[0] ?? "");
+    };
+
+    pickCamera.label = "Camera";
+    pickCamera.options = cameras.map((camera) => ({
+      value: camera.camera,
+      label: camera.name,
+    }));
+    pickCamera.value = cameras[0]?.camera ?? "";
+    pickCamera.addEventListener("change", showKinds);
+
+    pickKind.label = "Kind";
+    showKinds();
+
+    result.hidden = true;
+
+    send.addEventListener("click", () => {
+      const kind = AlertKind.literals.find((each) => each === pickKind.value);
+
+      if (kind === undefined) return;
+
+      send.disabled = true;
+
+      void call((api) =>
+        api.alerts.test({
+          payload: { client: clientId, camera: pickCamera.value, kind },
+        }),
+      )
+        .then(
+          (alert) => `Sent "${alert.title}". It should arrive in a moment.`,
+          () => "The test alert couldn't be sent. Try again in a moment.",
+        )
+        .then((text) => {
+          result.textContent = text;
+          result.hidden = false;
+          send.disabled = false;
+        });
+    });
+
+    const row = element("gw-row");
+
+    row.append(pickCamera, pickKind);
+
+    const actions = element("gw-row");
+
+    actions.append(send);
+
+    return group(
+      "Test alert",
+      "Sends this device an alert from a real camera now, with its sound and buttons, as one would arrive. Only this device gets it.",
+      row,
+      actions,
+      result,
+    );
   };
 
   const load = async () => {

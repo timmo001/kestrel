@@ -399,6 +399,14 @@ the alert's `recording`. Some browsers, such as Safari, show no buttons.
 | `GET /api/alerts/rules?client=…` | One push client's rules, the cameras they can cover, and `app`       |
 | `PUT /api/alerts/rules`          | Saves a client's rules, `{ client, attention, cameras, sounds }`     |
 | `GET /api/alerts/live`           | The asking device's alerts as server-sent events, for an app to show |
+| `POST /api/alerts/test`          | Sends one client a test alert, `{ client, camera, kind }`            |
+
+A test alert is built as the camera would send one now, with the camera's
+name, the Live and Recording buttons and the client's own sound pick. It goes
+to that client's push subscription and to the asking device's app on
+`/api/alerts/live` alone, whatever its rules alert it to, with its own tag
+so it doesn't replace a real alert. The Notifications panel's Test alert
+sends one.
 
 A camera a client hasn't set uses the defaults, so a camera added later
 alerts it too. Each of a client's cameras can limit a kind to some of the

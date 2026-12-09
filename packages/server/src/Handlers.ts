@@ -497,7 +497,10 @@ const AlertsHandlers = HttpApiBuilder.group(
       .handle("save", ({ payload }) =>
         askedBy.pipe(Effect.flatMap((device) => alerts.save(payload, device))),
       )
-      .handle("live", () => askedBy.pipe(Effect.map(alerts.live)));
+      .handle("live", () => askedBy.pipe(Effect.map(alerts.live)))
+      .handle("test", ({ payload }) =>
+        askedBy.pipe(Effect.flatMap((device) => alerts.test(payload, device))),
+      );
   }),
 );
 
