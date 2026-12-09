@@ -391,7 +391,7 @@ the release and your package manager updates it.
 Closing the window leaves it running in the tray. The tray menu opens the
 window again, shows how the server is doing, chooses the server, opens these
 docs and quits. The docs are built into the app, so they open in your
-browser without a connection, from the tray or the page's More menu. If its
+browser without a connection, from the tray or Docs in Settings, About. If its
 own server stops, the app starts it again, waiting longer each time up to
 30 seconds. Opening the app again while it runs brings its window to the
 front. The Windows build hasn't been tried on a real machine yet.

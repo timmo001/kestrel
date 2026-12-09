@@ -33,7 +33,6 @@ import {
   on,
   overlayControls,
   withViewTransition,
-  type MenuItem,
 } from "@timmo001/groundwork-ui";
 import { Equal, Schema } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -55,7 +54,6 @@ import { homeAssistantSidebar } from "./home-assistant.ts";
 import { installOffer } from "./install.ts";
 import {
   phBellRinging,
-  phBookOpen,
   phDotsThreeVertical,
   phFilmStrip,
   phGauge,
@@ -587,8 +585,8 @@ const brandVersion = find("span", "brand-version");
 
 if (brandVersion !== null) brandVersion.textContent = version;
 
-/** The bar's padding, the gaps between its parts and the links, and the two action buttons at their smallest. */
-const barExtras = 12 * 2 + 12 * 2 + 4 * (navLinks.length - 1) + 40 * 2 + 16;
+/** The bar's padding, the gaps between its parts and the links, and the theme picker's button at its smallest. */
+const barExtras = 12 * 2 + 12 * 2 + 4 * (navLinks.length - 1) + 40 + 16;
 
 /** The menu button and the gap after it, when it opens Home Assistant's sidebar. */
 const sidebarButton = 40 + 12;
@@ -635,32 +633,6 @@ const sidebarItem = find("button", "ha-sidebar");
 
 if (appBar !== null && sidebarItem !== null) {
   homeAssistantSidebar(appBar, sidebarItem, fitNav);
-}
-
-// The bar's overflow menu: the docs
-const more = find("gw-menu-button", "more");
-
-more?.setAttribute("icon", phDotsThreeVertical);
-
-const docsItem: MenuItem = {
-  value: "docs",
-  label: "Docs",
-  description: "Setting up and using Kestrel",
-  icon: phBookOpen,
-};
-
-// The desktop app sets the docs built into it, which read offline
-const docsUrl = () =>
-  document.documentElement.dataset.docs ?? "https://kestrel.timmo.dev/";
-
-if (more !== null) {
-  more.items = [docsItem];
-
-  on(more, "select", (event) => {
-    if (event.detail.value === "docs") {
-      window.open(docsUrl(), "_blank", "noopener");
-    }
-  });
 }
 
 /** Every source connected, so their cameras are all known. */

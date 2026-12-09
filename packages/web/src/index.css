@@ -9,6 +9,14 @@ body {
   margin: 0;
 }
 
+/* Nothing pans the page sideways. Anything wider than the screen, such as
+   the app bar's actions with a large font size, is cut off at the edge
+   rather than letting the whole page slide, which on a phone looked like it
+   had zoomed */
+html {
+  overflow-x: clip;
+}
+
 /* Hidden means hidden, whatever display an element's own styles give it,
    such as a page, which is a grid, or the PTZ pad, which is a flex box */
 [hidden] {
