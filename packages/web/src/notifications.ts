@@ -4,7 +4,9 @@
  * that the desktop app shows them itself; then what it's alerted to, which
  * is what needs you, such as a lost connection, and each camera's kinds of
  * event, and which of those play a sound. Changes save as they're made, by
- * the push client id this browser keeps, so each device has its own.
+ * the push client id this browser keeps, so each device has its own. In the
+ * Android app, alerts come through the app's own push instead, and the
+ * picked sounds play even while the app is closed.
  */
 import {
   AlertKind,
@@ -24,6 +26,7 @@ import {
   type PushState,
 } from "@timmo001/groundwork-pwa/view";
 import { playSound } from "./alert-sounds.ts";
+import type { AndroidApp } from "./android-app.ts";
 import { call } from "./api.ts";
 import { phBell, phBellSlash, phPlay } from "./icons.ts";
 import { group } from "./settings.ts";
@@ -95,9 +98,32 @@ const detectedKinds: ReadonlyArray<AlertKind> = [
 
 const listFormat = new Intl.ListFormat(undefined, { type: "conjunction" });
 
+/** What the device's part says for where push stands in the Android app. */
+const androidPushText = (state: PushState) => {
+  switch (state) {
+    case "subscribed":
+      return "Alerts come to this phone, even while Kestrel is closed.";
+
+    case "default":
+      return "Get alerts on this phone, even while Kestrel is closed.";
+
+    case "denied":
+      return "Notifications are off for Kestrel. Turn them on in the phone's settings for the app to get alerts.";
+
+    case "unsupported":
+      return "This app can't get notifications.";
+  }
+};
+
 /** What the device's part says for where push stands, or that the app shows alerts itself. */
-const pushText = (state: PushState, app: boolean) => {
+const pushText = (
+  state: PushState,
+  app: boolean,
+  android: AndroidApp | undefined,
+) => {
   if (app) return "The desktop app shows alerts itself, as they happen.";
+
+  if (android !== undefined) return androidPushText(state);
 
   switch (state) {
     case "subscribed":
@@ -128,8 +154,37 @@ const button = (text: string, icon: string) => {
 
 export const notificationsPanel = (
   worker: Promise<ServiceWorkerRegistration | undefined>,
+  androidApp: Promise<AndroidApp | undefined>,
 ): NotificationsPanel => {
   const panel = find("gw-expansion", "settings-notifications");
+
+  /** Where this device's push stands: the app's own in the Android app, else the browser's. */
+  const currentPushState = async (): Promise<PushState> => {
+    const android = await androidApp;
+
+    return android === undefined
+      ? pushState(await worker)
+      : android.mobile.pushState();
+  };
+
+  /** Starts or stops this device's push, through the app or the browser. */
+  const setPush = async (on: boolean) => {
+    const android = await androidApp;
+
+    if (android !== undefined) {
+      const options = android.pushOptions(clientId);
+
+      if (on) await android.mobile.subscribePush(options);
+      else await android.mobile.unsubscribePush(options);
+
+      return;
+    }
+
+    const found = await worker;
+
+    if (on) await subscribePush(found, pushService);
+    else await unsubscribePush(found, pushService);
+  };
 
   // Always with its sounds, the default ones until this device saves its own
   let rules: Required<AlertRules> = {
@@ -276,7 +331,11 @@ export const notificationsPanel = (
     return row;
   };
 
-  const show = (state: PushState, settings: AlertSettings | undefined) => {
+  const show = (
+    state: PushState,
+    settings: AlertSettings | undefined,
+    android: AndroidApp | undefined,
+  ) => {
     if (panel === null) return;
 
     const app = settings?.app ?? false;
@@ -286,9 +345,7 @@ export const notificationsPanel = (
       const notify = button("Notify me", phBell);
 
       notify.addEventListener("click", () => {
-        void worker
-          .then((found) => subscribePush(found, pushService))
-          .then(load);
+        void setPush(true).then(load);
       });
       actions.append(notify);
     }
@@ -297,14 +354,14 @@ export const notificationsPanel = (
       const stop = button("Stop notifying", phBellSlash);
 
       stop.addEventListener("click", () => {
-        void worker
-          .then((found) => unsubscribePush(found, pushService))
-          .then(load);
+        void setPush(false).then(load);
       });
       actions.append(stop);
     }
 
-    const parts = [group("This device", pushText(state, app), actions)];
+    const parts = [
+      group("This device", pushText(state, app, android), actions),
+    ];
 
     // Rules only mean something where alerts can arrive
     if (
@@ -361,7 +418,9 @@ export const notificationsPanel = (
             "Sounds",
             app
               ? "Which alerts play a sound as the desktop app shows them."
-              : "Which alerts play a sound while Kestrel is open on this device. Your phone or computer still makes its own notification sound.",
+              : android !== undefined
+                ? "Which alerts play their own sound on this phone, even while Kestrel is closed. The rest make the phone's usual notification sound."
+                : "Which alerts play a sound while Kestrel is open on this device. Your phone or computer still makes its own notification sound.",
             ...soundKinds.map(soundRow),
           ),
         );
@@ -372,11 +431,12 @@ export const notificationsPanel = (
   };
 
   const load = async () => {
-    const [state, settings] = await Promise.all([
-      worker.then(pushState),
+    const [state, settings, android] = await Promise.all([
+      currentPushState(),
       call((api) => api.alerts.rules({ query: { client: clientId } })).catch(
         () => undefined,
       ),
+      androidApp,
     ]);
 
     if (settings !== undefined) {
@@ -388,7 +448,7 @@ export const notificationsPanel = (
       };
     }
 
-    show(state, settings);
+    show(state, settings, android);
   };
 
   return { start: load, plays: (kind) => rules.sounds.includes(kind) };

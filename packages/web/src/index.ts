@@ -39,6 +39,7 @@ import { Equal, Schema } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import config from "../pwa.config.ts";
 import { aboutPanel } from "./about.ts";
+import { connectAndroidApp } from "./android-app.ts";
 import { backupsPanel } from "./backups.ts";
 import { call, listenForEvents, onMismatched, onUnpaired } from "./api.ts";
 import { commandBar } from "./command-bar.ts";
@@ -302,7 +303,34 @@ const settings = settingsPage({ onSaved: reloadCameras });
 
 void settings.start();
 
-const notifications = notificationsPanel(pwa.worker);
+// The Android app, when the page runs in it: a tapped alert opens its page
+// here, and Settings shows the address the app opens
+const androidApp = connectAndroidApp({
+  onDeepLink: (url) => {
+    if (new URL(url, location.href).origin === location.origin) navigate(url);
+    else location.assign(url);
+  },
+}).catch(() => undefined);
+
+void androidApp.then((app) => {
+  const card = find("gw-card", "settings-android");
+  const row = find("gw-setting-row", "settings-android-row");
+
+  if (app === undefined || card === null) return;
+
+  card.hidden = false;
+
+  if (row !== null) row.description = app.address;
+
+  find("gw-button", "settings-android-change")?.addEventListener(
+    "click",
+    () => {
+      void app.changeAddress();
+    },
+  );
+});
+
+const notifications = notificationsPanel(pwa.worker, androidApp);
 
 void notifications.start();
 
@@ -323,6 +351,10 @@ const pairFromKey = "kestrel:pair-from";
 // Pairing: once paired, the app starts again with the server's cookie, so
 // every page loads as a paired browser, back where it was sent from
 const pair = pairPage({
+  deviceName: () =>
+    androidApp.then((app) =>
+      app === undefined ? undefined : `Kestrel app on ${app.phone}`,
+    ),
   onPaired: () => {
     const from = sessionStorage.getItem(pairFromKey);
 

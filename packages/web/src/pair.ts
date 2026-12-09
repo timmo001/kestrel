@@ -15,6 +15,8 @@ import { find } from "./shared.ts";
 export interface PairOptions {
   /** Once paired, such as to start the app again. */
   readonly onPaired: () => void;
+  /** What Settings lists this device as, where it knows better than the browser, such as the Android app. */
+  readonly deviceName?: () => Promise<string | undefined>;
 }
 
 export interface PairPage {
@@ -52,10 +54,10 @@ export const pairPage = (options: PairOptions): PairPage => {
     say("");
 
     try {
+      const name = (await options.deviceName?.()) ?? browserName();
+
       await call((api) =>
-        api.devices.pair({
-          payload: { code, name: browserName(), kind: "browser" },
-        }),
+        api.devices.pair({ payload: { code, name, kind: "browser" } }),
       );
 
       options.onPaired();
