@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The app icon's tile, the logo's own dark grey in both modes, and the
+  notification icon's accent: the kestrel's yellow cere.
+-->
+<resources>
+  <color name="ic_launcher_background">#2B2F36</color>
+  <color name="gw_notification_color">#B07F0A</color>
+</resources>

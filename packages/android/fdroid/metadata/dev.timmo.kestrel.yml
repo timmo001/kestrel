@@ -1,0 +1,23 @@
+---
+# What F-Droid clients show for the app.
+Name: Kestrel
+Summary: Your cameras' live view, recordings and alerts from your Kestrel server
+Description: |-
+  The Android app for Kestrel, which records your cameras and recorders on
+  your own server.
+
+  * Open your Kestrel server at its address, at home or through a VPN or a
+    sign-in of your own in front of it, with your password manager
+  * Watch your cameras live, and play back their recordings and events
+  * Get alerts for people, parcels, vehicles, animals, motion and problems
+    with the server, even with the app closed
+  * Open a camera on Live from its alert, or its recording from just before
+  * Hear Kestrel's own sound for the kinds of alert you pick
+AuthorName: timmo001
+License: Apache-2.0
+Categories:
+  - Multimedia
+  - Security
+WebSite: https://kestrel.timmo.dev
+SourceCode: https://github.com/timmo001/kestrel
+IssueTracker: https://github.com/timmo001/kestrel/issues

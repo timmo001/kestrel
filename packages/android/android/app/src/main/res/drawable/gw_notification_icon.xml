@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The notification icon, in place of the shell's Groundwork mark: the
+  kestrel's outline, bill and cere in white, with the eye left open, which
+  the system tints.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="64"
+  android:viewportHeight="64">
+  <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+    android:pathData="M6 64 C8 57 10 51 12.5 45 C12 38 13 33 16 30.5 C20.5 20.5 28.5 14.5 37.5 14.5 C43.5 14.5 47.5 16.5 49.5 20 L50 26.5 C49 31.5 46 35.5 42.5 38.5 C44 45 47.5 53 52 64 Z M35.9 25 a4.6 4.6 0 1 0 9.2 0 a4.6 4.6 0 1 0 -9.2 0 Z" />
+  <path android:fillColor="#FFFFFF"
+    android:pathData="M48.5 21.5 C53.5 20.2 57.8 23.6 57.3 29.6 C57.1 31 56.7 32.4 56.1 33.6 C55.7 31.6 54.5 30.4 52.9 30.2 L48.2 30.4 Z M46.6 19.8 C49 18.8 51.8 19.4 52.8 21.6 L52.4 26.2 L47.4 26.6 Z" />
+</vector>

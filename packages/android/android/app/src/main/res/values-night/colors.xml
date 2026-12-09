@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification icon's accent in dark mode: the kestrel's yellow cere, as the logo has it. -->
+<resources>
+  <color name="gw_notification_color">#F2B31D</color>
+</resources>

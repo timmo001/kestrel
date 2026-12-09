@@ -1,0 +1,65 @@
+<!doctype html>
+<!--
+  The address page, bundled into the app: where the app asks for Kestrel's
+  address, typed in or read from a pairing code, and where it comes back
+  when the address can't be reached or is being changed. Once it has one,
+  the app opens Kestrel there instead.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Kestrel</title>
+    <!-- theme:boot -->
+    <link rel="stylesheet" href="index.css" />
+  </head>
+  <body>
+    <gw-app-bar>
+      <span slot="brand" class="brand">
+        <img src="logo.svg" alt="" width="28" height="28" />
+        Kestrel
+      </span>
+      <gw-theme-picker slot="actions"></gw-theme-picker>
+    </gw-app-bar>
+    <main>
+      <gw-card id="unreachable" hidden heading="Can't reach Kestrel">
+        <p class="status"></p>
+        <gw-button class="retry">Try again</gw-button>
+      </gw-card>
+
+      <gw-card
+        heading="Open Kestrel"
+        description="Kestrel's address, as you'd open it in a browser. Anything that signs you in before Kestrel, such as a login page, works as it does in a browser, password manager included."
+      >
+        <form class="address">
+          <gw-input
+            name="address"
+            label="Address"
+            inputmode="url"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="https://kestrel.example.com"
+            autocomplete="url"
+            required
+          ></gw-input>
+          <gw-button type="submit">Open</gw-button>
+          <p class="error address-error" role="alert"></p>
+        </form>
+      </gw-card>
+
+      <gw-card
+        heading="Scan a pairing code"
+        description="In Kestrel on another device, open Settings, then Devices, and pick Pair a device. Scanning its code opens Kestrel here and pairs this phone."
+      >
+        <gw-button class="scan" appearance="outlined" variant="neutral"
+          >Scan the code</gw-button
+        >
+        <p class="error scan-error" role="alert"></p>
+      </gw-card>
+    </main>
+    <script type="module" src="index.js"></script>
+  </body>
+</html>

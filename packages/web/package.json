@@ -18,6 +18,7 @@
     "@fontsource-variable/inter": "5.3.1",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@fontsource-variable/mona-sans": "5.3.1",
+    "@timmo001/groundwork-mobile": "0.62.0",
     "@timmo001/groundwork-pwa": "0.62.0",
     "@timmo001/groundwork-tokens": "0.62.0",
     "@timmo001/groundwork-ui": "0.62.0",

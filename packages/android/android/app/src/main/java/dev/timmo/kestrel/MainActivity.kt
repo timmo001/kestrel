@@ -1,0 +1,160 @@
+/**
+ * Kestrel's activity: the shell, opening Kestrel's own web client at the
+ * address the person gave, or the bundled address page until there's one.
+ * Whatever signs in before Kestrel, such as a login page in front of it,
+ * stays in the app as in a browser, so a password manager fills it in. The
+ * page's push requests carry the WebView's sign-in, so they get past that
+ * login too, and are sent again each time the app opens, in case Android
+ * renewed the push address while the app was closed.
+ */
+package dev.timmo.kestrel
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import androidx.webkit.WebResourceErrorCompat
+import dev.timmo.groundwork.shell.Bridge
+import dev.timmo.groundwork.shell.Push
+import dev.timmo.groundwork.shell.ShellActivity
+import org.json.JSONObject
+
+class MainActivity : ShellActivity() {
+  /** The address page: the bundled one, or its dev server in debug builds. */
+  private val addressPage: String
+    get() = super.startUrl
+
+  /** Kestrel at its address, or the address page until there's one. */
+  override val startUrl: String
+    get() = Address.get(this) ?: addressPage
+
+  override fun allowedOrigins(): Set<String> =
+    super.allowedOrigins() + Address.originOf(addressPage) + listOfNotNull(Address.get(this)?.let(Address::originOf))
+
+  /** Whether a page is Kestrel's or the app's own, rather than a sign-in on the way. */
+  private fun ours(url: String?) = url != null && Address.originOf(url) in allowedOrigins()
+
+  /** Whether the push subscription was sent again since the app started. */
+  private var pushRefreshed = false
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    AlertChannels.create(this)
+  }
+
+  /**
+   * Keeps sign-in pages in the app: a redirect, or any page opened from one
+   * that isn't Kestrel's, such as a login page's own links and its way back.
+   * Links from Kestrel's own pages to elsewhere still open in the browser.
+   * When Kestrel's address doesn't answer, the address page says so.
+   */
+  override fun createWebView(): WebView =
+    super.createWebView().apply {
+      webViewClient =
+        object : ShellWebViewClient() {
+          override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val scheme = request.url.scheme?.lowercase()
+            val web = scheme == "http" || scheme == "https"
+
+            if (web && request.isForMainFrame && (request.isRedirect || !ours(view.url))) return false
+
+            return super.shouldOverrideUrlLoading(view, request)
+          }
+
+          override fun onPageFinished(view: WebView, url: String?) {
+            super.onPageFinished(view, url)
+
+            val address = Address.get(this@MainActivity) ?: return
+
+            if (url != null && Address.originOf(url) == Address.originOf(address)) refreshPush()
+          }
+
+          override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceErrorCompat) {
+            super.onReceivedError(view, request, error)
+
+            if (!request.isForMainFrame || Address.originOf(request.url.toString()) == Address.originOf(addressPage)) {
+              return
+            }
+
+            view.post { view.loadUrl("$addressPage?unreachable=1") }
+          }
+        }
+    }
+
+  override fun onBridgeReady(bridge: Bridge) {
+    // The phone's name, for the server's list of devices and push clients
+    bridge.handle("phone") { _, reply -> reply.ok(JSONObject().put("name", Build.MODEL)) }
+
+    bridge.handle("address") { _, reply ->
+      reply.ok(JSONObject().put("url", Address.get(this) ?: JSONObject.NULL))
+    }
+
+    // Keeps the address and opens it, or a page there, such as a pairing link
+    bridge.handle("open") { request, reply ->
+      val params = request.paramsObject
+      val url = params.getString("url")
+
+      Address.set(this, url)
+      reply.ok(true)
+      refreshOrigins(params.optString("page").ifEmpty { url })
+    }
+
+    bridge.handle("changeAddress") { _, reply ->
+      reply.ok(true)
+      webView.loadUrl(addressPage)
+    }
+
+    // The shell's push requests, signed in as the page is, and kept so they
+    // can be sent again
+    bridge.handle("subscribePush") { request, reply ->
+      withNotificationPermission { granted ->
+        if (!granted) return@withNotificationPermission reply.ok("denied")
+
+        val params = request.paramsObject
+
+        Address.setPush(this, params)
+        Push.subscribe(this, signedIn(params)) { reply.ok(it) }
+      }
+    }
+
+    bridge.handle("unsubscribePush") { request, reply ->
+      Address.setPush(this, null)
+      Push.unsubscribe(this, signedIn(request.paramsObject)) { reply.ok(true) }
+    }
+  }
+
+  /**
+   * Push options with the WebView's cookies for the server, so the requests
+   * get past whatever signs in before Kestrel, as the page's own do.
+   */
+  private fun signedIn(params: JSONObject): JSONObject {
+    val service = params.getString("service")
+    val headers = params.optJSONObject("headers") ?: JSONObject()
+
+    CookieManager.getInstance().getCookie(service)?.let { headers.put("Cookie", it) }
+
+    return JSONObject(params.toString()).put("headers", headers)
+  }
+
+  /**
+   * Sends the push subscription again once a page of Kestrel's has loaded,
+   * so it's signed in: Android can renew the push address while the app is
+   * closed, and the login in front of Kestrel may have turned it away then.
+   */
+  private fun refreshPush() {
+    if (pushRefreshed) return
+
+    val params = Address.push(this) ?: return
+
+    if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+
+    // Only for the address the app opens now
+    if (Address.originOf(params.getString("service")) != Address.get(this)?.let(Address::originOf)) return
+
+    pushRefreshed = true
+    Push.subscribe(this, signedIn(params)) {}
+  }
+}

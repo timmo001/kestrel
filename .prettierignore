@@ -19,6 +19,10 @@ packages/desktop/.cottontail-tmp/
 packages/desktop/build/
 packages/desktop/artifacts/
 packages/desktop/vendor/
+# The Android app's Gradle project, with Groundwork's synced shell, and the
+# sync's record of it
+packages/android/android/
+sync.lock.json
 # The Python connector's environment and build output
 .venv/
 .pytest_cache/

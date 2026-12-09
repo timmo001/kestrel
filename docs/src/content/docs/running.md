@@ -96,6 +96,32 @@ banner away for good in that browser, and Install stays in Settings for as
 long as the browser can install it. Other browsers install from their own
 menu, such as Safari's Add to Home Screen.
 
+## Android app
+
+The Android app opens the server's own pages, so it has everything the web
+app has, with alerts that arrive and play their sounds while the app is
+closed. It needs Android 14 or later. Each release attaches the APK, and
+adds it to the F-Droid repository at `https://android.timmo.dev/repo`: add
+that repository in an F-Droid client such as F-Droid or Droid-ify, or add
+`timmo001/kestrel` to Obtainium, for updates.
+
+On first start the app asks for the server's address, as you'd open it in a
+browser, or scans a pairing code from Settings, Devices on another device,
+which opens the server and pairs the phone in one go. Anything in front of
+the server that signs you in, such as a reverse proxy's login page, shows
+in the app as it does in a browser, and your password manager can fill it.
+Then pair the phone with the server as you would a browser. A server on
+your home network needs the app to be allowed to reach it on Android 17 and
+later. Settings, Kestrel's address, Change goes back to the address page.
+
+Notify me in Settings, Notifications gets this phone alerts. Each kind of
+alert has a channel of its own in the phone's notification settings, with
+Kestrel's sound for that kind, and the kinds you pick under Sounds play it.
+The rest come with the phone's usual notification sound. Tapping an alert
+opens its camera on Live, and its Recording button opens Recordings from
+just before. The app sends its subscription again each time it opens, in
+case Android changed it while the app was closed.
+
 ## Your sources
 
 The server's sources, such as a recorder, and the names you give cameras are

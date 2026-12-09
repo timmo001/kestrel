@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's name, and the names of its alert channels in the phone's settings. -->
+<resources>
+  <string name="app_name">Kestrel</string>
+  <string name="channel_group_alerts">Alerts</string>
+  <string name="channel_alerts">Alerts without their own sound</string>
+  <string name="channel_alerts_description">Alerts whose kind isn\'t picked under Sounds in Kestrel\'s Settings, with the phone\'s usual sound</string>
+  <string name="channel_person">People</string>
+  <string name="channel_parcel">Parcels</string>
+  <string name="channel_vehicle">Vehicles</string>
+  <string name="channel_animal">Animals</string>
+  <string name="channel_motion">Motion</string>
+  <string name="channel_pir">PIR</string>
+  <string name="channel_attention">Problems with the server</string>
+  <string name="channel_sound_description">With Kestrel\'s own sound for this kind, when it\'s picked under Sounds in Kestrel\'s Settings</string>
+</resources>
