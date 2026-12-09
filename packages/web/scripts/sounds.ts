@@ -1,10 +1,11 @@
 /**
  * Writes the alert sounds, one WAV for each kind of alert, made here from
  * sine waves and noise rather than recorded, so there's nothing to license:
- * a doorbell for a person, a knock for a parcel, a horn for a vehicle, a
- * chirp for an animal, rustling leaves for motion, a sonar ping for PIR,
- * and a machine winding down for a problem with the server. Each is brought
- * to the same loudness, so none startles more than another. The noise
+ * three marimba notes rising for a person, a knock for a parcel, a horn for
+ * a vehicle, a chirp for an animal, rustling leaves for motion, a sonar ping
+ * for PIR, and a machine winding down for a problem with the server. Each
+ * is brought to the same loudness as a phone's speaker plays it, so none
+ * startles more than another. The noise
  * comes from a fixed seed, so running it again writes the same files.
  * Change a sound here and run `bun run sounds`; pass a folder to write them
  * there instead of `src/sounds/`.
@@ -134,18 +135,22 @@ const sweptNoise = (
   return out;
 };
 
-/** A knock on a door: a low thud with a short crack of noise on top. */
+/**
+ * A knock on a door: the door's hollow thud and the knuckle's crack on top,
+ * pitched where a phone's speaker still plays the thud.
+ */
 const knock = (seed: number): Samples => {
-  const out = struck(110, 0.16, 0.035, [
+  const out = struck(210, 0.18, 0.05, [
     [1, 1],
-    [2.3, 0.4],
+    [2.3, 0.55],
+    [3.9, 0.3],
   ]);
 
   mix(
     out,
     sweptNoise(0.03, 1800, 900, (progress) => (1 - progress) ** 2, seed),
     0,
-    0.6,
+    0.8,
   );
 
   return out;
@@ -215,21 +220,40 @@ const glide = (
   return out;
 };
 
-/** A bell's partials, not quite whole multiples, which is what makes it ring rather than hum. */
-const bell = [
+/** A marimba's partials: a wooden bar tuned so its overtones sit two octaves and a third up, and die fast. */
+const marimba = [
   [1, 1],
-  [2, 0.5],
-  [2.76, 0.35],
-  [5.4, 0.12],
+  [3.93, 0.22],
+  [9.2, 0.05],
 ] as const;
 
-const sounds = {
-  /** Ding-dong: two bell notes falling a third, as a doorbell. */
-  person: () => {
-    const out = silence(2);
+/** One soft marimba note, the mallet's knock on wood under it. */
+const woodNote = (
+  frequency: number,
+  seconds: number,
+  seed: number,
+  decay = 0.22,
+): Samples => {
+  const out = struck(frequency, seconds, decay, marimba);
 
-    mix(out, struck(659.25, 1.4, 0.55, bell), 0);
-    mix(out, struck(523.25, 1.6, 0.7, bell), 0.45);
+  mix(
+    out,
+    sweptNoise(0.02, 1800, 900, (progress) => (1 - progress) ** 3, seed),
+    0,
+    0.2,
+  );
+
+  return out;
+};
+
+const sounds = {
+  /** Da-da-dum: three marimba notes rising through a major chord, a friendly "someone's here". */
+  person: () => {
+    const out = silence(1.25);
+
+    mix(out, woodNote(440, 0.45, 1), 0);
+    mix(out, woodNote(554.37, 0.45, 2), 0.13);
+    mix(out, woodNote(659.25, 0.9, 3, 0.3), 0.26);
 
     return out;
   },
@@ -375,12 +399,32 @@ const kWeighting = (): ReadonlyArray<Biquad> => {
 };
 
 /**
- * A sound's loudest momentary loudness, in LUFS: the K-weighted level over
- * the loudest 400 milliseconds, as a meter reads a short sound. A sound
- * shorter than that is measured whole, as if padded with silence.
+ * A phone speaker's roll-off: it plays little below about 400 hertz, so a
+ * sound's bass counts for nothing there. Two Butterworth high-passes, as
+ * steep as a small speaker falls away.
+ */
+const phoneSpeaker = (): ReadonlyArray<Biquad> => {
+  const tune = Math.tan((Math.PI * 400) / rate);
+  const q = Math.SQRT1_2;
+  const a0 = 1 + tune / q + tune * tune;
+
+  const highPass = {
+    b: [1 / a0, -2 / a0, 1 / a0],
+    a: [(2 * (tune * tune - 1)) / a0, (1 - tune / q + tune * tune) / a0],
+  } as const;
+
+  return [highPass, highPass];
+};
+
+/**
+ * A sound's loudest momentary loudness, in LUFS, as it comes out of a
+ * phone's speaker: the K-weighted level over the loudest 400 milliseconds,
+ * as a meter reads a short sound. A sound shorter than that is measured
+ * whole, as if padded with silence.
  */
 const momentaryLoudness = (samples: Samples): number => {
-  const weighted = kWeighting().reduce(filter, samples);
+  const weighted = [...phoneSpeaker(), ...kWeighting()].reduce(filter, samples);
+
   const window = Math.round(0.4 * rate);
   const step = Math.round(0.01 * rate);
   let loudest = 0;
@@ -406,38 +450,54 @@ const momentaryLoudness = (samples: Samples): number => {
   return -0.691 + 10 * Math.log10(loudest);
 };
 
-/** How loud each sound is made: the same for all, so none startles more than another. */
-const targetLoudness = -20;
+/**
+ * How loud each sound is made: the same for all, so none startles more than
+ * another, and loud enough to hear from a phone in a pocket or across a
+ * room, as its own notification sounds are.
+ */
+const targetLoudness = -14;
 
 /** The highest a sample may reach, a little under full scale. */
 const ceiling = 0.89;
 
+/** A sample at `gain`, untouched below three quarters of `ceiling`, then bent smoothly towards it. */
+const limit = (value: number, gain: number) => {
+  const scaled = value * gain;
+  const knee = ceiling * 0.75;
+
+  return Math.abs(scaled) <= knee
+    ? scaled
+    : Math.sign(scaled) *
+        (knee +
+          (ceiling - knee) *
+            Math.tanh((Math.abs(scaled) - knee) / (ceiling - knee)));
+};
+
 /**
  * The sound brought to `targetLoudness`, with a short fade at the end. A
  * sound whose peaks would pass `ceiling` there is softly limited instead of
- * turned down, so it stays as loud as the rest.
+ * turned down, and turned up again for what the limiting took, so it stays
+ * as loud as the rest.
  */
 const finish = (samples: Samples): Samples => {
-  const gain = 10 ** ((targetLoudness - momentaryLoudness(samples)) / 20);
   const fade = Math.round(0.01 * rate);
+  let gain = 10 ** ((targetLoudness - momentaryLoudness(samples)) / 20);
 
-  return samples.map((value, index) => {
-    const tail = Math.min(1, (samples.length - index) / fade);
-    const scaled = value * gain;
+  // A sharp sound loses some loudness to the limiting; a few passes win it back
+  for (let pass = 0; pass < 6; pass++) {
+    const short =
+      targetLoudness -
+      momentaryLoudness(samples.map((value) => limit(value, gain)));
 
-    // Untouched below three quarters of the ceiling, then bent smoothly towards it
-    const knee = ceiling * 0.75;
+    if (short < 0.2) break;
 
-    const limited =
-      Math.abs(scaled) <= knee
-        ? scaled
-        : Math.sign(scaled) *
-          (knee +
-            (ceiling - knee) *
-              Math.tanh((Math.abs(scaled) - knee) / (ceiling - knee)));
+    gain *= 10 ** (short / 20);
+  }
 
-    return limited * tail;
-  });
+  return samples.map(
+    (value, index) =>
+      limit(value, gain) * Math.min(1, (samples.length - index) / fade),
+  );
 };
 
 /** 16-bit mono PCM in a WAV file. */
