@@ -6,17 +6,26 @@
  * its passkeys work where the site lists the app in its assetlinks.json. The
  * page's push requests carry the WebView's sign-in, so they get past that
  * login too, and are sent again each time the app opens, in case Android
- * renewed the push address while the app was closed.
+ * renewed the push address while the app was closed. What the page puts
+ * full screen, such as a player, covers the app with the system bars hidden.
  */
 package dev.timmo.kestrel
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebResourceErrorCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
@@ -43,9 +52,52 @@ class MainActivity : ShellActivity() {
   /** Whether the push subscription was sent again since the app started. */
   private var pushRefreshed = false
 
+  /** What the page shows full screen, such as a player, while it does. */
+  private var fullScreen: Pair<View, WebChromeClient.CustomViewCallback>? = null
+
+  /** Back leaves full screen before it steps back through the page. */
+  private val leaveFullScreen =
+    object : OnBackPressedCallback(false) {
+      override fun handleOnBackPressed() {
+        fullScreen?.second?.onCustomViewHidden()
+        hideFullScreen()
+      }
+    }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     AlertChannels.create(this)
+    // Added after the shell's own, so it's asked first
+    onBackPressedDispatcher.addCallback(this, leaveFullScreen)
+  }
+
+  /** Shows what the page put full screen over everything, with the system bars hidden. */
+  private fun showFullScreen(view: View, callback: WebChromeClient.CustomViewCallback) {
+    if (fullScreen != null) {
+      callback.onCustomViewHidden()
+      return
+    }
+
+    fullScreen = view to callback
+    view.setBackgroundColor(Color.BLACK)
+    (window.decorView as ViewGroup).addView(
+      view,
+      ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+    )
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      hide(WindowInsetsCompat.Type.systemBars())
+    }
+    leaveFullScreen.isEnabled = true
+  }
+
+  private fun hideFullScreen() {
+    val (view, _) = fullScreen ?: return
+
+    fullScreen = null
+    (window.decorView as ViewGroup).removeView(view)
+    WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+    leaveFullScreen.isEnabled = false
   }
 
   /**
@@ -62,6 +114,15 @@ class MainActivity : ShellActivity() {
       if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
         WebSettingsCompat.setWebAuthenticationSupport(settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP)
       }
+
+      // The page's full screen, such as a player's: the WebView hands over a
+      // view to show, which the shell doesn't, so without this it does nothing
+      webChromeClient =
+        object : ShellChromeClient() {
+          override fun onShowCustomView(view: View, callback: CustomViewCallback) = showFullScreen(view, callback)
+
+          override fun onHideCustomView() = hideFullScreen()
+        }
 
       webViewClient =
         object : ShellWebViewClient() {
