@@ -1,17 +1,11 @@
-A test alert to check your notifications, full screen in the Android app, and a page that no longer slides sideways on a phone.
+Alerts show the camera's picture, and on Android a person, vehicle, animal or motion stays live while it's still in view.
 
 ## Notifications
 
-- Settings, Notifications has a Test alert: pick one of your cameras and a kind, and it sends this device an alert as that camera would now, with its name, the Live and Recording buttons and this device's sound for the kind. Only the device you send it from gets it, and it doesn't replace a real alert from the camera. The API has it as `POST /api/alerts/test`.
+- Each camera's alert carries its picture as it alerted: a frame from the camera's live stream, kept for a day behind the same sign-in as the rest of Kestrel. The alert arrives straight away and the picture follows a moment later, without another sound. Browsers that show notification pictures, such as Chrome on Android, show it too. The API serves it at `GET /api/alerts/pictures/<id>`, named in the alert's `image`.
+- A person, vehicle, animal or motion alert stays live while anything that set it off is still in view. Once the last one has gone, a quiet alert takes its place saying how long it lasted, such as "In Drive, ended after 1 min 23 s". One that's still going after 5 minutes ends the same way, saying so.
+- Test alert sends the picture too, and for those four kinds stays live for 20 seconds, then ends, so you can try both from Settings.
 
 ## Android app
 
-- Full screen works. The player covers the screen with the status and navigation bars hidden, and back leaves full screen.
-
-## Web app
-
-- Docs is now a button in Settings, About, beside Release notes, rather than a menu of its own in the app bar. The desktop app still opens the docs built into it.
-
-## Fixes
-
-- On a phone with a larger font size, the app bar's menu was pushed past the edge of the screen and the whole page could slide sideways, which looked like it had zoomed. The menu is gone, and the page no longer pans sideways whatever overflows.
+- A live alert is a Live Update on Android 16, with a timer from when it started and the kind in the status bar, and an ongoing notification on older Android. It shows the picture small while it's live and large once it ends.
