@@ -29,6 +29,8 @@ overrides:
       - libwebkit2gtk-4.1-0
       - libgtk-3-0
       - libayatana-appindicator3-1
+      # notify-send, for the desktop app's alerts
+      - libnotify-bin
   rpm:
     depends:
       - glibc
@@ -39,6 +41,7 @@ overrides:
       - webkit2gtk4.1
       - gtk3
       - libayatana-appindicator-gtk3
+      - libnotify
 contents:
   - src: opt/kestrel-nvr
     dst: /opt/kestrel-nvr

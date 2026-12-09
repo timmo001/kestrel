@@ -16,6 +16,7 @@ depends=('glibc' 'gcc-libs')
 optdepends=('webkit2gtk-4.1: the desktop app'
             'gtk3: the desktop app'
             'libayatana-appindicator: the desktop app in the tray'
+            'libnotify: alerts from the desktop app'
             'ffmpeg: recording cameras')
 provides=('kestrel-nvr')
 # The AUR's kestrel, a file encryption tool, has a kestrel command too
