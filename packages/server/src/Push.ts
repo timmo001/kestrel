@@ -60,6 +60,18 @@ export interface PushClient {
   readonly device: string | null;
 }
 
+/**
+ * How the push service handles a push. `high` urgency reaches a sleeping
+ * phone at once, where `normal`, the default, can wait for it to wake, and
+ * lets the Android app start work from it. `ttl` is how many seconds the
+ * push service keeps trying a phone that's off before giving up; four weeks
+ * by default.
+ */
+export interface SendOptions {
+  readonly urgency?: webPush.Urgency;
+  readonly ttl?: number;
+}
+
 export class Push extends Context.Service<
   Push,
   {
@@ -67,6 +79,7 @@ export class Push extends Context.Service<
     readonly send: (
       payload: PushPayload,
       clients: ReadonlyArray<string>,
+      options?: SendOptions,
     ) => Effect.Effect<void>;
     /** The clients with a subscription. */
     readonly clients: Effect.Effect<ReadonlyArray<PushClient>>;
@@ -140,9 +153,16 @@ export class Push extends Context.Service<
       const send = Effect.fn("Push.send")(function* (
         payload: PushPayload,
         clients: ReadonlyArray<string>,
+        options: SendOptions = {},
       ) {
         const { subscriptions } = yield* Ref.get(state);
         const body = JSON.stringify(payload);
+
+        // web-push's own defaults stand for what isn't given
+        const request: webPush.RequestOptions = {
+          urgency: options.urgency,
+          TTL: options.ttl,
+        };
 
         const gone = yield* Effect.forEach(
           subscriptions.filter((subscription) =>
@@ -150,7 +170,7 @@ export class Push extends Context.Service<
           ),
           (subscription) =>
             Effect.tryPromise(() =>
-              webPush.sendNotification(subscription, body),
+              webPush.sendNotification(subscription, body, request),
             ).pipe(
               Effect.as(Option.none<string>()),
               Effect.catch((error) =>

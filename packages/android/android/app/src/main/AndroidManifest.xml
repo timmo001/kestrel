@@ -5,13 +5,16 @@
   without which a Kestrel at a home network address can't be reached. The
   shell's own manifest adds the internet and notifications. The app's push
   service replaces the shell's, so each kind of alert goes to its own
-  channel, with its own sound.
+  channel, with its own sound, and a live alert's picture is kept fresh by
+  a foreground service running on the alert itself.
 -->
 <manifest
   xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.CAMERA" />
   <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
   <application
     android:icon="@mipmap/ic_launcher"
@@ -43,6 +46,17 @@
       <intent-filter>
         <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
       </intent-filter>
+    </service>
+
+    <!-- Keeps a live alert's picture fresh, running on the alert's own
+         notification -->
+    <service
+      android:name=".LivePictures"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Shows a fresh camera frame in a live alert while what set it off is in view" />
     </service>
   </application>
 </manifest>

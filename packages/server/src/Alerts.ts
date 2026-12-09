@@ -57,11 +57,11 @@ import {
   defaultAlertKinds,
   defaultAlertSounds,
 } from "./Api.ts";
-import { AlertPictures, pictureLink } from "./AlertPictures.ts";
+import { AlertPictures, frameLink, pictureLink } from "./AlertPictures.ts";
 import { Attention } from "./Attention.ts";
 import { EventStore } from "./EventStore.ts";
 import { stateFolder } from "./Folders.ts";
-import { Push } from "./Push.ts";
+import { Push, type SendOptions } from "./Push.ts";
 import { Sources } from "./Sources.ts";
 
 /** How long a camera waits before alerting the same kind again. */
@@ -86,6 +86,16 @@ export const liveFor = Duration.minutes(5);
 
 /** How long a test alert stays live, so its end can be seen too. */
 const testLiveFor = Duration.seconds(20);
+
+/**
+ * How an alert's push travels: at once to a sleeping phone, and given up on
+ * if a phone that's off doesn't take it soon enough to still matter. A
+ * problem with the server keeps for a day, a camera's alert ten minutes.
+ */
+const sendOptions = (alert: Alert): SendOptions => ({
+  urgency: "high",
+  ttl: alert.camera === null ? 86_400 : 600,
+});
 
 /** One device's rules, with the paired device that saved them. */
 const Kept = Schema.Struct({
@@ -299,10 +309,11 @@ const tones = {
  * app reads to pick the kind's notification channel, since it plays the
  * sound with the app closed.
  *
- * The camera's picture goes as the push's `image`. A live alert is ongoing
- * work, which the Android app shows as a Live Update with a timer from when
- * it started, and a browser keeps until the quiet alert that ends it takes
- * its place.
+ * The camera's picture goes as the push's `image`, and where to fetch a
+ * fresh frame from the camera as `data.frame`. A live alert is ongoing work,
+ * which the Android app shows with a timer from when it started and a
+ * picture it keeps fresh from `data.frame`, and a browser keeps until the
+ * quiet alert that ends it takes its place.
  */
 export const payloadOf = (
   alert: Alert,
@@ -318,6 +329,7 @@ export const payloadOf = (
     data: {
       kind: alert.kind,
       camera: alert.camera ?? "",
+      frame: alert.camera === null ? "" : frameLink(alert.camera),
       sound: String(sound),
     },
   };
@@ -567,7 +579,11 @@ export class Alerts extends Context.Service<
             .map((rules) => rules.client);
 
           if (group.length > 0) {
-            yield* push.send(payloadOf(alert, sound, shown), group);
+            yield* push.send(
+              payloadOf(alert, sound, shown),
+              group,
+              sendOptions(alert),
+            );
           }
         }
 
@@ -932,9 +948,11 @@ export class Alerts extends Context.Service<
         const sound = playsSound(rules, alert);
         const live = liveKinds.has(kind);
 
-        yield* push.send(payloadOf(alert, sound, live ? { live: now } : {}), [
-          client,
-        ]);
+        yield* push.send(
+          payloadOf(alert, sound, live ? { live: now } : {}),
+          [client],
+          sendOptions(alert),
+        );
 
         // A live kind ends shortly, as a real one would once it's gone
         if (live) {
@@ -950,6 +968,7 @@ export class Alerts extends Context.Service<
                     { quiet: true },
                   ),
                   [client],
+                  sendOptions(alert),
                 ),
               ),
             ),

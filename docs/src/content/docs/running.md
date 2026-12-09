@@ -146,8 +146,9 @@ The rest come with the phone's usual notification sound. Tapping an alert
 opens its camera on Live, and its Recording button opens Recordings from
 just before. Each alert gains the camera's picture a moment after it
 arrives. A person, vehicle, animal or motion stays live while it's still in
-view, as a Live Update with a timer on Android 16, then turns into a normal
-alert saying how long it lasted, without another sound. The app sends its
+view, with a timer and the camera's picture, fresh every 2 seconds, then
+turns into a normal alert saying how long it lasted, without another sound.
+The app sends its
 subscription again each time it opens, in case Android changed it while the
 app was closed. Test alert, at the end of the Notifications panel, sends
 this device an alert from a camera and kind you pick, to check the picture,

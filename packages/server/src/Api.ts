@@ -57,6 +57,13 @@ export const RecordedStream = Schema.Literals(["main", "sub"]);
 /** A camera's id, as the two path segments of its routes. */
 const cameraParams = { source: SourceId, camera: CameraKey };
 
+/** No alert picture has that id, or it's gone, or a camera has no frame to give right now. */
+export class NoPicture extends Schema.TaggedError<NoPicture>()(
+  "NoPicture",
+  { message: Schema.String },
+  { httpApiStatus: 404 },
+) {}
+
 /** A camera's errors, on top of its own route's. */
 const cameraErrors = [
   UnknownSource,
@@ -185,6 +192,18 @@ export class CamerasGroup extends HttpApiGroup.make("cameras")
         HttpApiSchema.asUint8Array({ contentType: "image/jpeg" }),
       ),
       error: cameraErrors,
+    }),
+    /**
+     * A fresh frame from a camera's live stream now, as a JPEG at most 1024
+     * wide, such as for a live alert's picture. Unlike `still`, it works for
+     * every camera that plays live.
+     */
+    HttpApiEndpoint.get("frame", "/:source/:camera/frame", {
+      params: cameraParams,
+      success: Schema.Uint8Array.pipe(
+        HttpApiSchema.asUint8Array({ contentType: "image/jpeg" }),
+      ),
+      error: [NoPicture],
     }),
     /**
      * Where a camera that moves has its lens zoomed, its presets, its home
@@ -760,13 +779,6 @@ export const TestAlert = Schema.Struct({
 });
 
 export interface TestAlert extends Schema.Schema.Type<typeof TestAlert> {}
-
-/** No alert picture has that id, or it's gone. */
-export class NoPicture extends Schema.TaggedError<NoPicture>()(
-  "NoPicture",
-  { message: Schema.String },
-  { httpApiStatus: 404 },
-) {}
 
 /** What each device is alerted to, and the alerts themselves. */
 export class AlertsGroup extends HttpApiGroup.make("alerts")

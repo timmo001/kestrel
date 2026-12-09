@@ -84,6 +84,7 @@ test("a push says its kind and whether the device plays its sound, for the Andro
   expect(payloadOf(alert, true).data).toEqual({
     kind: "person",
     camera: "reolink-front-door/1",
+    frame: "api/cameras/reolink-front-door/1/frame",
     sound: "true",
   });
   expect(payloadOf(alert, false).data?.["sound"]).toBe("false");

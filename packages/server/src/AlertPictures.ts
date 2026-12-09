@@ -3,7 +3,8 @@
  * off: a frame from go2rtc, at most 1024 wide, kept in the state folder for
  * a day. The alert goes out before its picture is in, so asking for one
  * still on its way waits for it. Each id is random, and the picture sits
- * behind the API's sign-in like the rest of the API.
+ * behind the API's sign-in like the rest of the API. A fresh frame, kept
+ * nowhere, keeps a live alert's picture up to date.
  *
  * @module
  */
@@ -43,6 +44,9 @@ const isId = (id: string) => /^[0-9a-z]+-[0-9a-f-]{36}$/.test(id);
 /** The page a picture is at, relative to the app's root, as an alert's `image`. */
 export const pictureLink = (id: string) => `api/alerts/pictures/${id}`;
 
+/** Where a fresh frame from a camera is, relative to the app's root, such as `api/cameras/swann/3/frame`. */
+export const frameLink = (camera: CameraId) => `api/cameras/${camera}/frame`;
+
 export class AlertPictures extends Context.Service<
   AlertPictures,
   {
@@ -50,6 +54,8 @@ export class AlertPictures extends Context.Service<
     readonly take: (camera: CameraId) => Effect.Effect<string>;
     /** A picture by its id, as a JPEG, waiting for one still being taken. */
     readonly read: (id: string) => Effect.Effect<Uint8Array, NoPicture>;
+    /** A fresh frame from a camera now, as a JPEG, kept nowhere, such as for a live alert's picture. */
+    readonly frame: (camera: CameraId) => Effect.Effect<Uint8Array, NoPicture>;
   }
 >()("@timmo001/kestrel-server/AlertPictures") {
   static readonly layer = Layer.effect(
@@ -160,7 +166,20 @@ export class AlertPictures extends Context.Service<
         Effect.forkScoped,
       );
 
-      return AlertPictures.of({ take, read });
+      const frame = (camera: CameraId) =>
+        grab(camera).pipe(
+          Effect.tapError((error) =>
+            Effect.logDebug(`No frame from ${camera}: ${String(error)}`),
+          ),
+          Effect.mapError(
+            () =>
+              new NoPicture({
+                message: `There's no frame from ${camera} right now`,
+              }),
+          ),
+        );
+
+      return AlertPictures.of({ take, read, frame });
     }),
   );
 }

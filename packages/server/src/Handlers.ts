@@ -163,6 +163,7 @@ const CamerasHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const sources = yield* Sources;
     const library = yield* Library;
+    const pictures = yield* AlertPictures;
 
     return handlers
       .handle("list", () =>
@@ -236,6 +237,16 @@ const CamerasHandlers = HttpApiBuilder.group(
           Effect.map((picture) =>
             HttpServerResponse.uint8Array(picture.data, {
               contentType: picture.contentType,
+              headers: { "cache-control": "no-store" },
+            }),
+          ),
+        ),
+      )
+      .handle("frame", ({ params }) =>
+        pictures.frame(cameraId(params.source, params.camera)).pipe(
+          Effect.map((data) =>
+            HttpServerResponse.uint8Array(data, {
+              contentType: "image/jpeg",
               headers: { "cache-control": "no-store" },
             }),
           ),

@@ -26,6 +26,7 @@ recorder's channel 3, and its routes take the two as path segments.
 | `GET /api/cameras/:source/:camera/recordings?date=…` | A camera's recordings on one day, such as `2026-11-11`                                                  |
 | `GET /api/cameras/:source/:camera/video?…`           | Recorded video as MP4; see below                                                                        |
 | `GET /api/cameras/:source/:camera/still`             | A camera's still picture now, for one with `still`                                                      |
+| `GET /api/cameras/:source/:camera/frame`             | A fresh frame from a camera's live stream now, as a JPEG at most 1024 wide                              |
 | `GET /api/cameras/:source/:camera/ptz`               | Where a camera that moves has its lens zoomed, its presets, home and tracking                           |
 | `POST /api/cameras/:source/:camera/ptz`              | Moves it, zooms it, or changes its presets, home or tracking; see below                                 |
 | `GET /api/cameras/:source/:camera/picture`           | Its hue, brightness, contrast, saturation and sharpness, each from 0 to 1                               |
@@ -397,11 +398,17 @@ A camera's alert carries its picture as it alerted, in `image`: a frame from
 the camera's live stream, at most 1024 pixels wide, kept for a day at
 `/api/alerts/pictures/<id>` behind the same sign-in as the rest of the API.
 The alert goes out first, and asking for a picture still being taken waits
-for it.
+for it. Its `data.frame` is where to fetch a fresh frame from the camera,
+`api/cameras/<source>/<camera>/frame`.
+
+Alerts go out as urgent pushes, so a sleeping phone gets them at once. A
+phone that's off is tried for 10 minutes for a camera's alert, and a day
+for a problem with the server, then the alert is dropped.
 
 A person, vehicle, animal or motion stays live while what set it off is
 still in view: its push is ongoing work, started as the alert went out,
-which the Android app shows as a Live Update with a timer. Once each one in
+which the Android app shows with a timer and the camera's frame, fresh every
+2 seconds. Once each one in
 view has gone, a quiet alert with the same tag takes its place, saying how
 long it lasted, such as `In Drive, ended after 1 min 23 s`. One that hasn't
 ended after 5 minutes is ended the same way, as still going.
