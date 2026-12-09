@@ -393,6 +393,19 @@ Drive`, and it opens the camera on Live. Its two buttons are Live, and
 Recording, which opens Recordings at the camera 5 seconds before the event,
 the alert's `recording`. Some browsers, such as Safari, show no buttons.
 
+A camera's alert carries its picture as it alerted, in `image`: a frame from
+the camera's live stream, at most 1024 pixels wide, kept for a day at
+`/api/alerts/pictures/<id>` behind the same sign-in as the rest of the API.
+The alert goes out first, and asking for a picture still being taken waits
+for it.
+
+A person, vehicle, animal or motion stays live while what set it off is
+still in view: its push is ongoing work, started as the alert went out,
+which the Android app shows as a Live Update with a timer. Once each one in
+view has gone, a quiet alert with the same tag takes its place, saying how
+long it lasted, such as `In Drive, ended after 1 min 23 s`. One that hasn't
+ended after 5 minutes is ended the same way, as still going.
+
 | Endpoint                         | Does                                                                 |
 | -------------------------------- | -------------------------------------------------------------------- |
 | `GET /api/alerts`                | Every device's rules, with the paired device that saved them         |
@@ -400,10 +413,12 @@ the alert's `recording`. Some browsers, such as Safari, show no buttons.
 | `PUT /api/alerts/rules`          | Saves a client's rules, `{ client, attention, cameras, sounds }`     |
 | `GET /api/alerts/live`           | The asking device's alerts as server-sent events, for an app to show |
 | `POST /api/alerts/test`          | Sends one client a test alert, `{ client, camera, kind }`            |
+| `GET /api/alerts/pictures/<id>`  | A camera's picture as it alerted, as a JPEG                          |
 
 A test alert is built as the camera would send one now, with the camera's
-name, the Live and Recording buttons and the client's own sound pick. It goes
-to that client's push subscription and to the asking device's app on
+name and picture, the Live and Recording buttons and the client's own sound
+pick. A kind that stays live does for 20 seconds, then ends. It goes to that
+client's push subscription and to the asking device's app on
 `/api/alerts/live` alone, whatever its rules alert it to, with its own tag
 so it doesn't replace a real alert. The Notifications panel's Test alert
 sends one.

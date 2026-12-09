@@ -32,6 +32,7 @@ import {
   VersionMismatch,
 } from "./Api.ts";
 import { ActivityLog } from "./ActivityLog.ts";
+import { AlertPictures } from "./AlertPictures.ts";
 import { Alerts } from "./Alerts.ts";
 import { EventStore } from "./EventStore.ts";
 import * as Announce from "./Announce.ts";
@@ -446,7 +447,7 @@ export const layer = (options: ServeOptions) =>
     Layer.merge(Announce.layer(options)),
     Layer.merge(Supervisor.layer(options)),
     Layer.provide(Backups.layer),
-    Layer.provide(Alerts.layer),
+    Layer.provide(Alerts.layer.pipe(Layer.provideMerge(AlertPictures.layer))),
     Layer.provide(
       Rtsp.layer({
         hostname: options.hostname,

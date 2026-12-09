@@ -28,6 +28,7 @@ import {
   HttpApiSecurity,
 } from "effect/http-api";
 import { ActivityLog } from "./ActivityLog.ts";
+import { AlertPictures } from "./AlertPictures.ts";
 import { Alerts } from "./Alerts.ts";
 import {
   Api,
@@ -481,30 +482,50 @@ const AlertsHandlers = HttpApiBuilder.group(
   "alerts",
   Effect.fn(function* (handlers) {
     const alerts = yield* Alerts;
+    const pictures = yield* AlertPictures;
     const devices = yield* Devices;
 
     const askedBy = HttpServerRequest.HttpServerRequest.pipe(
       Effect.flatMap(devices.askedBy),
     );
 
-    return handlers
-      .handle("list", () => alerts.list)
-      .handle("rules", ({ query }) =>
-        askedBy.pipe(
-          Effect.flatMap((device) => alerts.settings(query.client, device)),
-        ),
-      )
-      .handle("save", ({ payload }) =>
-        askedBy.pipe(Effect.flatMap((device) => alerts.save(payload, device))),
-      )
-      .handle("live", () => askedBy.pipe(Effect.map(alerts.live)))
-      .handle("test", ({ payload }) =>
-        askedBy.pipe(Effect.flatMap((device) => alerts.test(payload, device))),
-      );
+    return (
+      handlers
+        .handle("list", () => alerts.list)
+        .handle("rules", ({ query }) =>
+          askedBy.pipe(
+            Effect.flatMap((device) => alerts.settings(query.client, device)),
+          ),
+        )
+        .handle("save", ({ payload }) =>
+          askedBy.pipe(
+            Effect.flatMap((device) => alerts.save(payload, device)),
+          ),
+        )
+        .handle("live", () => askedBy.pipe(Effect.map(alerts.live)))
+        .handle("test", ({ payload }) =>
+          askedBy.pipe(
+            Effect.flatMap((device) => alerts.test(payload, device)),
+          ),
+        )
+        // Each id is a new picture, so it keeps
+        .handle("picture", ({ params }) =>
+          pictures.read(params.id).pipe(
+            Effect.map((data) =>
+              HttpServerResponse.uint8Array(data, {
+                contentType: "image/jpeg",
+                headers: {
+                  "cache-control": "private, max-age=86400, immutable",
+                },
+              }),
+            ),
+          ),
+        )
+    );
   }),
 );
 
-/** The API's routes, needing the `Sources`, `Attention`, `Devices`, `Alerts`, `Identity`, `Jobs` and `Usage`. */
+/** The API's routes, needing the `Sources`, `Attention`, `Devices`, `Alerts`, `AlertPictures`, `Identity`, `Jobs` and `Usage`. */
 export const routes = HttpApiBuilder.layer(Api, {
   openapiPath: "/api/openapi.json",
 }).pipe(

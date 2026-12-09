@@ -1,7 +1,8 @@
 /**
  * Checks the ways alerts could go wrong without anyone noticing: a flood
  * from a busy camera, a device getting alerts it turned off, or none of
- * those it should get by default, and sounds playing for the wrong kinds.
+ * those it should get by default, sounds playing for the wrong kinds, and a
+ * live alert that never ends on the phone.
  */
 import type { CameraEvent } from "@timmo001/kestrel-core";
 import { expect, test } from "bun:test";
@@ -12,6 +13,8 @@ import {
   cooldown,
   cooldownKey,
   defaultRules,
+  endOf,
+  liveFor,
   payloadOf,
   playsSound,
   startOf,
@@ -84,6 +87,35 @@ test("a push says its kind and whether the device plays its sound, for the Andro
     sound: "true",
   });
   expect(payloadOf(alert, false).data?.["sound"]).toBe("false");
+});
+
+test("a live alert is ongoing from its start, then a quiet one in its place says how long it lasted", () => {
+  const alert = Struct.assign(alertFor({ zone: "Drive" }), {
+    image: "api/alerts/pictures/abc",
+  });
+
+  const live = payloadOf(alert, true, { live: 1_000 });
+
+  expect(live.image).toBe("api/alerts/pictures/abc");
+  expect(live.level).toBe("alert");
+  expect(live.ongoing).toEqual({
+    id: alert.tag,
+    status: "In Drive",
+    started: 1_000,
+  });
+
+  const ended = payloadOf(endOf(alert, 83_000, false), true, { quiet: true });
+
+  // The same tag, so it takes the live one's place, without a sound
+  expect(ended.tag).toBe(live.tag);
+  expect(ended.level).toBe("passive");
+  expect(ended.ongoing).toBeUndefined();
+  expect(ended.image).toBe(alert.image);
+  expect(ended.body).toBe("In Drive, ended after 1 min 23 s");
+
+  expect(endOf(alertFor(), Duration.toMillis(liveFor), true).body).toBe(
+    "Still going after 5 min",
+  );
 });
 
 test("only someone at the door and a parcel play a sound until a device picks its own", () => {

@@ -13,6 +13,11 @@
  * hear from it whether the device plays the alert's sound: by default only
  * for someone at the door and a parcel.
  *
+ * A camera's alert carries its picture as it alerted. A person, vehicle,
+ * animal or motion stays live while what set it off is still in view, as a
+ * Live Update on Android, then a quiet alert takes its place saying how long
+ * it lasted, or that it's still going after five minutes.
+ *
  * @module
  */
 import {
@@ -28,6 +33,7 @@ import {
   Context,
   Duration,
   Effect,
+  FiberMap,
   FileSystem,
   Layer,
   Option,
@@ -51,6 +57,7 @@ import {
   defaultAlertKinds,
   defaultAlertSounds,
 } from "./Api.ts";
+import { AlertPictures, pictureLink } from "./AlertPictures.ts";
 import { Attention } from "./Attention.ts";
 import { EventStore } from "./EventStore.ts";
 import { stateFolder } from "./Folders.ts";
@@ -65,6 +72,20 @@ const checkEvery = Duration.seconds(15);
 
 /** How far before an event its recording plays from, so the approach shows. */
 const leadIn = 5_000;
+
+/** The kinds that stay live on a phone while what set them off is still in view. */
+const liveKinds: ReadonlySet<AlertKind> = new Set([
+  "person",
+  "vehicle",
+  "animal",
+  "motion",
+]);
+
+/** How long an alert stays live at most, should its end never arrive. */
+export const liveFor = Duration.minutes(5);
+
+/** How long a test alert stays live, so its end can be seen too. */
+const testLiveFor = Duration.seconds(20);
 
 /** One device's rules, with the paired device that saved them. */
 const Kept = Schema.Struct({
@@ -221,6 +242,46 @@ export const alertOf = (
     : { ...alert, zone: event.zone, body: `In ${event.zone}` };
 };
 
+/** How long something lasted, such as `45 s` or `2 min 5 s`. */
+export const lasted = (millis: number) => {
+  const seconds = Math.max(1, Math.round(millis / 1000));
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+
+  if (minutes === 0) return `${seconds} s`;
+
+  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`;
+};
+
+/**
+ * An alert as it stops being live, `millis` after it started: ended after
+ * that long, or still going once it's been live as long as it can be.
+ */
+export const endOf = (
+  alert: Alert,
+  millis: number,
+  stillGoing: boolean,
+): Alert => {
+  const how = `${stillGoing ? "still going" : "ended"} after ${lasted(millis)}`;
+
+  return Struct.assign(alert, {
+    body:
+      alert.zone === undefined
+        ? `${how.charAt(0).toUpperCase()}${how.slice(1)}`
+        : `In ${alert.zone}, ${how}`,
+  });
+};
+
+/**
+ * How a push shows an alert: `live` from a time in Unix milliseconds, while
+ * what set it off is still in view, or `quiet`, taking the place of the one
+ * before without a sound.
+ */
+export interface Shown {
+  readonly live?: number;
+  readonly quiet?: boolean;
+}
+
 const tones = {
   motion: "warning",
   PIR: "important",
@@ -237,12 +298,21 @@ const tones = {
  * whether the device it goes to plays the kind's sound, which the Android
  * app reads to pick the kind's notification channel, since it plays the
  * sound with the app closed.
+ *
+ * The camera's picture goes as the push's `image`. A live alert is ongoing
+ * work, which the Android app shows as a Live Update with a timer from when
+ * it started, and a browser keeps until the quiet alert that ends it takes
+ * its place.
  */
-export const payloadOf = (alert: Alert, sound: boolean): PushPayload => {
+export const payloadOf = (
+  alert: Alert,
+  sound: boolean,
+  shown: Shown = {},
+): PushPayload => {
   const payload = {
     title: alert.title,
     tone: tones[alert.kind],
-    level: "alert" as const,
+    level: shown.quiet === true ? ("passive" as const) : ("alert" as const),
     tag: alert.tag,
     link: alert.link,
     data: {
@@ -255,14 +325,29 @@ export const payloadOf = (alert: Alert, sound: boolean): PushPayload => {
   const withBody =
     alert.body === undefined ? payload : { ...payload, body: alert.body };
 
-  return alert.recording === undefined
-    ? withBody
+  const withImage =
+    alert.image === undefined ? withBody : { ...withBody, image: alert.image };
+
+  const withActions =
+    alert.recording === undefined
+      ? withImage
+      : {
+          ...withImage,
+          actions: [
+            { title: "Live", link: alert.link },
+            { title: "Recording", link: alert.recording },
+          ],
+        };
+
+  return shown.live === undefined
+    ? withActions
     : {
-        ...withBody,
-        actions: [
-          { title: "Live", link: alert.link },
-          { title: "Recording", link: alert.recording },
-        ],
+        ...withActions,
+        ongoing: {
+          id: alert.tag,
+          status: alert.body ?? "Happening now",
+          started: shown.live,
+        },
       };
 };
 
@@ -304,6 +389,7 @@ export class Alerts extends Context.Service<
       const events = yield* EventStore;
       const attention = yield* Attention;
       const push = yield* Push;
+      const pictures = yield* AlertPictures;
       const directory = yield* stateFolder;
 
       const file = path.join(directory, "alerts.json");
@@ -461,9 +547,14 @@ export class Alerts extends Context.Service<
 
       /**
        * Sends an alert to every client whose rules want it, saying to each
-       * whether it plays the sound.
+       * whether it plays the sound. A quiet one only takes the place of an
+       * alert they already have, so the apps that follow alerts don't hear
+       * of it again.
        */
-      const deliver = Effect.fn("Alerts.deliver")(function* (alert: Alert) {
+      const deliver = Effect.fn("Alerts.deliver")(function* (
+        alert: Alert,
+        shown: Shown = {},
+      ) {
         const all = yield* Ref.get(stored);
 
         const clients = (yield* push.clients)
@@ -476,15 +567,98 @@ export class Alerts extends Context.Service<
             .map((rules) => rules.client);
 
           if (group.length > 0) {
-            yield* push.send(payloadOf(alert, sound), group);
+            yield* push.send(payloadOf(alert, sound, shown), group);
           }
         }
 
-        yield* PubSub.publish(hub, { alert, only: Option.none() });
+        if (shown.quiet !== true) {
+          yield* PubSub.publish(hub, { alert, only: Option.none() });
+        }
       });
+
+      /** A camera's alert with its picture, which is taken as it's sent. */
+      const withPicture = (alert: Alert) =>
+        alert.camera === null
+          ? Effect.succeed(alert)
+          : pictures
+              .take(alert.camera)
+              .pipe(
+                Effect.map((id) =>
+                  Struct.assign(alert, { image: pictureLink(id) }),
+                ),
+              );
 
       // When each camera, kind and zone last alerted, by its cooldown key
       const sent = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
+
+      // The alerts still live, by tag: when each started, and how many of
+      // what set it off are still in view, so it ends once each has gone
+      const lives = yield* Ref.make<
+        ReadonlyMap<
+          string,
+          {
+            readonly alert: Alert;
+            readonly started: number;
+            readonly count: number;
+          }
+        >
+      >(new Map());
+
+      // Each live alert's timeout, by tag, and each test alert's end
+      const timeouts = yield* FiberMap.make<string>();
+
+      /** Ends a live alert with a quiet one in its place, saying how long it lasted. */
+      const end = (tag: string, stillGoing: boolean) =>
+        Effect.gen(function* () {
+          const live = yield* Ref.modify(lives, (map) => {
+            const was = map.get(tag);
+
+            if (was === undefined) return [undefined, map];
+
+            const next = new Map(map);
+
+            next.delete(tag);
+
+            return [was, next];
+          });
+
+          if (live === undefined) return;
+
+          const now = yield* Clock.currentTimeMillis;
+
+          yield* deliver(endOf(live.alert, now - live.started, stillGoing), {
+            quiet: true,
+          });
+        });
+
+      /** One of what set off a live alert has gone; the last to go ends it. */
+      const gone = Effect.fn("Alerts.gone")(function* (event: CameraEvent) {
+        const { camera, kind } = event;
+
+        if (camera === null || !isAlertKind(kind)) return;
+
+        const tag = tagOf(camera, kind);
+
+        const last = yield* Ref.modify(lives, (map) => {
+          const was = map.get(tag);
+
+          if (was === undefined) return [false, map];
+
+          if (was.count > 1) {
+            return [
+              false,
+              new Map(map).set(tag, { ...was, count: was.count - 1 }),
+            ];
+          }
+
+          return [true, map];
+        });
+
+        if (!last) return;
+
+        yield* FiberMap.remove(timeouts, tag);
+        yield* end(tag, false);
+      });
 
       const onEvent = Effect.fn("Alerts.onEvent")(function* (
         event: CameraEvent,
@@ -494,13 +668,25 @@ export class Alerts extends Context.Service<
           Option.map((map) => addSeen(map, event)),
         );
 
+        if (event.active === false) return yield* gone(event);
+
         const now = yield* Clock.currentTimeMillis;
         const start = startOf(event);
 
         if (Option.isNone(start)) return;
 
         const { camera, kind } = start.value;
+        const tag = tagOf(camera, kind);
         const key = cooldownKey(camera, kind, event.zone);
+
+        // Another in view while an alert is live keeps it live until it goes too
+        const live = yield* Ref.modify(lives, (map) => {
+          const was = map.get(tag);
+
+          return was === undefined
+            ? [undefined, map]
+            : [was, new Map(map).set(tag, { ...was, count: was.count + 1 })];
+        });
 
         const due = yield* Ref.modify(sent, (map) =>
           cooledDown(map, key, now)
@@ -510,7 +696,7 @@ export class Alerts extends Context.Service<
 
         if (!due) return;
 
-        yield* deliver(
+        const alert = yield* withPicture(
           alertOf(
             event,
             start.value,
@@ -518,6 +704,29 @@ export class Alerts extends Context.Service<
             new Date(now).toISOString(),
           ),
         );
+
+        if (!liveKinds.has(kind)) return yield* deliver(alert);
+
+        // A newer alert of a live one, from another zone, keeps its start
+        const started = live?.started ?? now;
+
+        yield* Ref.update(lives, (map) =>
+          new Map(map).set(tag, {
+            alert,
+            started,
+            count: map.get(tag)?.count ?? 1,
+          }),
+        );
+
+        if (live === undefined) {
+          yield* FiberMap.run(
+            timeouts,
+            tag,
+            Effect.sleep(liveFor).pipe(Effect.andThen(end(tag, true))),
+          );
+        }
+
+        yield* deliver(alert, { live: started });
       });
 
       yield* events.live.pipe(Stream.runForEach(onEvent), Effect.forkScoped);
@@ -704,11 +913,13 @@ export class Alerts extends Context.Service<
           receivedAt: new Date(now).toISOString(),
         };
 
-        const real = alertOf(
-          event,
-          { camera, kind },
-          yield* nameOf(camera),
-          new Date(now).toISOString(),
+        const real = yield* withPicture(
+          alertOf(
+            event,
+            { camera, kind },
+            yield* nameOf(camera),
+            new Date(now).toISOString(),
+          ),
         );
 
         // Its own tag, so it doesn't replace a real alert from the camera
@@ -718,8 +929,32 @@ export class Alerts extends Context.Service<
         });
 
         const rules = rulesOf(yield* Ref.get(stored), client);
+        const sound = playsSound(rules, alert);
+        const live = liveKinds.has(kind);
 
-        yield* push.send(payloadOf(alert, playsSound(rules, alert)), [client]);
+        yield* push.send(payloadOf(alert, sound, live ? { live: now } : {}), [
+          client,
+        ]);
+
+        // A live kind ends shortly, as a real one would once it's gone
+        if (live) {
+          yield* FiberMap.run(
+            timeouts,
+            alert.tag,
+            Effect.sleep(testLiveFor).pipe(
+              Effect.andThen(
+                push.send(
+                  payloadOf(
+                    endOf(alert, Duration.toMillis(testLiveFor), false),
+                    sound,
+                    { quiet: true },
+                  ),
+                  [client],
+                ),
+              ),
+            ),
+          );
+        }
 
         yield* PubSub.publish(hub, {
           alert,

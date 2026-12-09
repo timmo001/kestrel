@@ -436,7 +436,8 @@ export const notificationsPanel = (
 
   /**
    * A test alert from one of the cameras, as it would arrive here for real:
-   * its name, this device's sound pick and its buttons, to this device alone.
+   * its name, picture, this device's sound pick and its buttons, live for a
+   * moment for a kind that stays live, to this device alone.
    */
   const testGroup = (cameras: ReadonlyArray<AlertCamera>) => {
     const pickCamera = element("gw-select");
@@ -506,7 +507,7 @@ export const notificationsPanel = (
 
     return group(
       "Test alert",
-      "Sends this device an alert from a real camera now, with its sound and buttons, as one would arrive. Only this device gets it.",
+      "Sends this device an alert from a real camera now, with its picture, sound and buttons, as one would arrive. A person, vehicle, animal or motion stays live for 20 seconds, then ends. Only this device gets it.",
       row,
       actions,
       result,

@@ -736,6 +736,8 @@ export const Alert = Schema.Struct({
   link: Schema.String,
   /** A camera's recording, on Recordings at the camera from just before the event. */
   recording: Schema.optionalKey(Schema.String),
+  /** The camera's picture as it alerted, relative to the app's root, kept for a day. */
+  image: Schema.optionalKey(Schema.String),
   /** The same for each camera and kind, so a newer alert replaces the last. */
   tag: Schema.String,
   /** When the server sent it, as an ISO time. */
@@ -758,6 +760,13 @@ export const TestAlert = Schema.Struct({
 });
 
 export interface TestAlert extends Schema.Schema.Type<typeof TestAlert> {}
+
+/** No alert picture has that id, or it's gone. */
+export class NoPicture extends Schema.TaggedError<NoPicture>()(
+  "NoPicture",
+  { message: Schema.String },
+  { httpApiStatus: 404 },
+) {}
 
 /** What each device is alerted to, and the alerts themselves. */
 export class AlertsGroup extends HttpApiGroup.make("alerts")
@@ -783,6 +792,14 @@ export class AlertsGroup extends HttpApiGroup.make("alerts")
       payload: TestAlert,
       success: Alert,
       error: [UnknownCamera],
+    }),
+    /** A camera's picture as it alerted, by the id in the alert's `image`, as a JPEG. */
+    HttpApiEndpoint.get("picture", "/pictures/:id", {
+      params: { id: Schema.String },
+      success: Schema.Uint8Array.pipe(
+        HttpApiSchema.asUint8Array({ contentType: "image/jpeg" }),
+      ),
+      error: [NoPicture],
     }),
   )
   .prefix("/api/alerts") {}
