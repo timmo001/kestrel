@@ -1,15 +1,7 @@
-Kestrel has an Android app. It opens your server's own pages, so it has everything the web app has, and its alerts arrive and play Kestrel's sounds even while the app is closed.
+The Android app gets passkeys, the web app's shortcuts and an icon in F-Droid.
 
 ## Android app
 
-- New Android app, for Android 14 and later, built on Groundwork's Android shell. On first start it asks for your server's address, or scans a pairing code from Settings, Devices on another device.
-- Anything in front of your server that signs you in, such as a reverse proxy's login page, works in the app as it does in a browser, and your password manager can fill it.
-- Notify me in Settings, Notifications gets the phone alerts. Each kind of alert has its own channel in the phone's notification settings, with Kestrel's sound for that kind. The kinds you pick under Sounds play it, and the rest come with the phone's usual sound.
-- Tapping an alert opens its camera on Live, and its Recording button opens Recordings from 5 seconds before the event.
-- Settings has Kestrel's address, with Change to point the app somewhere else.
-- The app sends its push subscription again each time it opens, in case Android changed it while the app was closed.
-- Each release attaches the APK and, once signing is set up, adds it to the F-Droid repository at https://android.timmo.dev/repo. See [the Android app](https://kestrel.timmo.dev/running#android-app) in the docs.
-
-## Alerts
-
-- Each push now says whether the device it goes to plays its kind's sound, so an app can play it with the app closed. See [Alerts and push](https://kestrel.timmo.dev/api#alerts-and-push).
+- Passkeys work in the app. When a login page in front of your server offers one, such as Authelia's, the phone's passkey providers, password managers included, can answer it. The site that signs you in has to list the app in its `/.well-known/assetlinks.json` first; [the Android app](https://kestrel.timmo.dev/running#android-app) in the docs has the file to serve. The same file lets password managers match your saved login to the app.
+- A long press on the app's icon opens Recordings, Events or Sources, the same shortcuts the installed web app has, once the app has opened your server.
+- The F-Droid listing shows Kestrel's icon. F-Droid can't read the app's own adaptive icon, so the build now renders the logo for it.
