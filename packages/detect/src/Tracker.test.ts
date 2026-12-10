@@ -135,3 +135,22 @@ test("a parked car isn't reported, however long it's seen", () => {
   expect(changes).toEqual([]);
   expect(tracks.clear()).toEqual([]);
 });
+
+test("a car that arrives and parks ends once it's sat still, and isn't new while it stays", () => {
+  const tracks = numbered();
+
+  const arrives = [0.1, 0.2, 0.3, 0.4].flatMap((left) =>
+    tracks.update([car([left, 0.5, left + 0.2, 0.7])]),
+  );
+
+  expect(arrives.map((change) => change.active)).toEqual([true]);
+
+  // Parked, its box jittering, for a minute as the camera keeps looking
+  const parked = Array.from({ length: 300 }, (_, at) =>
+    tracks.update([car([0.4 + (at % 2) * 0.01, 0.5, 0.6, 0.7])]),
+  ).flat();
+
+  expect(parked.map((change) => [change.id, change.active])).toEqual([
+    [1, false],
+  ]);
+});

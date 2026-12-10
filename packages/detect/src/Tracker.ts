@@ -4,11 +4,12 @@
  * matches the track of its label it overlaps most. A track starts once it's
  * been seen in a few pictures and has moved out of where it was first seen,
  * so one picture's mistake and a parked car aren't reported, even as
- * someone walks in front of it, and ends once it's been missing for a
- * while, or when the camera stops looking. Where things sat still is
- * remembered, so a parked car the model loses for a moment, or sees again
- * the next time the camera looks, is measured from where it was, not
- * started afresh.
+ * someone walks in front of it. It ends once it's been missing for a
+ * while, once it's sat still for a while or lasted its longest, such as a
+ * car that's arrived and parked, or when the camera stops looking. Where
+ * things sat still is remembered, so a parked car the model loses for a
+ * moment, or sees again the next time the camera looks, or one that's
+ * ended, is measured from where it was, not started afresh.
  *
  * @module
  */
@@ -21,6 +22,28 @@ const seenToStart = 3;
 /** Pictures a started track can go missing before it ends, and one not started yet. */
 const missedToEnd = 10;
 const missedToDrop = 2;
+
+/**
+ * How long a started track lasts at most, in pictures at 5 a second, by
+ * label: while it stays where it settled, and in all. A vehicle that's
+ * parked ends after 10 seconds still, so it isn't reported for as long as
+ * people moving round it, or rain at night, keep the camera looking.
+ * Someone standing at the door is worth seeing for longer, so a person or
+ * animal ends after 2 minutes still. Past 3 minutes for a vehicle and 5
+ * for a person or animal it ends whatever it's doing, as a box that creeps
+ * in rain, or someone busy on the drive, would otherwise keep it going for
+ * as long as the camera looks.
+ */
+const lasts = {
+  person: { still: 2 * 60 * 5, started: 5 * 60 * 5 },
+  vehicle: { still: 10 * 5, started: 3 * 60 * 5 },
+  animal: { still: 2 * 60 * 5, started: 5 * 60 * 5 },
+} satisfies {
+  readonly [Each in Label]: {
+    readonly still: number;
+    readonly started: number;
+  };
+};
 
 /** How much a box overlaps a track's last box to be it. */
 const sameAt = 0.3;
@@ -47,6 +70,11 @@ interface Track {
   seen: number;
   missed: number;
   started: boolean;
+  /** Where a started track last settled, and for how many pictures it's stayed there. */
+  settled: Box;
+  still: number;
+  /** Pictures since it started. */
+  age: number;
 }
 
 /**
@@ -97,26 +125,25 @@ const union = (a: Box, b: Box): Box => [
 ];
 
 /**
- * Whether a track has moved since it was first seen, so a car parked on
- * the drive or across the road isn't reported each time someone walks past
- * it, but one arriving or leaving is.
+ * Whether a box has moved away from where it was, such as where a track
+ * was first seen, so a car parked on the drive or across the road isn't
+ * reported each time someone walks past it, but one arriving or leaving
+ * is.
  */
-const hasMoved = (track: Track) => {
-  const { first } = track;
-
+const movedFrom = (was: Box, box: Box) => {
   const slack = Math.max(
-    Math.max(first[2] - first[0], first[3] - first[1]) * slackBy,
+    Math.max(was[2] - was[0], was[3] - was[1]) * slackBy,
     slackAtLeast,
   );
 
   const around: Box = [
-    first[0] - slack,
-    first[1] - slack,
-    first[2] + slack,
-    first[3] + slack,
+    was[0] - slack,
+    was[1] - slack,
+    was[2] + slack,
+    was[3] + slack,
   ];
 
-  return 1 - inside(track.box, around) > outsideBy;
+  return 1 - inside(box, around) > outsideBy;
 };
 
 /** A tracker for one camera, numbering tracks from `nextId`. */
@@ -199,6 +226,9 @@ export const tracker = (nextId: () => number) => {
             seen: 1,
             missed: 0,
             started: false,
+            settled: each.box,
+            still: 0,
+            age: 0,
           };
 
           tracks.push(track);
@@ -216,16 +246,41 @@ export const tracker = (nextId: () => number) => {
       const kept: Array<Track> = [];
 
       for (const track of tracks) {
-        if (!matched.has(track)) track.missed++;
+        if (track.started) track.age++;
+
+        if (!matched.has(track)) {
+          track.missed++;
+        } else if (track.started) {
+          if (movedFrom(track.settled, track.box)) {
+            track.settled = track.box;
+            track.still = 0;
+          } else {
+            track.still++;
+          }
+        }
 
         if (
           !track.started &&
           track.seen >= seenToStart &&
           track.missed === 0 &&
-          hasMoved(track)
+          movedFrom(track.first, track.box)
         ) {
           track.started = true;
+          track.settled = track.box;
           changes.push({ ...ended(track), active: true });
+        }
+
+        // Settled or lasted its longest, such as a car that's parked: it
+        // ends, and where it is is remembered as still, so it isn't new
+        // again until it moves off
+        if (
+          track.started &&
+          (track.still >= lasts[track.label].still ||
+            track.age >= lasts[track.label].started)
+        ) {
+          changes.push(ended(track));
+          remember(track.label, union(track.settled, track.box));
+          continue;
         }
 
         const gone =
