@@ -1,5 +1,9 @@
-Stops a parked car on the edge between two zones being reported over and over.
+Fewer false vehicles at night, and a guard against the detector running away with memory.
+
+## Detection
+
+- A vehicle has to move further before it counts as arriving or leaving: nearly half of its box outside where it was first seen, up from a quarter. At night, rain on the infrared picture jittered a parked car's box up to 0.24 of the way out, and a small, distant one's to 0.37, setting it off. Tried on the front door's recordings: two rainy night clips gave no vehicles, and a car driving off the drive still came through.
 
 ## Fixes
 
-- A detection is reported again only when it moves into a zone it hasn't been in yet. Someone walking up the drive to the door is still reported at the door, once. Before, a parked car whose wheels sat on the line between two zones could flip back and forth as its box jittered, such as in rain at night. One did 12 times in two minutes, alerting as a vehicle on the Drive.
+- The detector stops itself once it uses more than 3 GB, counting what's swapped out, and the server starts it afresh. After OpenVINO's GPU plugin crashed it once, it grew until the system killed the whole server, recording and all.
