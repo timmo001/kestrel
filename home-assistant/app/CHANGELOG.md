@@ -1,12 +1,21 @@
-Detections end when they should now. A car that parks on the drive stops counting as detected within seconds, and starts and ends always pair up, so sensors, live alerts and anything watching events no longer wait on an end that never comes.
+Kestrel is now the server, the web app, the Android app and the CLI: the desktop app is gone. New `kestrel watch` follows detections as they happen, so scripts can react to someone on the drive.
 
-## Detection
+## CLI
 
-- A detection now ends in every zone it was reported in. Someone walking from one zone into another used to get a start for each zone but an end only for the last, so the earlier zone's detection never ended.
-- A vehicle that sits still for 10 seconds now ends, even while the camera keeps looking because people are moving around it. Once it ends, it doesn't start again until it moves away.
-- A person or animal that stands still for 2 minutes now ends, and it starts again once they move.
-- Every detection now ends at a set limit, even if it never stops moving: 3 minutes for a vehicle, and 5 minutes for a person or animal.
+- `kestrel watch` follows detector events, filtered by camera (`-c`), kind (`-k`) and zone (`-z`). It prints a line when something matching is detected and when it all clears, as text or JSON lines with `--json`. It reconnects by itself, and on every connect it starts from what's detected right now.
+- `kestrel serve` no longer mentions a window.
+
+## Server
+
+- Detector events carry the detector's track id, and `GET /api/events/active` lists what's detected right now, one entry per track and zone.
+- Open detections end when the detector stops, so nothing stays detected after a restart.
+
+## Desktop app removed
+
+- The desktop app, its menu entry and its Windows build are gone. The archive, .deb, .rpm, Arch package, container images and Home Assistant app are now built without it, with the same layout and names as before.
+- The desktop app's window sign-in link is gone from the server. Devices the desktop app paired still load.
+- The docs no longer ship inside the archive; the About card links to the docs site.
 
 ## Fixes
 
-- A detection that started outside every zone no longer stays open with no end.
+- Docs and the release steps no longer mention the desktop app or Windows.
