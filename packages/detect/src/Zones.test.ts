@@ -60,3 +60,18 @@ test("feet on a zone's edge don't flip it back and forth", () => {
   expect(moves.filter((zone) => zone !== undefined)).toEqual([]);
   expect(follower.end(1)).toBe("Drive");
 });
+
+test("a parked car on the line between two zones is reported in each once", () => {
+  const follower = zoneFollower(zones);
+
+  follower.start(1, door);
+
+  // Its feet held on each side in turn, as its box jitters in rain at night
+  const runs = [drive, door, drive, door, drive, door];
+
+  const moves = runs.flatMap((feet) =>
+    Array.from({ length: 4 }, () => follower.move(1, feet)),
+  );
+
+  expect(moves.filter((zone) => zone !== undefined)).toEqual(["Drive"]);
+});

@@ -3,7 +3,8 @@
  * walks up the drive to the door is reported at the door too, not only on
  * the drive where they were first found. A track moves into another zone
  * once its feet have stayed there for a few pictures, so feet on a zone's
- * edge don't flip it back and forth, and one that leaves every zone keeps
+ * edge don't flip it back and forth, and only into a zone it hasn't been
+ * in yet, so it's reported once in each. One that leaves every zone keeps
  * the last.
  *
  * @module
@@ -16,6 +17,8 @@ const heldFor = 3;
 
 interface Followed {
   zone: string | null;
+  /** Every zone it's been reported in, which it isn't reported in again. */
+  readonly been: Set<string>;
   /** The zone its feet are in now, while it isn't the track's own, and for how many pictures. */
   next: string | null;
   held: number;
@@ -30,7 +33,12 @@ export const zoneFollower = (zones: ReadonlyArray<Zone>) => {
     start: (id: number, feet: Point) => {
       const zone = zoneOf(feet, zones);
 
-      followed.set(id, { zone, next: null, held: 0 });
+      followed.set(id, {
+        zone,
+        been: new Set(zone === null ? [] : [zone]),
+        next: null,
+        held: 0,
+      });
 
       return zone;
     },
@@ -42,7 +50,10 @@ export const zoneFollower = (zones: ReadonlyArray<Zone>) => {
 
       const zone = zoneOf(feet, zones);
 
-      if (zone === null || zone === track.zone) {
+      // A zone it's been in before isn't new, so a parked car whose feet
+      // sit on the line between two zones isn't reported again each time
+      // its box jitters across it, such as in rain at night
+      if (zone === null || track.been.has(zone)) {
         track.next = null;
         track.held = 0;
 
@@ -55,6 +66,7 @@ export const zoneFollower = (zones: ReadonlyArray<Zone>) => {
       if (track.held < heldFor) return undefined;
 
       track.zone = zone;
+      track.been.add(zone);
       track.next = null;
       track.held = 0;
 
