@@ -96,27 +96,6 @@
         "typescript": "7.0.2",
       },
     },
-    "packages/desktop": {
-      "name": "@timmo001/kestrel-desktop",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect/platform-bun": "4.2.1",
-        "@timmo001/groundwork-desktop": "0.64.0",
-        "@timmo001/kestrel-core": "workspace:*",
-        "@timmo001/kestrel-server": "workspace:*",
-        "effect": "4.2.1",
-      },
-      "devDependencies": {
-        "@effect/tsgo": "0.76.2",
-        "@oxlint/plugins": "1.96.0",
-        "@timmo001/oxlint-rules": "0.7.1",
-        "@types/bun": "1.4.5",
-        "electrobun": "2.0.8",
-        "oxlint": "1.96.0",
-        "oxlint-tsgolint": "7.0.2009",
-        "typescript": "7.0.2",
-      },
-    },
     "packages/detect": {
       "name": "@timmo001/kestrel-detect",
       "version": "0.0.0",
@@ -1071,8 +1050,6 @@
 
     "@timmo001/docs-kit": ["@timmo001/docs-kit@0.64.0", "", { "dependencies": { "@timmo001/groundwork-tokens": "0.64.0", "@timmo001/groundwork-ui": "0.64.0", "sharp": "0.35.6" }, "peerDependencies": { "blume": "^2.2.6" } }, "sha512-obqrwqGj2S9FzHo0cryt35o3tfhBQ0bAQv6wOfS5kGgCmbqH4CkR67DwVq+5Wy/1tJdxn3IgY2RtJ/SzhStm7g=="],
 
-    "@timmo001/groundwork-desktop": ["@timmo001/groundwork-desktop@0.64.0", "", { "dependencies": { "@timmo001/groundwork-tokens": "0.64.0", "@timmo001/groundwork-ui": "0.64.0", "effect": "4.2.1" } }, "sha512-sJWO5zGEwpCBG7P92/XqUKzJmJxoKr9XGL2se8EfW3+gR+noa6AT7QuqG2RHawJvi7EMsyBAvy60d8JM5GKv5w=="],
-
     "@timmo001/groundwork-mobile": ["@timmo001/groundwork-mobile@0.64.0", "", { "dependencies": { "@timmo001/groundwork-pwa": "0.64.0", "@timmo001/groundwork-tokens": "0.64.0", "effect": "4.2.1" } }, "sha512-gVH+hMrtTAKTRn2DdLSZlcuficDb4vPtP8R4drMwGdJeVAhJOr2fk+6wijDf9HM22N4r5XkVEaNjGOwjg8SQpA=="],
 
     "@timmo001/groundwork-pwa": ["@timmo001/groundwork-pwa@0.64.0", "", { "dependencies": { "@timmo001/groundwork-tokens": "0.64.0", "effect": "4.2.1", "sharp": "0.35.6" }, "peerDependencies": { "vite": "^8.0.0" }, "optionalPeers": ["vite"] }, "sha512-6kQQ1huytRuUHDPGb50vQl0A+FTrvr0wGZ3duPt+ZaFHHH9zhk6I+7KKsqWVLvcCUVeYRiJAGMGRIjbLXTSGQw=="],
@@ -1086,8 +1063,6 @@
     "@timmo001/kestrel-cli": ["@timmo001/kestrel-cli@workspace:packages/cli"],
 
     "@timmo001/kestrel-core": ["@timmo001/kestrel-core@workspace:packages/core"],
-
-    "@timmo001/kestrel-desktop": ["@timmo001/kestrel-desktop@workspace:packages/desktop"],
 
     "@timmo001/kestrel-detect": ["@timmo001/kestrel-detect@workspace:packages/detect"],
 
@@ -1620,8 +1595,6 @@
     "effect": ["effect@4.2.1", "", {}, "sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw=="],
 
     "ejs": ["ejs@3.1.10", "", { "dependencies": { "jake": "^10.8.5" }, "bin": { "ejs": "bin/cli.js" } }, "sha512-UeJmFfOrAQS8OJWPZ4qtgHyWExa088/MtK5UEyoJGFH67cDEXkZSviOiKRCZ4Xij0zxI3JECgYs3oKx+AizQBA=="],
-
-    "electrobun": ["electrobun@2.0.8", "", { "bin": { "electrobun": "bin/electrobun.cjs" } }, "sha512-qqagv5beJtyBmw7NptqPed72hOvk74m6YsOJphjYQS68g9I7dcDCkI6LCF6Hky80d54dyF5iK84/0Fo8jDmSTw=="],
 
     "elkjs": ["elkjs@0.12.2", "", {}, "sha512-YC42gyUwsOeKWB/EVTr1abEnNhDEoz+qeLshCBufNW0qrJPcxk+/s1lih4Sbke4BOgjficJGvJ2D9jL/QTC/ew=="],
 

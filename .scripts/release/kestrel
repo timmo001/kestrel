@@ -1,0 +1,21 @@
+#!/bin/sh
+# The one `kestrel` command, from inside the kestrel-nvr archive. It runs the
+# CLI on the archive's own Bun; `kestrel serve` also finds the web client,
+# go2rtc, yt-dlp, Node.js and the detector built into it.
+set -eu
+
+app="$(dirname "$(readlink -f "$0")")"
+bundle="$(cd "$app/../.." && pwd)"
+
+if [ "${1-}" = "serve" ]; then
+  KESTREL_WEB="${KESTREL_WEB:-$app/web}"
+  KESTREL_GO2RTC="${KESTREL_GO2RTC:-$app/go2rtc/go2rtc}"
+  KESTREL_YT_DLP="${KESTREL_YT_DLP:-$app/yt-dlp/yt-dlp}"
+  KESTREL_NODE="${KESTREL_NODE:-$app/node/node}"
+  KESTREL_DETECT="${KESTREL_DETECT:-$app/detect/detect.js}"
+  export KESTREL_WEB KESTREL_GO2RTC KESTREL_YT_DLP KESTREL_NODE KESTREL_DETECT
+fi
+
+# Settings come from the config folder and the environment, never from a .env
+# or bunfig.toml wherever kestrel happens to be run
+exec "$bundle/bin/bun" --no-env-file --config="$app/cli/bunfig.toml" "$app/cli/kestrel.js" "$@"

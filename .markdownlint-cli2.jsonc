@@ -8,8 +8,6 @@
     "**/node_modules/**",
     "**/dist/**",
     ".agents/**",
-    "packages/desktop/.hutch/**",
-    "packages/desktop/build/**",
     // The Python connector's environment and caches
     "**/.venv/**",
     "**/.pytest_cache/**",

@@ -1,10 +1,9 @@
 ---
 # The .deb and .rpm, made by package.sh from a release's kestrel-nvr archive.
 # It stages everything below in one folder and runs nFPM there, so the paths
-# are the staged ones: the app's bundle under /opt/kestrel-nvr, the `kestrel`
-# command, a menu entry and icons, the services and the licences. The desktop
-# libraries are only recommended, so a headless box can take the package
-# without a desktop and run `kestrel serve`.
+# are the staged ones: the bundle under /opt/kestrel-nvr, the `kestrel`
+# command, the services and the licences. ffmpeg is only recommended, as
+# `kestrel serve` starts without it.
 name: kestrel-nvr
 arch: ${ARCH}
 platform: linux
@@ -26,11 +25,6 @@ overrides:
       - libatomic1
     recommends:
       - ffmpeg
-      - libwebkit2gtk-4.1-0
-      - libgtk-3-0
-      - libayatana-appindicator3-1
-      # notify-send, for the desktop app's alerts
-      - libnotify-bin
   rpm:
     depends:
       - glibc
@@ -38,10 +32,6 @@ overrides:
       - libatomic
     suggests:
       - ffmpeg
-      - webkit2gtk4.1
-      - gtk3
-      - libayatana-appindicator-gtk3
-      - libnotify
 contents:
   - src: opt/kestrel-nvr
     dst: /opt/kestrel-nvr
@@ -49,11 +39,6 @@ contents:
   - src: /opt/kestrel-nvr/Resources/app/kestrel
     dst: /usr/bin/kestrel
     type: symlink
-  - src: kestrel-nvr.desktop
-    dst: /usr/share/applications/kestrel-nvr.desktop
-  - src: icons
-    dst: /usr/share/icons/hicolor
-    type: tree
   - src: kestrel-nvr.user.service
     dst: /usr/lib/systemd/user/kestrel-nvr.service
   - src: kestrel-nvr.system.service

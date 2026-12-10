@@ -13,12 +13,6 @@ AGENTS.md
 .blume-verify/
 .wrangler/
 .alchemy/
-# The desktop app's build output and what Hutch prepares
-packages/desktop/.hutch/
-packages/desktop/.cottontail-tmp/
-packages/desktop/build/
-packages/desktop/artifacts/
-packages/desktop/vendor/
 # The Android app's Gradle project, with Groundwork's synced shell, and the
 # sync's record of it
 packages/android/android/
