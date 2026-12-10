@@ -2,7 +2,7 @@
  * The service worker, bundled to `sw.js` by `buildPwa`: keeps the app shell
  * so the app starts offline, and shows the server's pushes as notifications.
  * It also hands each pushed alert to one open page, so the page can play
- * its sound. Each build's worker carries its own version, so it replaces the
+ * its sound, and closes the alerts that have expired. Each build's worker carries its own version, so it replaces the
  * last one and its cache, and takes over open pages by itself.
  */
 import { decodePushPayload } from "@timmo001/groundwork-pwa/push";
@@ -32,6 +32,17 @@ declare const clients: {
   >;
 };
 
+/** The worker's registration, whose notifications expired alerts are closed from. */
+declare const registration: {
+  readonly getNotifications: () => Promise<
+    ReadonlyArray<{
+      readonly tag: string;
+      readonly data: unknown;
+      readonly close: () => void;
+    }>
+  >;
+};
+
 const resolve = (path: string) => new URL(path, self.location.href).href;
 
 // The server's own routes are live, so they always go to the network rather
@@ -57,6 +68,44 @@ serveShell(self, config, {
 });
 
 servePush(self, config);
+
+/**
+ * Closes the alerts whose `data.expires` has passed, but for the one with
+ * `keep`'s tag, which a push is showing now. A browser can't time a
+ * notification out, and a push that shows nothing costs the site its push
+ * in some browsers, so this runs as each push arrives and as the app's
+ * pages load, rather than at each alert's expiry.
+ */
+const closeExpired = (keep?: string) =>
+  registration.getNotifications().then((shown) => {
+    const now = Date.now();
+
+    for (const notification of shown) {
+      const expires = Number(
+        decodePushPayload(JSON.stringify(notification.data))?.data?.["expires"],
+      );
+
+      if (notification.tag !== keep && expires <= now) notification.close();
+    }
+  });
+
+/** When the app's pages last closed expired alerts, so it's once a minute at most. */
+let lastClosed = 0;
+
+self.addEventListener("fetch", (event) => {
+  const now = Date.now();
+
+  if (now - lastClosed < 60_000) return;
+
+  lastClosed = now;
+  event.waitUntil(closeExpired());
+});
+
+self.addEventListener("push", (event) => {
+  const payload = decodePushPayload(event.data?.text() ?? "");
+
+  event.waitUntil(closeExpired(payload?.ongoing?.id ?? payload?.tag));
+});
 
 // One page plays the sound, so two open tabs don't play it twice: the one
 // in front, else one that's showing, else any
