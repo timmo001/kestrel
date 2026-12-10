@@ -20,6 +20,7 @@
  * @module
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -564,3 +565,38 @@ process.on("SIGTERM", () => quit(0));
 process.on("SIGINT", () => quit(0));
 
 process.on("uncaughtException", fail);
+
+/**
+ * The most memory it uses before it stops, so the server starts it afresh:
+ * after OpenVINO's GPU plugin corrupted its heap once, the detector grew
+ * until the system killed the whole server, recording and all.
+ */
+const memoryLimit = 3 * 1024 ** 3;
+
+/** Its memory, swapped out too where Linux says, as a leak shows there. */
+const memoryUsed = () => {
+  try {
+    const status = readFileSync("/proc/self/status", "latin1");
+
+    const kilobytes = (key: string) =>
+      Number(new RegExp(`^${key}:\\s+(\\d+)`, "m").exec(status)?.[1] ?? 0);
+
+    return (kilobytes("VmRSS") + kilobytes("VmSwap")) * 1024;
+  } catch {
+    return process.memoryUsage().rss;
+  }
+};
+
+setInterval(() => {
+  const used = memoryUsed();
+
+  if (used <= memoryLimit) return;
+
+  send({
+    type: "problem",
+    camera: null,
+    message: `It's using ${Math.round(used / 1024 ** 2)} MB, over its ${memoryLimit / 1024 ** 3} GB limit, so it's starting again`,
+  });
+
+  quit(1);
+}, 30_000).unref();
