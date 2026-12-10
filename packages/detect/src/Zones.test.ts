@@ -45,7 +45,7 @@ test("someone who walks up the drive to the door moves to the door, once", () =>
     undefined,
     undefined,
   ]);
-  expect(follower.end(1)).toBe("Door");
+  expect(follower.end(1)).toEqual(["Drive", "Door"]);
 });
 
 test("feet on a zone's edge don't flip it back and forth", () => {
@@ -58,7 +58,7 @@ test("feet on a zone's edge don't flip it back and forth", () => {
   );
 
   expect(moves.filter((zone) => zone !== undefined)).toEqual([]);
-  expect(follower.end(1)).toBe("Drive");
+  expect(follower.end(1)).toEqual(["Drive"]);
 });
 
 test("a parked car on the line between two zones is reported in each once", () => {

@@ -5,11 +5,11 @@
  * the masks, or the source's, sent by the server, has it look for 10
  * seconds; and while it looks, YOLOX-Tiny runs on OpenVINO, on the GPU where
  * there is one. What it finds is tracked and reported as it starts, as it
- * walks into another zone and as it ends, a JSON line each on stdout (see
- * `Protocol.ts`). On a camera that looks for parcels, SigLIP takes a second
- * look at each person who comes close, on the CPU, and someone who carried
- * something up and left without it is reported as a parcel as they go (see
- * `Parcels.ts`).
+ * walks into another zone and as it ends, in each zone it was reported in,
+ * a JSON line each on stdout (see `Protocol.ts`). On a camera that looks
+ * for parcels, SigLIP takes a second look at each person who comes close,
+ * on the CPU, and someone who carried something up and left without it is
+ * reported as a parcel as they go (see `Parcels.ts`).
  *
  *     node main.ts --runtime <OpenVINO's folder> --model yolox_tiny.onnx \
  *       --ffmpeg ffmpeg [--device GPU] [--parcels vision_model_fp16.onnx]
@@ -205,7 +205,10 @@ const report = (camera: Watching, change: TrackChange) => {
     return;
   }
 
-  sendFound(camera, change, camera.zones.end(change.id));
+  for (const zone of camera.zones.end(change.id)) {
+    sendFound(camera, change, zone);
+  }
+
   camera.people.delete(change.id);
 };
 

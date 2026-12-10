@@ -5,7 +5,8 @@
  * once its feet have stayed there for a few pictures, so feet on a zone's
  * edge don't flip it back and forth, and only into a zone it hasn't been
  * in yet, so it's reported once in each. One that leaves every zone keeps
- * the last.
+ * the last. As it ends, it ends in each zone it was reported in, so
+ * whatever counts what's in view sees as many ends as starts.
  *
  * @module
  */
@@ -16,9 +17,8 @@ import type { Point, Zone } from "./Protocol.ts";
 const heldFor = 3;
 
 interface Followed {
-  zone: string | null;
-  /** Every zone it's been reported in, which it isn't reported in again. */
-  readonly been: Set<string>;
+  /** Every zone it's been reported in, or none, in order, the one it's in now last. */
+  readonly reported: Array<string | null>;
   /** The zone its feet are in now, while it isn't the track's own, and for how many pictures. */
   next: string | null;
   held: number;
@@ -33,12 +33,7 @@ export const zoneFollower = (zones: ReadonlyArray<Zone>) => {
     start: (id: number, feet: Point) => {
       const zone = zoneOf(feet, zones);
 
-      followed.set(id, {
-        zone,
-        been: new Set(zone === null ? [] : [zone]),
-        next: null,
-        held: 0,
-      });
+      followed.set(id, { reported: [zone], next: null, held: 0 });
 
       return zone;
     },
@@ -53,7 +48,7 @@ export const zoneFollower = (zones: ReadonlyArray<Zone>) => {
       // A zone it's been in before isn't new, so a parked car whose feet
       // sit on the line between two zones isn't reported again each time
       // its box jitters across it, such as in rain at night
-      if (zone === null || track.been.has(zone)) {
+      if (zone === null || track.reported.includes(zone)) {
         track.next = null;
         track.held = 0;
 
@@ -65,22 +60,21 @@ export const zoneFollower = (zones: ReadonlyArray<Zone>) => {
 
       if (track.held < heldFor) return undefined;
 
-      track.zone = zone;
-      track.been.add(zone);
+      track.reported.push(zone);
       track.next = null;
       track.held = 0;
 
       return zone;
     },
     /** The zone a track is in now, as last reported. */
-    current: (id: number) => followed.get(id)?.zone ?? null,
-    /** A track ending: the last zone it was in. */
-    end: (id: number) => {
-      const zone = followed.get(id)?.zone ?? null;
+    current: (id: number) => followed.get(id)?.reported.at(-1) ?? null,
+    /** A track ending: each zone it was reported in, the one it's in now last. */
+    end: (id: number): ReadonlyArray<string | null> => {
+      const reported = followed.get(id)?.reported ?? [null];
 
       followed.delete(id);
 
-      return zone;
+      return reported;
     },
   };
 };
