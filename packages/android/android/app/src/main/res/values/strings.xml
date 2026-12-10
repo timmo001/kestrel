@@ -4,7 +4,10 @@
   <string name="app_name">Kestrel</string>
   <string name="channel_group_alerts">Alerts</string>
   <string name="channel_alerts">Alerts without their own sound</string>
+  <string name="channel_alerts_urgent">Urgent alerts without their own sound</string>
   <string name="channel_alerts_description">Alerts whose kind isn\'t picked under Sounds in Kestrel\'s Settings, with the phone\'s usual sound</string>
+  <string name="channel_quiet">Ended and outranked alerts</string>
+  <string name="channel_quiet_description">Alerts once what set them off has gone, and those beneath a more important one from the same camera, without a sound</string>
   <string name="channel_person">People</string>
   <string name="channel_parcel">Parcels</string>
   <string name="channel_vehicle">Vehicles</string>

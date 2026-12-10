@@ -141,7 +141,13 @@ opens its camera on Live, and its Recording button opens Recordings from
 just before. Each alert gains the camera's picture a moment after it
 arrives. A person, vehicle, animal or motion stays live while it's still in
 view, with a timer and the camera's picture, fresh every 2 seconds, then
-turns into a normal alert saying how long it lasted, without another sound.
+turns into a quiet alert saying how long it lasted, without another sound,
+which goes 5 minutes later. A camera's alerts group together, and a person
+outranks a vehicle, then an animal, then motion and PIR: a lower one turns
+quiet as a higher one starts, and one that starts beneath a higher one comes
+quiet. Quiet alerts share the Ended and outranked alerts channel. Every
+alert goes by itself in time, a person's after 10 minutes at most, a
+parcel's after 12 hours, and a problem with the server once it clears.
 The app sends its
 subscription again each time it opens, in case Android changed it while the
 app was closed. Test alert, at the end of the Notifications panel, sends

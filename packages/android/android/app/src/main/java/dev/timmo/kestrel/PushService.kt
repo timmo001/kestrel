@@ -11,6 +11,12 @@
  * off is still in view, it's live: it stays, with a timer from when it
  * started, and `LivePictures` swaps in a fresh frame from the camera every
  * few seconds, until a quiet alert takes its place.
+ *
+ * Each alert times out when the server says it expires, counted again on
+ * each post, and one that arrives already expired takes its alert away. A
+ * quiet alert, one that's ended or is beneath a higher kind on its camera,
+ * goes to the silent channel. A camera's alerts group together, the highest
+ * kind first.
  */
 package dev.timmo.kestrel
 
@@ -89,6 +95,19 @@ class PushService : ShellPushService() {
 
       AlertChannels.create(context)
 
+      // One that arrives already expired, late or as a live alert reaches its longest, takes its alert away
+      if (remainingOf(payload) == 0L) {
+        LivePictures.drop(tag)
+
+        synchronized(lock) {
+          posts.remove(tag)
+          NotificationManagerCompat.from(context).cancel(idOf(tag))
+          summarise(context, cameraOf(payload))
+        }
+
+        return
+      }
+
       val image = payload.optString("image").ifEmpty { null }?.let { Address.resolve(context, it) }
       val known = image?.let { synchronized(fetched) { fetched[it] } }
       val posted = Posted(kind, payload, known)
@@ -98,13 +117,14 @@ class PushService : ShellPushService() {
 
         posts[tag] = posted
         notify(context, tag, notification)
+        summarise(context, cameraOf(payload), tag)
       }
 
       val frame =
         payload.optJSONObject("data")?.optString("frame")?.ifEmpty { null }?.let { Address.resolve(context, it) }
 
       if (liveOf(payload) != null && frame != null) {
-        LivePictures.follow(context, tag, frame, service)
+        LivePictures.follow(context, tag, frame, service, remainingOf(payload))
       } else {
         LivePictures.drop(tag)
       }
@@ -140,23 +160,86 @@ class PushService : ShellPushService() {
     /** An alert's notification as it is now, quietly, for `LivePictures` to run on. */
     fun current(context: Context, tag: String): Notification =
       synchronized(lock) { posts[tag]?.let { build(context, tag, it, again = true) } }
-        ?: NotificationCompat.Builder(context, AlertChannels.forAlert("motion", false))
+        ?: NotificationCompat.Builder(context, AlertChannels.forAlert("motion", sound = false, quiet = true))
           .setSmallIcon(dev.timmo.groundwork.shell.R.drawable.gw_notification_icon)
           .setContentTitle(context.getString(R.string.app_name))
           .setSilent(true)
           .build()
 
-    /** Posts an alert again as it is now, quietly, if it's showing, such as once `LivePictures` lets go of it. */
-    fun again(context: Context, tag: String) {
+    /**
+     * Posts an alert again as it is now, quietly, if it's showing, such as
+     * once `LivePictures` lets go of it, or whether or not it's showing with
+     * `anyway`, such as once `LivePictures` moved onto another alert and took
+     * its notification away. One that's expired goes instead.
+     */
+    fun again(context: Context, tag: String, anyway: Boolean = false) {
       synchronized(lock) {
         val posted = posts[tag] ?: return
 
-        if (showing(context, tag)) build(context, tag, posted, again = true)?.let { notify(context, tag, it) }
+        if (remainingOf(posted.payload) == 0L) {
+          posts.remove(tag)
+          NotificationManagerCompat.from(context).cancel(idOf(tag))
+          summarise(context, cameraOf(posted.payload))
+          return
+        }
+
+        if (anyway || showing(context, tag)) build(context, tag, posted, again = true)?.let { notify(context, tag, it) }
       }
     }
 
     /** An alert's `ongoing` while it's still live, or null. */
     private fun liveOf(payload: JSONObject) = payload.optJSONObject("ongoing")?.takeUnless { it.optBoolean("done", false) }
+
+    /** How long an alert has left before it expires, 0 once it has, or null when it doesn't. */
+    private fun remainingOf(payload: JSONObject): Long? =
+      payload.optJSONObject("data")?.optString("expires")?.toLongOrNull()?.let {
+        (it - System.currentTimeMillis()).coerceAtLeast(0L)
+      }
+
+    /** The camera an alert is from, or null for the server's own. */
+    private fun cameraOf(payload: JSONObject) = payload.optJSONObject("data")?.optString("camera")?.ifEmpty { null }
+
+    private fun groupOf(camera: String) = "kestrel.camera.$camera"
+
+    /**
+     * Keeps a camera's alerts together under one silent summary while any
+     * is showing, timed out with the last of them, so they stack as one
+     * camera rather than fighting.
+     */
+    private fun summarise(context: Context, camera: String?, posted: String? = null) {
+      if (camera == null) return
+
+      val id = idOf("summary:$camera")
+      val mine =
+        posts.filter { (tag, each) ->
+          cameraOf(each.payload) == camera && remainingOf(each.payload) != 0L && (tag == posted || showing(context, tag))
+        }
+      val longest = mine.values.map { remainingOf(it.payload) ?: Long.MAX_VALUE }.maxOrNull()?.takeIf { it > 0 }
+
+      if (longest == null) {
+        NotificationManagerCompat.from(context).cancel(id)
+        return
+      }
+
+      // The highest kind's title, as some phones show the summary itself
+      val top = mine.values.minBy { AlertChannels.rankOf(it.kind) }
+
+      val summary =
+        NotificationCompat.Builder(context, AlertChannels.forAlert(top.kind, sound = false, quiet = true))
+          .setSmallIcon(dev.timmo.groundwork.shell.R.drawable.gw_notification_icon)
+          .setColor(context.getColor(dev.timmo.groundwork.shell.R.color.gw_notification_color))
+          .setContentTitle(top.payload.optString("title"))
+          .setGroup(groupOf(camera))
+          .setGroupSummary(true)
+          .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+          .setSilent(true)
+          .setAutoCancel(true)
+          .apply { if (longest != Long.MAX_VALUE) setTimeoutAfter(longest) }
+          .build()
+
+      @Suppress("MissingPermission")
+      NotificationManagerCompat.from(context).notify(id, summary)
+    }
 
     private fun showing(context: Context, tag: String) =
       context.getSystemService(NotificationManager::class.java).activeNotifications.any {
@@ -172,22 +255,33 @@ class PushService : ShellPushService() {
       val payload = posted.payload
       val title = payload.optString("title").ifEmpty { return null }
       val sound = payload.optJSONObject("data")?.optString("sound") == "true"
+      val quiet = payload.optString("level") == "passive"
+      val remaining = remainingOf(payload)
+      val camera = cameraOf(payload)
       val ongoing = liveOf(payload)
       val started = ongoing?.optLong("started", 0L) ?: 0L
       val text = ongoing?.optString("status")?.ifEmpty { null } ?: payload.optString("body").ifEmpty { null }
       val picture = posted.picture
 
+      if (remaining == 0L) return null
+
       val builder =
-        NotificationCompat.Builder(context, AlertChannels.forAlert(posted.kind, sound))
+        NotificationCompat.Builder(context, AlertChannels.forAlert(posted.kind, sound, quiet))
           .setSmallIcon(dev.timmo.groundwork.shell.R.drawable.gw_notification_icon)
           .setColor(context.getColor(dev.timmo.groundwork.shell.R.color.gw_notification_color))
           .setContentTitle(title)
           .setCategory(NotificationCompat.CATEGORY_EVENT)
+          .setPriority(AlertChannels.priorityOf(posted.kind, quiet))
+          // Live before quiet, then the highest kind first
+          .setSortKey("${if (quiet) 1 else 0}${AlertChannels.rankOf(posted.kind)}")
           .apply { text?.let(::setContentText) }
+          .apply { camera?.let { setGroup(groupOf(it)) } }
+          // Counted from each post, so a post again keeps the same end
+          .apply { remaining?.let(::setTimeoutAfter) }
           .setContentIntent(open(context, payload.optString("link").ifEmpty { null }, tag))
           .setAutoCancel(ongoing == null)
           .setOnlyAlertOnce(again)
-          .setSilent(again || payload.optString("level") == "passive")
+          .setSilent(again || quiet)
 
       if (ongoing != null) {
         builder.setOngoing(true)

@@ -1,10 +1,12 @@
 /**
  * Keeps a live alert's picture fresh: while what set it off is still in
- * view, a fresh frame from the camera every 2 seconds, for at most 6
- * minutes, a little past the server's own 5 minute limit on a live alert.
- * It runs as a foreground service on the live alert's own notification, so
- * it adds none of its own, and stops once no alert is live. A push that
- * Android doesn't let start it leaves the alert with its first picture.
+ * view, a fresh frame from the camera every 2 seconds, until the alert
+ * expires, and for 10 minutes at most, the server's own longest for a live
+ * alert. It runs as a foreground service on a live alert's own
+ * notification, so it adds none of its own, moving onto another live alert
+ * when its own stops being live, and stops once no alert is live. A push
+ * that Android doesn't let start it leaves the alert with its first
+ * picture.
  */
 package dev.timmo.kestrel
 
@@ -30,7 +32,9 @@ class LivePictures : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    val tag = front ?: intent?.getStringExtra(TAG) ?: ""
+    val last = front
+    // It stays on its alert while that's live, else moves onto the one starting
+    val tag = last?.takeIf { follows.containsKey(it) } ?: intent?.getStringExtra(TAG) ?: last ?: ""
 
     lastStart = startId
 
@@ -44,6 +48,9 @@ class LivePictures : Service() {
     }
 
     front = tag
+
+    // Moving onto another notification takes the last one away, so it's posted again on its own once that's done
+    if (last != null && last != tag) main.postDelayed({ PushService.again(this, last, anyway = true) }, 1_000)
 
     if (!running) {
       running = true
@@ -92,13 +99,19 @@ class LivePictures : Service() {
   companion object {
     private const val TAG = "tag"
     private const val EVERY = 2_000L
-    private const val LONGEST = 6 * 60_000L
+    private const val LONGEST = 10 * 60_000L
 
     private val follows = ConcurrentHashMap<String, Follow>()
 
-    /** Starts keeping a live alert's picture fresh from `frame`, fetched with the subscription `service`'s headers. */
-    fun follow(context: Context, tag: String, frame: String, service: String?) {
-      follows.putIfAbsent(tag, Follow(frame, service, SystemClock.elapsedRealtime() + LONGEST))
+    /**
+     * Starts keeping a live alert's picture fresh from `frame`, fetched with
+     * the subscription `service`'s headers, for the `remaining` milliseconds
+     * until it expires, where the server said.
+     */
+    fun follow(context: Context, tag: String, frame: String, service: String?, remaining: Long?) {
+      val until = SystemClock.elapsedRealtime() + minOf(remaining ?: LONGEST, LONGEST)
+
+      follows.putIfAbsent(tag, Follow(frame, service, until))
 
       try {
         context.startForegroundService(Intent(context, LivePictures::class.java).putExtra(TAG, tag))
