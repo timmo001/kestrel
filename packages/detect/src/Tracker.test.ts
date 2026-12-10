@@ -115,7 +115,10 @@ test("a parked car isn't new when the model finds only a sliver of it", () => {
 test("a car coming towards the camera is reported", () => {
   const tracks = numbered();
 
-  const changes = [0.1, 0.12, 0.14, 0.16, 0.18].flatMap((grow) =>
+  // From 40% of the picture to 72%, as it comes up the drive
+  const grows = Array.from({ length: 9 }, (_, at) => 0.1 + at * 0.02);
+
+  const changes = grows.flatMap((grow) =>
     tracks.update([car([0.4 - grow, 0.4 - grow, 0.6 + grow, 0.6 + grow])]),
   );
 

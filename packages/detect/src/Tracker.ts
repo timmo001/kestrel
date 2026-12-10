@@ -55,8 +55,11 @@ interface Track {
  * its own outline, and one whose edges jitter barely leaves it, while one
  * driving off, arriving or coming closer soon does. One going straight away
  * from the camera shrinks inside it too, so isn't reported until it turns.
+ * At night, rain on the infrared picture pushed a parked car's box up to
+ * 0.24 of the way out, and a small, distant one's to 0.37, while a car
+ * driving off leaves its outline altogether.
  */
-const outsideBy = 0.25;
+const outsideBy = 0.45;
 
 /** How far round where it was first seen still counts as there: a share of its size, but never less than a share of the picture, as a small, distant box's edges shift that much. */
 const slackBy = 0.1;
