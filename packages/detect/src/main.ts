@@ -150,14 +150,16 @@ interface Watching {
   /**
    * The parcel looks at everyone close since someone came close, in order,
    * as one visit, since a person's track can break in two as they turn at
-   * the door: each score, the zone and track it was of, and when anyone
-   * was last close.
+   * the door: each score, the zone and track it was of, when anyone was
+   * last close, and whether any of them has gone out of sight walking away,
+   * rather than close by, such as in through the door.
    */
   visit: {
     readonly scores: Array<number>;
     readonly zones: Array<string | null>;
     readonly ids: Array<number>;
     close: number;
+    walkedAway: boolean;
   } | null;
   ffmpeg: ChildProcess | null;
   stopped: boolean;
@@ -209,18 +211,34 @@ const report = (camera: Watching, change: TrackChange) => {
     sendFound(camera, change, zone);
   }
 
+  if (
+    camera.visit?.ids.includes(change.id) === true &&
+    !Parcels.wentInClose(change.box)
+  ) {
+    camera.visit.walkedAway = true;
+  }
+
   camera.people.delete(change.id);
 };
 
-/** The end of a visit: a parcel, if someone carried something up and left without it. */
+/**
+ * The end of a visit: a parcel, if someone carried something up, left
+ * without it and walked away, as anyone of the visit still in sight is.
+ */
 const endVisit = (camera: Watching) => {
   const visit = camera.visit;
 
   camera.visit = null;
 
-  const score = visit === null ? undefined : Parcels.delivered(visit.scores);
+  if (visit === null) return;
 
-  if (visit === null || score === undefined) return;
+  const walkedAway =
+    visit.walkedAway ||
+    camera.tracks.started().some((track) => visit.ids.includes(track.id));
+
+  const score = Parcels.delivered(visit.scores, walkedAway);
+
+  if (score === undefined) return;
 
   // Where it was carried surest, such as the door, not where they left by
   const surest = visit.scores.indexOf(Math.max(...visit.scores));
@@ -288,6 +306,7 @@ const lookForParcels = async (
       zones: [],
       ids: [],
       close: now,
+      walkedAway: false,
     });
 
     visit.scores.push(Parcels.parcelScore(embedding));

@@ -1,12 +1,14 @@
 /**
  * The parcel look (timmo001/kestrel#40): a second look at each person who
  * comes close, asking SigLIP's image half whether they're carrying
- * something, and the rule that someone who carried something up and left
- * without it delivered a parcel. A trial on recorded visits found it: a box
- * that went back with its courier, a packet handed over at the door and two
- * takeaways, by day and in infrared. SigLIP's text half only ever reads the
- * same few phrases, so their embeddings, and the scale and bias that turn a
- * cosine into a logit, were worked out once by `trial/words.js` and kept in
+ * something, and the rule that someone who carried something up, left
+ * without it and walked away delivered a parcel. A trial on recorded visits
+ * found it: a box that went back with its courier, a packet handed over at
+ * the door and two takeaways, by day and in infrared. Someone who walks in
+ * through the door with a bag stops being seen with it too, so how they
+ * left matters as well. SigLIP's text half only ever reads the same few
+ * phrases, so their embeddings, and the scale and bias that turn a cosine
+ * into a logit, were worked out once by `trial/words.js` and kept in
  * `parcel-words.json`; only the image half runs here.
  *
  * @module
@@ -39,6 +41,14 @@ export const visitEnds = 4_000;
  */
 export const cutOff = ([, top, , bottom]: Box, tallest: number) =>
   bottom >= 0.98 && bottom - top < tallest * 0.8;
+
+/**
+ * Whether someone went out of sight close by, from their last box, such as
+ * in through the door, rather than walking away: someone who walks off down
+ * the drive gets smaller first.
+ */
+export const wentInClose = ([, top, , bottom]: Box) =>
+  bottom - top >= closeEnough;
 
 /** How sure the third surest look is, at least, that they carried something. */
 const carried = 0.7;
@@ -137,11 +147,17 @@ const median = (values: ReadonlyArray<number>) => {
 
 /**
  * Whether someone delivered a parcel, from each look at them in order, once
- * they've gone: they carried something, and their last looks don't. How
- * sure it was they carried it where they did, or none where they didn't.
+ * they've gone: they carried something, their last looks don't, and someone
+ * walked away. Someone carrying a bag in through the door stops being seen
+ * with it just as a courier who put a parcel down does, but leaves nothing
+ * behind. How sure it was they carried it where they did, or none where
+ * they didn't.
  */
-export const delivered = (scores: ReadonlyArray<number>) => {
-  if (scores.length < fewestLooks) return undefined;
+export const delivered = (
+  scores: ReadonlyArray<number>,
+  walkedAway: boolean,
+) => {
+  if (scores.length < fewestLooks || !walkedAway) return undefined;
 
   const surest = scores.toSorted((a, b) => b - a)[2] ?? 0;
 
