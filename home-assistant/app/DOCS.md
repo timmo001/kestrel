@@ -1,6 +1,6 @@
 # Kestrel
 
-Runs the Kestrel server: your cameras, recordings and events in one place, from Raysharp-made recorders such as Swann's, Reolink cameras and hubs, Bambu Lab printers, any camera with a stream address and live streams on web pages such as Twitch. Every other device, such as the desktop app, a browser or the `kestrel` command, uses this server, so there's one copy of the footage.
+Runs the Kestrel server: your cameras, recordings and events in one place, from Raysharp-made recorders such as Swann's, Reolink cameras and hubs, Bambu Lab printers, any camera with a stream address and live streams on web pages such as Twitch. Every other device, such as a browser, a phone or the `kestrel` command, uses this server, so there's one copy of the footage.
 
 The full documentation is at [kestrel.timmo.dev](https://kestrel.timmo.dev), including [this app](https://kestrel.timmo.dev/running/#home-assistant) and [installing Kestrel](https://kestrel.timmo.dev/install/) on your other devices.
 
@@ -14,7 +14,6 @@ The full documentation is at [kestrel.timmo.dev](https://kestrel.timmo.dev), inc
 The server also listens on port 7380 of Home Assistant's own address, and announces itself on the network, so other devices find it. Each device pairs once, with a code:
 
 - A browser: open `http://homeassistant.local:7380` and type the code from **Settings > Devices**, or scan its QR code with a phone.
-- The desktop app: choose **Use another server…** in its tray menu and pick this one.
 - The `kestrel` command: `kestrel pair <code>`.
 
 Remove a device in **Settings > Devices** and it's signed out at once.

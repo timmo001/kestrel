@@ -1,6 +1,6 @@
 ---
 name: kestrel-release
-description: Release Kestrel and roll it out, from the release notes and tag to restarting the installed server on its new package. Use when a change needs to reach the server, web app, desktop app or CLI, when picking the next version, publishing a release, debugging the release jobs in the Build and package application workflow, or updating the installed app.
+description: Release Kestrel and roll it out, from the release notes and tag to restarting the installed server on its new package. Use when a change needs to reach the server, web app, Android app or CLI, when picking the next version, publishing a release, debugging the release jobs in the Build and package application workflow, or updating the installed app.
 license: Apache-2.0
 compatibility: Needs mise, Bun and the gh and kestrel Code Mode tools and SSH to the server machine, from the kestrel repository root.
 ---
@@ -8,7 +8,7 @@ compatibility: Needs mise, Bun and the gh and kestrel Code Mode tools and SSH to
 # Releasing Kestrel
 
 Only released versions are packaged, so anything Kestrel ships needs a
-release to reach anyone: the server, the web app, the desktop app, the CLI
+release to reach anyone: the server, the web app, the Android app, the CLI
 and the sources. Docs, CI, skills and the OpenCode plugin, which loads from
 `main`, need none.
 
@@ -32,11 +32,11 @@ the version in code.
 4. Create the release with `gh.release_create`, tag and title the bare
    version, `target` the full SHA of the commit to release.
 5. Watch the Build and package application run for the release in a
-   background shell with `gh run watch <id> --exit-status`. It builds each
-   platform; from the Linux archives it pushes the container images and
+   background shell with `gh run watch <id> --exit-status`. It builds the
+   Linux archives; from them it pushes the container images and
    dispatches to timmo001/home-assistant-apps straight away, without waiting
-   for the other packages. Once the .deb, .rpm and Windows builds are done
-   it attaches the archives, installers and their attestation, then
+   for the other packages. Once the .deb and .rpm are done
+   it attaches the archives, packages and their attestation, then
    publishes the Arch package and the AUR package. It also commits the app's
    changelog. Wait for the whole run to pass before installing.
 

@@ -31,9 +31,8 @@ and work that depends on one waits for it.
   video as MP4, `nvr` records streams to disk with ffmpeg and reads the
   recordings folder back, knowing nothing of sources,
   `server` serves the API, runs go2rtc and recording, and serves
-  recordings only from the recordings folder, `web` is the app, `desktop`
-  is the Electrobun desktop app that runs the server and keeps it in the
-  tray, on `@timmo001/groundwork-desktop`, `android` is the Android app:
+  recordings only from the recordings folder, `web` is the app, `android`
+  is the Android app:
   its bundled address page, and under `android/` its Gradle project, with
   Groundwork's shell synced into `android/shell` by `sync.json` and never
   edited here, and its own tools and `app:*` tasks in its `mise.toml`, and
@@ -46,7 +45,7 @@ and work that depends on one waits for it.
 - Name packages type first, then thing: `source-<kind>` for a source,
   `protocol-<kind>` for a protocol library.
 - Anything only one kind of source has belongs in its own packages, never in
-  `core`, `server`, `web`, `desktop` or `cli`; those speak only in sources, cameras and
+  `core`, `server`, `web` or `cli`; those speak only in sources, cameras and
   the general shapes in `core`.
 - Use mise-pinned tools and Bun. Pin dependencies to exact versions
   (`bun add -E`) and keep `bun.lock` in sync.
@@ -81,8 +80,8 @@ and work that depends on one waits for it.
 
 - `mise run check` runs lint, types and formatting; `mise run test` runs the
   tests. Run both before a push; CI runs them again, with the shared lints,
-  and the Build and package application workflow builds the app on Linux
-  and Windows, packages it and runs it from each package and container
+  and the Build and package application workflow builds the archive on
+  Linux, packages it and runs it from each package and container
   image. The hk pre-push hook runs the shared lints and `mise run lint`.
 
 ## Rollout

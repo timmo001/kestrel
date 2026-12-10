@@ -1,13 +1,13 @@
 ---
 title: Install
-description: Install Kestrel on Linux or Windows from a package, mise or a release archive, on Home Assistant, with Docker, or from source.
+description: Install Kestrel on Linux from a package, mise or a release archive, on Home Assistant, with Docker, or from source.
 ---
 
-Kestrel is one package, `kestrel-nvr`, for Linux on x86_64 and aarch64 and
-for Windows on x64. It has the desktop app, the server and the `kestrel`
-command in one: `kestrel` opens the app, `kestrel serve` runs the server with
-no window, and anything else is the [CLI](/agents). The server also comes as
-a container image and a Home Assistant app.
+Kestrel is one package, `kestrel-nvr`, for Linux on x86_64 and aarch64. It
+has the server and the `kestrel` command in one: `kestrel serve` runs the
+server, and anything else is the [CLI](/agents). The server also comes as a
+container image and a Home Assistant app. Open the server's address in a
+browser for the web client, which installs as an app on a phone or desktop.
 
 Only released versions are packaged, and a client only works with a server
 of the same version, so update every device together. Each one says which
@@ -79,10 +79,8 @@ sudo pacman -U kestrel-nvr-bin-*-x86_64.pkg.tar.zst
 ```
 
 It conflicts with the AUR's `kestrel`, a file encryption tool, since both
-have a `kestrel` command. The desktop app's libraries (`webkit2gtk-4.1`,
-`gtk3`, `libayatana-appindicator` and `libnotify` for its alerts) and
-`ffmpeg` are optional, so a box
-with no desktop takes the package for `kestrel serve` alone.
+have a `kestrel` command. `ffmpeg` is optional, as the server starts without
+it.
 
 </Tab>
 <Tab title="Debian / Ubuntu">
@@ -94,8 +92,7 @@ for amd64 and arm64. Install it with `apt`, so its dependencies come too:
 sudo apt install ./kestrel-nvr_<version>-1_amd64.deb
 ```
 
-`--no-install-recommends` leaves out the desktop app's libraries and
-`ffmpeg`, for a box that only runs `kestrel serve`.
+`--no-install-recommends` leaves out `ffmpeg`, which recording needs.
 
 </Tab>
 <Tab title="Fedora">
@@ -125,9 +122,7 @@ Pin a version with `aqua:timmo001/kestrel@<version>`; the archives start at
 `aqua g -i timmo001/kestrel` and then `aqua i`, and so does mise's
 `github:timmo001/kestrel`, straight from the releases.
 
-This puts the `kestrel` command on your path, without the menu entry or
-services. The app needs the desktop libraries listed under Arch Linux;
-`kestrel` says which are missing.
+This puts the `kestrel` command on your path, without the services.
 
 </Tab>
 <Tab title="Archive">
@@ -140,54 +135,7 @@ tar -xzf kestrel-nvr-<version>-linux-x86_64.tar.gz
 kestrel-nvr-<version>-linux-x86_64/bin/kestrel serve
 ```
 
-Like mise, it has no menu entry or services, and the app needs the desktop
-libraries.
-
-</Tab>
-</Tabs>
-
-</Tab>
-<Tab title="Windows">
-
-<Tabs syncKey="method">
-<Tab title="Installer">
-
-Each [release](https://github.com/timmo001/kestrel/releases) has
-`Kestrel-Setup-<version>-windows-x86_64.zip`: unpack it and run
-`Kestrel-Setup.exe`. It isn't signed, so Windows asks before running it.
-When the app's server is on a newer version, the app offers to update itself
-to match.
-
-</Tab>
-<Tab title="mise">
-
-[mise](https://mise.jdx.dev) installs the release's `kestrel-nvr` archive
-through the [aqua registry](https://github.com/aquaproj/aqua-registry) and
-keeps it up to date:
-
-```powershell
-mise use -g aqua:timmo001/kestrel
-```
-
-Pin a version with `aqua:timmo001/kestrel@<version>`; the archives start at
-0.3.0. mise checks the download against the release's
-[GitHub attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations).
-[aqua](https://aquaproj.github.io) itself works too, with
-`aqua g -i timmo001/kestrel` and then `aqua i`, and so does mise's
-`github:timmo001/kestrel`, straight from the releases.
-
-This puts the `kestrel` command on your path.
-
-</Tab>
-<Tab title="Archive">
-
-Each release has a `kestrel-nvr-<version>-windows-x86_64.zip` archive, with
-the bundle in `lib\kestrel-nvr` and the `kestrel` command in `bin`:
-
-```powershell
-Expand-Archive kestrel-nvr-<version>-windows-x86_64.zip .
-.\kestrel-nvr-<version>-windows-x86_64\bin\kestrel.cmd serve
-```
+Like mise, it has no services.
 
 </Tab>
 </Tabs>
@@ -233,8 +181,8 @@ mise run serve:server
 
 `serve:server` runs the server in the background; see
 [Starting the server](/running#starting-the-server). To keep it running
-without a terminal, `mise run desktop:install` builds the desktop app and
-installs it for you.
+without a terminal, install a package and turn on one of its
+[Linux services](/running#linux-services).
 
 </Tab>
 </Tabs>
@@ -257,7 +205,6 @@ Update every device to the same version:
 | Arch Linux     | `sudo pacman -Syu`, or your AUR helper                                                                 |
 | Debian, Fedora | Install the new package from the [latest release](https://github.com/timmo001/kestrel/releases/latest) |
 | mise           | `mise up`                                                                                              |
-| Windows        | Choose **Update Kestrel** in the app when it offers                                                    |
 | Home Assistant | Update the Kestrel app under Settings, Apps                                                            |
 | Docker         | Pull `ghcr.io/timmo001/kestrel` and start the container again                                          |
 

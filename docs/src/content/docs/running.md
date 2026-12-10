@@ -4,7 +4,7 @@ description: Run a Kestrel server, pair your devices with it, and set up its sou
 ---
 
 One Kestrel server keeps your sources, recordings and events, and every
-other device uses it: the desktop app, a browser, a phone or the `kestrel`
+other device uses it: a browser, a phone or the `kestrel`
 command. Run it somewhere that stays on, such as Home Assistant or a box on
 your network, and pair each device with it once. [Install](/install) has
 every package.
@@ -53,13 +53,8 @@ service to run while you're logged out, run `loginctl enable-linger`.
 
 ### By hand
 
-`kestrel serve` runs the server with no window. It listens on every address
+`kestrel serve` runs the server. It listens on every address
 on port 7380, so pair each device with it.
-
-### The desktop app
-
-The [desktop app](#desktop-app) runs this computer's own server, or uses
-another one.
 
 ## Pairing a device
 
@@ -71,11 +66,10 @@ as the user the server runs as. Then:
 
 - In a browser, open the server's address and type the code, or scan the QR
   code with a phone.
-- In the desktop app, choose **Use another server…** in the tray.
 - With the CLI, run `kestrel pair <code>`.
 
 Servers announce themselves on the network over mDNS, as `_kestrel._tcp`, so
-the desktop app and `kestrel servers` list them, and find a paired one again
+`kestrel servers` lists them, and finds a paired one again
 when its address changes. Remove a device in Settings, Devices, or with
 `kestrel devices remove <id>`, and it's signed out at once. A server that
 listens on `127.0.0.1` alone trusts this computer, so it needs no pairing
@@ -276,7 +270,7 @@ it drops, for the address that works then. That makes a web camera slower
 to start than one on your network, a few seconds or more. They have live
 view only: no recordings, events or stills.
 
-The desktop app, the release archives, the Linux packages and the Home
+The release archives, the Linux packages, the container image and the Home
 Assistant app have their own yt-dlp, and Node.js for the sites yt-dlp reads
 with JavaScript, such as YouTube; elsewhere, set `KESTREL_YT_DLP` and
 `KESTREL_NODE` for ones that aren't on the path. go2rtc copies each stream's
@@ -365,58 +359,6 @@ phone, where every device [pairs](#pairing-a-device) first, and
 `KESTREL_PORT`, `KESTREL_GO2RTC_PORT` and `KESTREL_GO2RTC_RTSP_PORT` for
 other ports. A server listening on the network also serves the live streams
 over [RTSP](/api#rtsp) to paired devices, on `KESTREL_RTSP_PORT`.
-
-## Desktop app
-
-The desktop app opens the web client in a window and keeps running in the
-tray. It either runs this computer's own server or uses another one, never
-both, so there's one copy of the footage and nothing records a camera
-twice. [Install](/install) has it for Linux and Windows.
-
-Its own server listens on `127.0.0.1:7380` like `serve:server`, with go2rtc
-built in, and takes its sources from `sources.json`. For a recorder that
-leaves its address and login out there, it reads the file `mise run
-auth:save` keeps; it doesn't read `.env.local`, since that needs 1Password.
-Recording needs `ffmpeg` on the path, or `KESTREL_FFMPEG`. Tick **Share with
-other devices** in the tray to have it listen on the network too, so other
-devices can pair with it; the window then signs in as the server's owner.
-
-To use another server, such as the Home Assistant app, choose **Use another
-server…** in the tray. It lists the servers on the network, or takes an
-address, and pairs with a code from that server's Settings, Devices. The
-app's own server stops, and the window opens the other server's page,
-signed in as this computer. **Use this computer's server** goes back. The
-choice is kept in `desktop.json` in the config folder. When the other
-server moves to a new address, the app finds it again by its id.
-
-The app and its server must run the same version. When they don't, the
-tray and window say which is older and how to update it. On Windows, where
-the app installs itself, **Update Kestrel** downloads that version's Setup,
-checks it against the release's `SHA256SUMS` and runs it; elsewhere it opens
-the release and your package manager updates it.
-
-Closing the window leaves it running in the tray. The tray menu opens the
-window again, shows how the server is doing, chooses the server, opens these
-docs and quits. The docs are built into the app, so they open in your
-browser without a connection, from the tray or Docs in Settings, About. If its
-own server stops, the app starts it again, waiting longer each time up to
-30 seconds. Opening the app again while it runs brings its window to the
-front. The Windows build hasn't been tried on a real machine yet.
-
-Tick Start at login in the tray to start it in the tray when you log in. It
-adds `~/.config/autostart/dev.timmo.kestrel.desktop`; untick it to remove
-that again. It's Linux only. With mise, Start
-at login points at that version, so tick it again after upgrading.
-
-While the app runs its own server, stop the background one with `mise run
-serve:server:stop`: both use ports 7380 and 1984 and the same recordings
-folder.
-
-| Task                       | What it does                                                                      |
-| -------------------------- | --------------------------------------------------------------------------------- |
-| `mise run desktop:start`   | Builds the app for development and opens it                                       |
-| `mise run desktop:build`   | Builds the release, in `packages/desktop/artifacts`                               |
-| `mise run desktop:install` | Builds the release and installs it for you, in `~/.local/share/dev.timmo.kestrel` |
 
 ## Recordings
 
@@ -525,7 +467,7 @@ subscriptions and alert rules, the uploads it's been sent, the activity log, and
 recordings. Make one in the Backups panel on the Settings page, or with
 `kestrel backups make` (see [Agents](/agents)). It takes every camera's
 recordings by default; leave them out, or keep to some cameras or days.
-This machine's own CLI and desktop app connections, and files the server
+This machine's own CLI connections, and files the server
 makes again, such as go2rtc's config, stay out.
 
 A backup is a `.kestrel-backup` file: a tar archive with
@@ -571,12 +513,12 @@ Assistant's backups of the app, as they're copies already.
 | `KESTREL_RTSP_PORT`        | `7383`                           | The port paired devices play live streams from over RTSP           |
 | `KESTREL_GO2RTC_PORT`      | `1984`                           | go2rtc's port                                                      |
 | `KESTREL_GO2RTC_RTSP_PORT` | `1985`                           | go2rtc's RTSP port, on 127.0.0.1 only                              |
-| `KESTREL_GO2RTC`           | `go2rtc`                         | The go2rtc binary; the desktop app uses its own                    |
+| `KESTREL_GO2RTC`           | `go2rtc`                         | The go2rtc binary; the packages use their own                      |
 | `KESTREL_FFMPEG`           | `ffmpeg`                         | The ffmpeg binary, for recording, web pages and detection          |
-| `KESTREL_YT_DLP`           | `yt-dlp`                         | The yt-dlp binary, for web pages; the desktop app uses its own     |
-| `KESTREL_NODE`             | `node`                           | The Node.js yt-dlp and the detector run on; the app uses its own   |
-| `KESTREL_DETECT`           | `packages/detect/src/main.ts`    | The detector's script; the desktop app uses its own                |
-| `KESTREL_WEB`              | `packages/web/dist`              | The built web client; the desktop app uses its own                 |
+| `KESTREL_YT_DLP`           | `yt-dlp`                         | The yt-dlp binary, for web pages; the packages use their own       |
+| `KESTREL_NODE`             | `node`                           | Node.js, for yt-dlp and the detector; the packages use their own   |
+| `KESTREL_DETECT`           | `packages/detect/src/main.ts`    | The detector's script; the packages use their own                  |
+| `KESTREL_WEB`              | `packages/web/dist`              | The built web client; the packages use their own                   |
 | `KESTREL_CONFIG`           | `~/.config/kestrel`              | Where `sources.json` is kept                                       |
 | `KESTREL_STATE`            | `~/.local/state/kestrel`         | Where paired devices, push subscriptions and recordings go         |
 | `KESTREL_RECORDINGS`       | `recordings` in the state folder | Where the server's own recordings go                               |

@@ -19,9 +19,7 @@ const built = process.env.KESTREL_BUILT;
 
 const releaseNotes = `https://github.com/timmo001/kestrel/releases/tag/${version}`;
 
-/** The docs: the desktop app sets the ones built into it, which read offline. */
-const docsUrl = () =>
-  document.documentElement.dataset.docs ?? "https://kestrel.timmo.dev/";
+const docsUrl = "https://kestrel.timmo.dev/";
 
 export const aboutPanel = (): AboutPanel => {
   const facts = find("gw-facts", "about-facts");
@@ -30,7 +28,7 @@ export const aboutPanel = (): AboutPanel => {
 
   docs?.setAttribute("icon", phQuestionMark);
   docs?.addEventListener("click", () => {
-    window.open(docsUrl(), "_blank", "noopener");
+    window.open(docsUrl, "_blank", "noopener");
   });
 
   notes?.setAttribute("icon", phBookOpen);

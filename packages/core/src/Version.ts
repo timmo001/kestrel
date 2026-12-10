@@ -29,7 +29,7 @@ export const isOlder = (a: string, b: string) => {
 /** How to update each side, by where it's installed. */
 export const updateSteps = {
   client:
-    "on Arch, `sudo pacman -Syu`; on Debian, Ubuntu or Fedora, install the new package from https://github.com/timmo001/kestrel/releases/latest; with mise, `mise up`; the Windows app updates itself when you choose Update",
+    "on Arch, `sudo pacman -Syu`; on Debian, Ubuntu or Fedora, install the new package from https://github.com/timmo001/kestrel/releases/latest; with mise, `mise up`",
   server:
     "in Home Assistant, update the Kestrel app under Settings, Apps; in Docker, pull ghcr.io/timmo001/kestrel and start it again; on Linux, update the kestrel-nvr package and restart its service",
 } as const;

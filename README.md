@@ -42,7 +42,7 @@ the pages are built on [Groundwork](https://github.com/timmo001/groundwork).
 
 ## Running it
 
-Kestrel comes for Arch, Debian, Ubuntu, Fedora and Windows, as a Home
+Kestrel comes for Arch, Debian, Ubuntu and Fedora, as a Home
 Assistant app and as a container image. See
 [Install](https://kestrel.timmo.dev/install) for each, and
 [Running it](https://kestrel.timmo.dev/running) to set up a server and pair
@@ -89,8 +89,6 @@ the settings, the API and the protocol.
 - [`packages/server`](packages/server): the server, with the API, go2rtc and
   recording
 - [`packages/web`](packages/web): the web client, installable on a phone
-- [`packages/desktop`](packages/desktop): the desktop app, which runs the
-  server and keeps it running in the tray
 - [`packages/cli`](packages/cli): the `kestrel` CLI, with Code Mode and
   MCP for agents, and its [skill](skills/kestrel/SKILL.md)
 - [`docs`](docs): the docs site

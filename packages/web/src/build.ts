@@ -62,8 +62,7 @@ if (misses.length > 0) {
   process.exit(1);
 }
 
-// The alert sounds, kept under their own names so the desktop app finds them
-// in its copy of the build
+// The alert sounds, kept under their own names for the page to play
 await cp(path.join(root, "src/sounds"), path.join(outDir, "sounds"), {
   recursive: true,
 });
