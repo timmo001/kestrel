@@ -16,7 +16,15 @@
  * A camera's alert carries its picture as it alerted. A person, vehicle,
  * animal or motion stays live while what set it off is still in view, as a
  * Live Update on Android, then a quiet alert takes its place saying how long
- * it lasted, or that it's still going after five minutes.
+ * it lasted. A camera shows one live alert at a time: a person outranks a
+ * vehicle, which outranks an animal, which outranks motion and PIR. A higher
+ * kind takes over, and turns a lower one that's live quiet; a lower kind
+ * that starts beneath it arrives quiet. Parcels stand apart.
+ *
+ * Every alert carries when it expires, which Android times it out by and
+ * browsers close it by: a detection 5 minutes after it ends, and at most
+ * `keepFor` its kind after it started, a parcel after 12 hours and a
+ * problem with the server after a day, or 5 minutes after it clears.
  *
  * @module
  */
@@ -52,6 +60,7 @@ import {
   AlertKind,
   AlertRules,
   type AlertSettings,
+  type AnyAlertKind,
   type DeviceAlerts,
   type TestAlert,
   defaultAlertKinds,
@@ -81,21 +90,97 @@ const liveKinds: ReadonlySet<AlertKind> = new Set([
   "motion",
 ]);
 
-/** How long an alert stays live at most, should its end never arrive. */
-export const liveFor = Duration.minutes(5);
+/**
+ * How long each kind's alert stays at most from when it started, ended or
+ * not. The detector ends a person or animal at 5 minutes and a vehicle at
+ * 3, so these only bite when an end never comes.
+ */
+export const keepFor = {
+  person: Duration.minutes(10),
+  vehicle: Duration.minutes(5),
+  animal: Duration.minutes(5),
+  motion: Duration.minutes(2),
+  PIR: Duration.minutes(2),
+  parcel: Duration.hours(12),
+  attention: Duration.hours(24),
+} as const satisfies { readonly [Kind in AnyAlertKind]: Duration.Duration };
+
+/** How long an alert stays, quiet, once what set it off has gone or its problem has cleared. */
+export const afterEnd = Duration.minutes(5);
 
 /** How long a test alert stays live, so its end can be seen too. */
 const testLiveFor = Duration.seconds(20);
 
 /**
- * How an alert's push travels: at once to a sleeping phone, and given up on
- * if a phone that's off doesn't take it soon enough to still matter. A
- * problem with the server keeps for a day, a camera's alert ten minutes.
+ * How a camera's kinds rank: a higher one takes over a lower one that's
+ * live on the same camera. Parcels aren't ranked, since one is news of its
+ * own.
  */
-const sendOptions = (alert: Alert): SendOptions => ({
+export const ranks = {
+  person: 3,
+  vehicle: 2,
+  animal: 1,
+  motion: 0,
+  PIR: 0,
+} as const satisfies {
+  readonly [Kind in Exclude<AlertKind, "parcel">]: number;
+};
+
+const rankOf = (kind: AlertKind) =>
+  kind === "parcel" ? undefined : ranks[kind];
+
+/** Whether a kind is beneath one of the kinds live on its camera, so it arrives quiet and doesn't take over. */
+export const outranked = (
+  kind: AlertKind,
+  live: ReadonlyArray<AlertKind>,
+): boolean => {
+  const rank = rankOf(kind);
+
+  return (
+    rank !== undefined &&
+    live.some((other) => (rankOf(other) ?? Number.NEGATIVE_INFINITY) > rank)
+  );
+};
+
+/** When an alert expires at the latest, from when it started. */
+export const expiresBy = (kind: AnyAlertKind, started: number) =>
+  started + Duration.toMillis(keepFor[kind]);
+
+/** When an alert expires once what set it off has gone at `ended`: a little later, within its kind's longest. */
+export const expiresAfterEnd = (
+  kind: AnyAlertKind,
+  started: number,
+  ended: number,
+) => Math.min(ended + Duration.toMillis(afterEnd), expiresBy(kind, started));
+
+/**
+ * How an alert's push travels: at once to a sleeping phone, and given up on
+ * once it expires, so it never arrives stale. A camera's alert is given up
+ * on after ten minutes even so, so a phone that was off doesn't sound for
+ * an old one; a problem with the server keeps for a day.
+ */
+export const sendOptions = (
+  alert: Alert,
+  expires: number,
+  now: number,
+): SendOptions => ({
   urgency: "high",
-  ttl: alert.camera === null ? 86_400 : 600,
+  ttl: Math.max(
+    0,
+    Math.min(
+      Math.ceil((expires - now) / 1000),
+      alert.camera === null ? 86_400 : 600,
+    ),
+  ),
 });
+
+/**
+ * What keeps a live alert live, by the detector's track and the zone it
+ * was reported in, so each start pairs with its own end however many
+ * zones it crossed, and an end that pairs with nothing changes nothing.
+ */
+export const inViewKey = (event: CameraEvent) =>
+  `${event.track ?? ""}@${event.zone ?? ""}`;
 
 /** One device's rules, with the paired device that saved them. */
 const Kept = Schema.Struct({
@@ -285,11 +370,13 @@ export const endOf = (
 /**
  * How a push shows an alert: `live` from a time in Unix milliseconds, while
  * what set it off is still in view, or `quiet`, taking the place of the one
- * before without a sound.
+ * before without a sound, or beneath a higher kind on its camera. `expires`
+ * is when it's dismissed, in Unix milliseconds.
  */
 export interface Shown {
   readonly live?: number;
   readonly quiet?: boolean;
+  readonly expires?: number;
 }
 
 const tones = {
@@ -313,7 +400,9 @@ const tones = {
  * fresh frame from the camera as `data.frame`. A live alert is ongoing work,
  * which the Android app shows with a timer from when it started and a
  * picture it keeps fresh from `data.frame`, and a browser keeps until the
- * quiet alert that ends it takes its place.
+ * quiet alert that ends it takes its place. `data.expires` is when the
+ * alert is dismissed, in Unix milliseconds: the Android app times it out
+ * then, and Kestrel's service worker closes it on the next push after.
  */
 export const payloadOf = (
   alert: Alert,
@@ -331,6 +420,7 @@ export const payloadOf = (
       camera: alert.camera ?? "",
       frame: alert.camera === null ? "" : frameLink(alert.camera),
       sound: String(sound),
+      ...(shown.expires !== undefined && { expires: String(shown.expires) }),
     },
   };
 
@@ -565,9 +655,10 @@ export class Alerts extends Context.Service<
        */
       const deliver = Effect.fn("Alerts.deliver")(function* (
         alert: Alert,
-        shown: Shown = {},
+        shown: Shown & { readonly expires: number },
       ) {
         const all = yield* Ref.get(stored);
+        const now = yield* Clock.currentTimeMillis;
 
         const clients = (yield* push.clients)
           .map(({ client }) => rulesOf(all, client))
@@ -582,7 +673,7 @@ export class Alerts extends Context.Service<
             yield* push.send(
               payloadOf(alert, sound, shown),
               group,
-              sendOptions(alert),
+              sendOptions(alert, shown.expires, now),
             );
           }
         }
@@ -607,43 +698,55 @@ export class Alerts extends Context.Service<
       // When each camera, kind and zone last alerted, by its cooldown key
       const sent = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
 
-      // The alerts still live, by tag: when each started, and how many of
-      // what set it off are still in view, so it ends once each has gone
+      // The alerts still live, by tag: when each started, what set it off
+      // that's still in view, so it ends once each has gone, and whether
+      // it's its camera's live one or quiet beneath a higher kind
       const lives = yield* Ref.make<
         ReadonlyMap<
           string,
           {
             readonly alert: Alert;
+            readonly kind: AlertKind;
             readonly started: number;
-            readonly count: number;
+            readonly inView: ReadonlySet<string>;
+            readonly top: boolean;
           }
         >
       >(new Map());
 
-      // Each live alert's timeout, by tag, and each test alert's end
+      // Each live alert's longest, by tag, and each test alert's end
       const timeouts = yield* FiberMap.make<string>();
 
-      /** Ends a live alert with a quiet one in its place, saying how long it lasted. */
-      const end = (tag: string, stillGoing: boolean) =>
+      /** Takes a live alert out of `lives`, if it's still there. */
+      const takeLive = (tag: string) =>
+        Ref.modify(lives, (map) => {
+          const was = map.get(tag);
+
+          if (was === undefined) return [undefined, map];
+
+          const next = new Map(map);
+
+          next.delete(tag);
+
+          return [was, next];
+        });
+
+      /**
+       * Ends a live alert that's lasted as long as its kind can, with a quiet
+       * one in its place that has already expired: the Android app takes it
+       * away, and a browser keeps it quietly until the next push.
+       */
+      const expire = (tag: string) =>
         Effect.gen(function* () {
-          const live = yield* Ref.modify(lives, (map) => {
-            const was = map.get(tag);
-
-            if (was === undefined) return [undefined, map];
-
-            const next = new Map(map);
-
-            next.delete(tag);
-
-            return [was, next];
-          });
+          const live = yield* takeLive(tag);
 
           if (live === undefined) return;
 
           const now = yield* Clock.currentTimeMillis;
 
-          yield* deliver(endOf(live.alert, now - live.started, stillGoing), {
+          yield* deliver(endOf(live.alert, now - live.started, true), {
             quiet: true,
+            expires: now,
           });
         });
 
@@ -654,27 +757,81 @@ export class Alerts extends Context.Service<
         if (camera === null || !isAlertKind(kind)) return;
 
         const tag = tagOf(camera, kind);
+        const key = inViewKey(event);
 
-        const last = yield* Ref.modify(lives, (map) => {
+        const ended = yield* Ref.modify(lives, (map) => {
           const was = map.get(tag);
 
-          if (was === undefined) return [false, map];
-
-          if (was.count > 1) {
-            return [
-              false,
-              new Map(map).set(tag, { ...was, count: was.count - 1 }),
-            ];
+          if (was === undefined || !was.inView.has(key)) {
+            return [undefined, map];
           }
 
-          return [true, map];
+          const inView = new Set(was.inView);
+
+          inView.delete(key);
+
+          const next = new Map(map);
+
+          if (inView.size > 0)
+            return [undefined, next.set(tag, { ...was, inView })];
+
+          next.delete(tag);
+
+          return [was, next];
         });
 
-        if (!last) return;
+        if (ended === undefined) return;
 
         yield* FiberMap.remove(timeouts, tag);
-        yield* end(tag, false);
+
+        const now = yield* Clock.currentTimeMillis;
+
+        yield* deliver(endOf(ended.alert, now - ended.started, false), {
+          quiet: true,
+          expires: expiresAfterEnd(ended.kind, ended.started, now),
+        });
       });
+
+      /** The kinds live on a camera now, but for one of its tags. */
+      const liveOn = (camera: CameraId, but: string) =>
+        Ref.get(lives).pipe(
+          Effect.map((map) =>
+            [...map].flatMap(([tag, live]) =>
+              tag !== but && live.alert.camera === camera ? [live.kind] : [],
+            ),
+          ),
+        );
+
+      /** Turns the live alerts on a camera that rank below a kind quiet, as it takes over. */
+      const downgrade = (camera: CameraId, kind: AlertKind) =>
+        Effect.gen(function* () {
+          const lower = yield* Ref.modify(lives, (map) => {
+            const below = [...map].filter(
+              ([, live]) =>
+                live.top &&
+                live.alert.camera === camera &&
+                outranked(live.kind, [kind]),
+            );
+
+            const next = new Map(map);
+
+            for (const [tag, live] of below) {
+              next.set(tag, { ...live, top: false });
+            }
+
+            return [below.map(([, live]) => live), next];
+          });
+
+          yield* Effect.forEach(
+            lower,
+            (live) =>
+              deliver(live.alert, {
+                quiet: true,
+                expires: expiresBy(live.kind, live.started),
+              }),
+            { discard: true },
+          );
+        });
 
       const onEvent = Effect.fn("Alerts.onEvent")(function* (
         event: CameraEvent,
@@ -701,7 +858,13 @@ export class Alerts extends Context.Service<
 
           return was === undefined
             ? [undefined, map]
-            : [was, new Map(map).set(tag, { ...was, count: was.count + 1 })];
+            : [
+                was,
+                new Map(map).set(tag, {
+                  ...was,
+                  inView: new Set(was.inView).add(inViewKey(event)),
+                }),
+              ];
         });
 
         const due = yield* Ref.modify(sent, (map) =>
@@ -721,16 +884,28 @@ export class Alerts extends Context.Service<
           ),
         );
 
-        if (!liveKinds.has(kind)) return yield* deliver(alert);
+        // Beneath a higher kind live on the camera, it arrives quiet
+        const beneath = outranked(kind, yield* liveOn(camera, tag));
+
+        if (!liveKinds.has(kind)) {
+          return yield* deliver(alert, {
+            quiet: beneath,
+            expires: expiresBy(kind, now),
+          });
+        }
 
         // A newer alert of a live one, from another zone, keeps its start
         const started = live?.started ?? now;
 
+        if (!beneath) yield* downgrade(camera, kind);
+
         yield* Ref.update(lives, (map) =>
           new Map(map).set(tag, {
             alert,
+            kind,
             started,
-            count: map.get(tag)?.count ?? 1,
+            inView: map.get(tag)?.inView ?? new Set([inViewKey(event)]),
+            top: !beneath,
           }),
         );
 
@@ -738,17 +913,26 @@ export class Alerts extends Context.Service<
           yield* FiberMap.run(
             timeouts,
             tag,
-            Effect.sleep(liveFor).pipe(Effect.andThen(end(tag, true))),
+            Effect.sleep(keepFor[kind]).pipe(Effect.andThen(expire(tag))),
           );
         }
 
-        yield* deliver(alert, { live: started });
+        const expires = expiresBy(kind, started);
+
+        yield* deliver(
+          alert,
+          beneath ? { quiet: true, expires } : { live: started, expires },
+        );
       });
 
       yield* events.live.pipe(Stream.runForEach(onEvent), Effect.forkScoped);
 
-      // What needs you, each alert sent once as it starts
-      const lastAttention = yield* Ref.make<ReadonlySet<string>>(new Set());
+      // What needs you, each alert sent once as it starts, and quietly
+      // replaced once nothing of its kind needs you any more; by message,
+      // with the kind each was tagged with
+      const lastAttention = yield* Ref.make<ReadonlyMap<string, string>>(
+        new Map(),
+      );
 
       const checkAttention = Effect.gen(function* () {
         const items = (yield* attention.list).filter(
@@ -757,22 +941,45 @@ export class Alerts extends Context.Service<
 
         const known = yield* Ref.getAndSet(
           lastAttention,
-          new Set(items.map((item) => item.message)),
+          new Map(items.map((item) => [item.message, item.kind])),
         );
 
-        const at = new Date(yield* Clock.currentTimeMillis).toISOString();
+        const now = yield* Clock.currentTimeMillis;
+        const at = new Date(now).toISOString();
+
+        const alertOfAttention = (kind: string, message: string): Alert => ({
+          title: "Kestrel",
+          body: message,
+          camera: null,
+          kind: "attention",
+          link: "./",
+          tag: kind,
+          at,
+        });
 
         yield* Effect.forEach(
           items.filter((item) => !known.has(item.message)),
           (item) =>
-            deliver({
-              title: "Kestrel",
-              body: item.message,
-              camera: null,
-              kind: "attention",
-              link: "./",
-              tag: item.kind,
-              at,
+            deliver(alertOfAttention(item.kind, item.message), {
+              expires: expiresBy("attention", now),
+            }),
+          { discard: true },
+        );
+
+        const still = new Set<string>(items.map((item) => item.kind));
+
+        const cleared = new Map(
+          [...known].flatMap(([message, kind]) =>
+            still.has(kind) ? [] : [[kind, message] as const],
+          ),
+        );
+
+        yield* Effect.forEach(
+          cleared,
+          ([kind, message]) =>
+            deliver(alertOfAttention(kind, `Cleared: ${message}`), {
+              quiet: true,
+              expires: now + Duration.toMillis(afterEnd),
             }),
           { discard: true },
         );
@@ -947,15 +1154,19 @@ export class Alerts extends Context.Service<
         const rules = rulesOf(yield* Ref.get(stored), client);
         const sound = playsSound(rules, alert);
         const live = liveKinds.has(kind);
+        const expires = expiresBy(kind, now);
 
         yield* push.send(
-          payloadOf(alert, sound, live ? { live: now } : {}),
+          payloadOf(alert, sound, live ? { live: now, expires } : { expires }),
           [client],
-          sendOptions(alert),
+          sendOptions(alert, expires, now),
         );
 
         // A live kind ends shortly, as a real one would once it's gone
         if (live) {
+          const ended = now + Duration.toMillis(testLiveFor);
+          const quietUntil = expiresAfterEnd(kind, now, ended);
+
           yield* FiberMap.run(
             timeouts,
             alert.tag,
@@ -965,10 +1176,10 @@ export class Alerts extends Context.Service<
                   payloadOf(
                     endOf(alert, Duration.toMillis(testLiveFor), false),
                     sound,
-                    { quiet: true },
+                    { quiet: true, expires: quietUntil },
                   ),
                   [client],
-                  sendOptions(alert),
+                  sendOptions(alert, quietUntil, ended),
                 ),
               ),
             ),

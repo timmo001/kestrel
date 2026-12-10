@@ -406,16 +406,30 @@ for it. Its `data.frame` is where to fetch a fresh frame from the camera,
 `api/cameras/<source>/<camera>/frame`.
 
 Alerts go out as urgent pushes, so a sleeping phone gets them at once. A
-phone that's off is tried for 10 minutes for a camera's alert, and a day
-for a problem with the server, then the alert is dropped.
+phone that's off is tried until the alert expires, and for 10 minutes at
+most for a camera's alert, or a day for a problem with the server, then the
+alert is dropped, so it never arrives stale.
 
 A person, vehicle, animal or motion stays live while what set it off is
 still in view: its push is ongoing work, started as the alert went out,
 which the Android app shows with a timer and the camera's frame, fresh every
-2 seconds. Once each one in
-view has gone, a quiet alert with the same tag takes its place, saying how
-long it lasted, such as `In Drive, ended after 1 min 23 s`. One that hasn't
-ended after 5 minutes is ended the same way, as still going.
+2 seconds. Each of what set it off, by the detector's track and its zone,
+pairs with its own end, and once each has gone, a quiet alert with the same
+tag takes its place, saying how long it lasted, such as `In Drive, ended
+after 1 min 23 s`.
+
+Each alert expires: 5 minutes after it ended, but never later than its
+kind's longest from when it started, 10 minutes for a person, 5 for a
+vehicle or an animal and 2 for motion or PIR. A live one still going then
+ends as still going, and goes at once. A parcel stays 12 hours, or until
+it's opened. What needs you stays a day, or until it clears, when a quiet
+alert saying so takes its place for 5 minutes.
+
+A camera has one live alert at a time, ranked person, then vehicle, then
+animal, then motion and PIR. A higher kind takes over: the lower one live on
+the camera turns quiet, keeping its expiry. A lower kind starting while a
+higher one is live comes quiet, without a sound, and doesn't take over. A
+parcel and what needs you aren't ranked.
 
 | Endpoint                         | Does                                                                 |
 | -------------------------------- | -------------------------------------------------------------------- |
@@ -450,9 +464,13 @@ the asking device plays it. The sounds are the app's own, at
 `/sounds/<kind>.wav`, such as `/sounds/person.wav`.
 
 Browsers and the [Android app](/running#android-app) get them pushed. Each
-push's `data` holds the alert's `kind`, its `camera`, and `sound`, `"true"`
+push's `data` holds the alert's `kind`, its `camera`, `sound`, `"true"`
 when the device it goes to plays the kind's sound, which the Android app
-reads to pick the kind's notification channel. The server follows
+reads to pick the kind's notification channel, and `expires`, when the
+alert expires, in milliseconds since 1970. The Android app times each alert
+out then. A browser can't time a notification out, so the web app's worker
+closes those that have expired as each push arrives and as Kestrel's pages
+load, at most once a minute. The server follows
 Groundwork's push contract, outside `/api`:
 
 | Endpoint                     | Does                                                       |
