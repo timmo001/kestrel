@@ -100,7 +100,7 @@
       "name": "@timmo001/kestrel-detect",
       "version": "0.0.0",
       "dependencies": {
-        "openvino-node": "2026.5.0",
+        "openvino-node": "2026.5.1",
       },
       "devDependencies": {
         "@effect/tsgo": "0.76.2",
@@ -2080,7 +2080,7 @@
 
     "openapi-sampler": ["openapi-sampler@1.7.11", "", { "dependencies": { "@types/json-schema": "^7.0.7", "fast-xml-parser": "^5.5.1", "json-pointer": "0.6.2" } }, "sha512-MpdmG+9cm1W5R/BASQNApcZam4RmK7Ahlcn5WqifHsA+Q7FiO/6qwRjopeJ4KY3LjminYyIOfjkz2p7MEmnstg=="],
 
-    "openvino-node": ["openvino-node@2026.5.0", "", { "dependencies": { "gunzip-maybe": "^1.4.2", "https-proxy-agent": "^7.0.2", "tar-fs": "^3.1.1" }, "os": [ "linux", "win32", "darwin", ], "hasInstallScript": true }, "sha512-nk9cRC2gjn4cKXrXZ66YRqBXGANZbRPGGU5yMH3ufZGfyixQ0R1/fC7an03cjjXLoVAmRAcJV6Q1p7Dtn4pikw=="],
+    "openvino-node": ["openvino-node@2026.5.1", "", { "dependencies": { "gunzip-maybe": "^1.4.2", "https-proxy-agent": "^7.0.2", "tar-fs": "^3.1.1" }, "os": [ "linux", "win32", "darwin", ], "hasInstallScript": true }, "sha512-tqBPaYtimwRl7LA34kXxWYTPsSvA2edSj3VYqRG/OJVGPl+I0lR+rKIBP06+jftcQll+I3+t8Sp4Vx90tpnCmg=="],
 
     "os-paths": ["os-paths@4.4.0", "", {}, "sha512-wrAwOeXp1RRMFfQY8Sy7VaGVmPocaLwSFOYCGKSyo8qmJ+/yaafCl5BCA1IQZWqFSRBrKDYFeR9d/VyQzfH/jg=="],
 

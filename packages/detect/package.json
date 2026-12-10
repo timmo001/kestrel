@@ -13,7 +13,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "openvino-node": "2026.5.0"
+    "openvino-node": "2026.5.1"
   },
   "devDependencies": {
     "@effect/tsgo": "0.76.2",
