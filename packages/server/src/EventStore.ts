@@ -80,6 +80,8 @@ export class EventStore extends Context.Service<
     readonly day: (date: LocalDate) => Effect.Effect<Array<CameraEvent>>;
     /** Keeps and passes on an event that came from Kestrel itself, such as its detector. */
     readonly publish: (event: CameraEvent) => Effect.Effect<void>;
+    /** What the detector has found and not yet seen end, in each zone, as the event that started it. */
+    readonly active: Effect.Effect<Array<CameraEvent>>;
   }
 >()("@timmo001/kestrel-server/EventStore") {
   static readonly layer = Layer.effect(
@@ -157,11 +159,31 @@ export class EventStore extends Context.Service<
       const hub = yield* PubSub.unbounded<CameraEvent>();
       const writing = yield* Semaphore.make(1);
 
+      const active = yield* Ref.make(new Map<string, CameraEvent>());
+
       const keep = (event: CameraEvent) =>
         Effect.gen(function* () {
           yield* Ref.update(recent, (list) =>
             [event, ...list].slice(0, keptRecent),
           );
+
+          if (
+            event.by === "kestrel" &&
+            event.camera !== null &&
+            event.track !== undefined &&
+            event.active !== null
+          ) {
+            const key = `${event.camera}#${event.track}#${event.zone ?? ""}`;
+
+            yield* Ref.update(active, (map) => {
+              const next = new Map(map);
+
+              if (event.active === true) next.set(key, event);
+              else next.delete(key);
+
+              return next;
+            });
+          }
 
           yield* fs
             .makeDirectory(directory, { recursive: true, mode: 0o700 })
@@ -205,6 +227,7 @@ export class EventStore extends Context.Service<
         days,
         day,
         publish: keep,
+        active: Ref.get(active).pipe(Effect.map((map) => [...map.values()])),
       });
     }),
   );

@@ -17,6 +17,7 @@ The `kestrel` CLI in `packages/cli` reads your cameras through the server's
 | `kestrel download -c swann/1 -d <day> --from … --to …` | Saves that stretch as an MP4, across recordings             |
 | `kestrel days -m <month>`                              | The days with recordings in a month, this month by default  |
 | `kestrel events -d <day> -c swann/1 -k <kind>`         | The newest events, or a day's, by camera and kind           |
+| `kestrel watch -c swann/1 -k person -z Drive`          | Follows events live; see below                              |
 | `kestrel devices`                                      | The devices paired with the server                          |
 | `kestrel devices remove <id>`                          | Unpairs a device                                            |
 | `kestrel alerts`                                       | What each device is alerted to                              |
@@ -43,6 +44,22 @@ with details unless `-s` names one. `download` takes times of day on
 `--date`, such as `21:46` or `21:46:30`, or full ones such as
 `2026-11-11T21:46:30`. `--sub` saves the small sub stream, and `-o` names the
 file; by default it's named after the camera and start.
+
+`watch` follows events as they happen and runs until stopped, for a script
+that reacts to them, such as showing a camera when someone comes up the
+drive. `-c`, `-k` and `-z` (a detector zone, such as `Drive`) narrow what it
+follows and can each be given more than once. It prints a line for each
+matching event, and one when a camera has something detected or is clear
+again; with `--json`, one JSON object a line, with a `type` of `event` or
+`state` (with `state` of `detected` or `clear`), the camera, `kind`, `zone`,
+`active`, `score`, `time`, `receivedAt`, `track`, and the camera's `live` and
+`embed` links. A camera is `detected` while anything matching is active on
+it, worked out from what the detector says is active now rather than from
+one event; something that walks from the drive to the door stays active on
+the drive until it ends there, which the detector does on its own after a
+while still. It starts from what's active and carries on after the server
+drops it, so a script needn't. It isn't a Code Mode tool or on MCP, since
+they answer once rather than stream.
 
 `backups make` downloads the backup to this folder, or with `--keep` makes
 it in the server's backups folder. Recordings go in unless

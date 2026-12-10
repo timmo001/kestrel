@@ -34,6 +34,7 @@ recorder's channel 3, and its routes take the two as path segments.
 | `GET /api/recordings/days?month=…&camera=…`          | The days with recordings in a month, on any camera or on the one given                                  |
 | `GET /api/events/`                                   | The newest 200 events, newest first; `?date=` for a whole day's, `?camera=` and `?kind=` to narrow them |
 | `GET /api/events/live`                               | Events as server-sent events                                                                            |
+| `GET /api/events/active`                             | What the detector has found and not yet seen end, in each zone, as the event that started it            |
 | `GET /api/health`                                    | 204 while the server is up                                                                              |
 | `GET /api/activity/jobs`                             | Each background job's state, progress, last run and last error                                          |
 | `GET /api/activity/usage`                            | Memory, CPU and disk use against the limits, and the last hour's readings                               |
@@ -100,7 +101,14 @@ its kind (such as `motion`, `PIR`, or a camera's own `person`, `vehicle` or
 source's own time for it, and when the server received it. What Kestrel's
 own detector found has `by` set to `kestrel`, with `score`, how sure it was
 from 0 to 1, and `zone`, the zone it's in, where there is one; something
-that walks into another zone starts again there. A `parcel` is something a
+that walks into another zone starts again there, and ends in each zone it
+started in. Its `track` is the detector's number for what it followed, the
+same on its start, on each zone it moves into and on its end in each of them,
+so two people at once stay apart; it starts again from 1 when the detector
+does. `/api/events/active` gives what the detector has found and not yet seen
+end, in each zone, as the event that started it: follow `/api/events/live`
+after reading it to know what's on now, as `kestrel watch` does. The server
+ends what's open when the detector stops. A `parcel` is something a
 person carried up and left without, from Kestrel's detector, and neither
 starts nor ends: it comes once, as they leave.
 The server keeps

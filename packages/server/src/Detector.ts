@@ -192,6 +192,7 @@ export const layer = Layer.effectDiscard(
           receivedAt: yield* now,
           by: "kestrel",
           score: message.score,
+          ...(message.type === "found" && { track: message.id }),
         } satisfies CameraEvent;
 
         yield* events.publish(
@@ -302,6 +303,22 @@ export const layer = Layer.effectDiscard(
         });
       }),
     ).pipe(
+      // Whatever it found and hadn't seen end, such as when it's stopped for
+      // using too much memory, ends with it, so nothing stays on
+      Effect.ensuring(
+        Effect.gen(function* () {
+          const open: ReadonlyArray<typeof CameraEvent.Type> =
+            yield* events.active;
+
+          const receivedAt = yield* now;
+
+          yield* Effect.forEach(
+            open,
+            (event) => events.publish({ ...event, active: false, receivedAt }),
+            { discard: true },
+          );
+        }),
+      ),
       Effect.tapError((error) =>
         Effect.gen(function* () {
           yield* failed(error.message);

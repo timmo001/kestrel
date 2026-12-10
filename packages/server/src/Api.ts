@@ -273,6 +273,14 @@ export class EventsGroup extends HttpApiGroup.make("events")
     HttpApiEndpoint.get("live", "/live", {
       success: HttpApiSchema.StreamSse({ data: CameraEvent }),
     }),
+    /**
+     * What the detector has found and not yet seen end, in each zone, as the
+     * event that started it, so something following `live` knows what's
+     * already there.
+     */
+    HttpApiEndpoint.get("active", "/active", {
+      success: Schema.Array(CameraEvent),
+    }),
   )
   .prefix("/api/events") {}
 

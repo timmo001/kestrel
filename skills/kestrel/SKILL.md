@@ -55,7 +55,12 @@ for the recorder's channel 3.
    30 days: `--date` gives a whole day's, and `--camera` and `--kind`
    narrow them. They aren't confirmed on
    every firmware yet, so when it's empty, look for `PIR` and `motion`
-   recordings instead.
+   recordings instead. To react as they happen rather than look back, run
+   `kestrel watch --json` (narrow it with `--camera`, `--kind` and
+   `--zone`, each repeatable): it runs until stopped, printing a line for
+   each matching event and one when a camera is `detected` or `clear`,
+   each with the camera's `live` link. It's for scripts, not an agent
+   tool, so run it in the background.
 5. A camera's `live` gives its stream names. Live view is at
    `<server>/go2rtc/stream.html?src=<stream>`.
 6. To save footage, find it with `recordings` first, then run

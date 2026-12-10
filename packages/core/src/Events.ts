@@ -45,6 +45,13 @@ export const CameraEvent = Schema.Struct({
   zone: Schema.optionalKey(Schema.String),
   /** How sure the detector was, from 0 to 1. */
   score: Schema.optionalKey(Schema.Number),
+  /**
+   * The detector's number for what it followed: the same on its start, on
+   * each zone it moves into and on its end in each of them, so two of the
+   * same kind at once stay apart. It starts again from 1 when the detector
+   * does.
+   */
+  track: Schema.optionalKey(Schema.Number),
 });
 
 export interface CameraEvent extends Schema.Schema.Type<typeof CameraEvent> {}

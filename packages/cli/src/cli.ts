@@ -3,7 +3,7 @@
  * The `kestrel` CLI: the cameras' status, recordings and events from the
  * server, with `--json` for scripts and agents, `agent tools --json` and
  * `agent call` for Code Mode and `mcp` to serve the same operations over
- * MCP. `pair` pairs
+ * MCP. `watch` follows events as they happen, for scripts. `pair` pairs
  * it with a server, or shows a code for another device, `devices`
  * lists or removes the paired ones, `alerts` says what each device is
  * alerted to, `jobs` and `usage` say what the
@@ -53,7 +53,9 @@ import {
   FileSystem,
   Layer,
   Option,
+  Predicate,
   Redacted,
+  Schedule,
   Schema,
   Stdio,
   Stream,
@@ -65,7 +67,7 @@ import {
   Prompt,
   TerminalCapabilities,
 } from "effect/cli";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpClientError } from "effect/http";
 import { renderUnicodeCompact } from "uqr";
 import { callArgs, manifest, type Manifest } from "./agent.ts";
 import {
@@ -85,6 +87,7 @@ import {
   resolveSource,
   ServerClient,
 } from "./operations.ts";
+import { watcher, type Change } from "./watch.ts";
 
 const json = Flag.Boolean("json").pipe(
   Flag.withDescription("Print JSON for scripts and agents instead of text"),
@@ -452,6 +455,129 @@ const events = Command.make(
 ).pipe(
   Command.withDescription(
     "Events, such as motion and PIR, from every source, kept for 30 days: the newest, or a whole day's",
+  ),
+);
+
+/** Where a camera plays live in the app, and in its embed, at `server`. */
+const liveLinks = (server: string, id: CameraId) => {
+  const query = `?camera=${encodeURIComponent(id).replaceAll("%2F", "/")}`;
+
+  return { live: `${server}/${query}`, embed: `${server}/embed${query}` };
+};
+
+/** Whether the server turned a request away for good, rather than being out of reach for now. */
+const isRefused = (error: Error) =>
+  HttpClientError.isHttpClientError(error) &&
+  (error.response?.status === 401 || error.response?.status === 426);
+
+const restart = Schedule.min([
+  Schedule.exponential("1 second"),
+  Schedule.spaced("30 seconds"),
+]).pipe(
+  Schedule.while(
+    ({ input }: Schedule.Metadata<unknown, Error>) => !isRefused(input),
+  ),
+);
+
+/** What a change says, as a line of text. */
+const changeText = (change: Change) => {
+  const { event } = change;
+
+  const what = `${event.kind}${event.zone === undefined ? "" : ` in ${event.zone}`}`;
+
+  if (change.type === "state") {
+    return `${event.receivedAt}  ${change.camera}  ${change.state}  ${what}`;
+  }
+
+  const happened =
+    event.active === null ? "seen" : event.active ? "start" : "end";
+
+  return `${event.receivedAt}  ${event.camera}  ${what}  ${happened}`;
+};
+
+const watch = Command.make(
+  "watch",
+  {
+    json,
+    cameras: camera.pipe(Flag.atLeast(0)),
+    kinds: Flag.Literals("kind", EventKind.literals).pipe(
+      Flag.withAlias("k"),
+      Flag.withDescription(
+        "Only this kind, such as person; repeat for more. Any by default",
+      ),
+      Flag.atLeast(0),
+    ),
+    zones: Flag.String("zone").pipe(
+      Flag.withAlias("z"),
+      Flag.withDescription(
+        "Only in this detector zone, such as Drive; repeat for more. Any by default",
+      ),
+      Flag.atLeast(0),
+    ),
+  },
+  Effect.fn("watch")(function* ({ json, cameras, kinds, zones }) {
+    const { server } = yield* connection;
+
+    const ids = yield* Effect.forEach(cameras, resolveCamera);
+
+    // Through the client's first call, which says where the server is, and
+    // that it's the CLI's version and has paired it, before anything is followed
+    const api = yield* (yield* ServerClient).call((api) => Effect.succeed(api));
+
+    const follow = watcher({ cameras: ids, kinds, zones });
+
+    // Follows the live events before reading what's active, so nothing that
+    // starts or ends in between is lost, and again after the connection drops
+    const changes = Stream.unwrap(
+      Effect.gen(function* () {
+        const live = yield* api.events.live();
+        const active = yield* api.events.active();
+
+        return Stream.concat(
+          Stream.fromIterable(follow.replace(active)),
+          live.pipe(Stream.map(follow.event), Stream.flattenIterable),
+        );
+      }),
+    ).pipe(
+      Stream.concat(Stream.fromEffectDrain(Effect.sleep("2 seconds"))),
+      Stream.forever,
+      Stream.mapError((error) =>
+        Predicate.isError(error) ? error : new Error(JSON.stringify(error)),
+      ),
+      Stream.retry(restart),
+      Stream.mapError(asClientError(server)),
+    );
+
+    yield* changes.pipe(
+      Stream.runForEach((change) => {
+        const links =
+          change.event.camera === null
+            ? {}
+            : liveLinks(server, change.event.camera);
+
+        return json
+          ? Console.log(
+              JSON.stringify({
+                type: change.type,
+                ...(change.type === "state" && { state: change.state }),
+                camera: change.event.camera,
+                kind: change.event.kind,
+                zone: change.event.zone,
+                active: change.event.active,
+                score: change.event.score,
+                time: change.event.time,
+                receivedAt: change.event.receivedAt,
+                track: change.event.track,
+                ...links,
+              }),
+            )
+          : Console.log(changeText(change));
+      }),
+    );
+  }),
+).pipe(
+  Command.withDescription(
+    "Follow events as they happen, printing a line for each and when a camera has something detected or is clear again; runs until stopped",
   ),
 );
 
@@ -1502,6 +1628,7 @@ const cli = Command.make("kestrel").pipe(
     download,
     days,
     events,
+    watch,
     devices,
     alerts,
     jobs,

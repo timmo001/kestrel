@@ -325,7 +325,8 @@ const EventsHandlers = HttpApiBuilder.group(
           ),
         ),
       )
-      .handle("live", () => Effect.succeed(store.live));
+      .handle("live", () => Effect.succeed(store.live))
+      .handle("active", () => store.active);
   }),
 );
 
