@@ -42,7 +42,6 @@ recorder's channel 3, and its routes take the two as path segments.
 | `GET /api/devices/server`                            | The server's lasting `id` and its `name`                                                                |
 | `POST /api/devices/pair`                             | Pairs a device with a one-time code; see below                                                          |
 | `POST /api/devices/code`                             | A new one-time code, and the link a QR code carries                                                     |
-| `POST /api/devices/link`                             | A one-time sign-in path for a window, as the device asking                                              |
 | `GET /api/devices/`                                  | The paired devices, each with its kind and when it was last used                                        |
 | `DELETE /api/devices/:id`                            | Unpairs a device; 204                                                                                   |
 
@@ -128,8 +127,8 @@ token too.
 A device pairs once with a code from `POST /api/devices/code`, such as
 `ABCD-EFGH`, which works once, for five minutes. Ten wrong codes in five
 minutes cancel every open one. `POST /api/devices/pair` takes
-`{ code, name, kind }`, where `kind` is `browser`, `desktop`, `cli`,
-`android` or `home-assistant`. A browser gets an `HttpOnly` cookie, `kestrel_session`; every
+`{ code, name, kind }`, where `kind` is `browser`, `cli`, `android` or
+`home-assistant`. A browser gets an `HttpOnly` cookie, `kestrel_session`; every
 other kind gets its `token` in the reply, once, and sends it as
 `Authorization: Bearer <token>`. A wrong, used or late code returns 403
 with `PairingRefused`. The code's `link` is the page that pairs with it,
@@ -141,10 +140,7 @@ devices outside the network reach, and is missing without one.
 
 The server keeps only a SHA-256 hash of each token, in `devices.json` in
 the state folder, and an owner token in `owner.token` beside it: whoever can
-read that folder owns the server. `POST /api/devices/link` returns a path,
-`auth/connect/<code>`, that signs a window in as the device asking, once,
-such as the desktop app's window: opening it sets the cookie and goes to the
-page.
+read that folder owns the server.
 
 In the Home Assistant app, the server pairs a `home-assistant` device for
 itself, keeps its token in `home-assistant.token` in the state folder, and

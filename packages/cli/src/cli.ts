@@ -1431,7 +1431,7 @@ const serve = Command.make("serve", {}, () =>
   ),
 ).pipe(
   Command.withDescription(
-    "Run the server with no window, on every address unless KESTREL_HOST says otherwise; pair devices with `kestrel pair`",
+    "Run the server, on every address unless KESTREL_HOST says otherwise; pair devices with `kestrel pair`",
   ),
 );
 

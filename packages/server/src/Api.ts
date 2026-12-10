@@ -504,7 +504,11 @@ export class ActivityGroup extends HttpApiGroup.make("activity")
   )
   .prefix("/api/activity") {}
 
-/** What a paired device is, which says how it signs in: a cookie for a browser, a token for the rest. */
+/**
+ * What a paired device is, which says how it signs in: a cookie for a
+ * browser, a token for the rest. `desktop` was the desktop app, gone now,
+ * kept so devices it paired still read.
+ */
 export const DeviceKind = Schema.Literals([
   "browser",
   "desktop",
@@ -580,7 +584,7 @@ export const Paired = Schema.Struct({
 
 export interface Paired extends Schema.Schema.Type<typeof Paired> {}
 
-/** A one-time path, under the server's address, that signs a window in as the device that asked for it. */
+/** A one-time path under the server's address, such as a backup's download. */
 export const SignInLink = Schema.Struct({ path: Schema.String });
 
 export interface SignInLink extends Schema.Schema.Type<typeof SignInLink> {}
@@ -629,13 +633,8 @@ export class DevicesGroup extends HttpApiGroup.make("devices")
     }),
     /** A new one-time code for another device to pair with. */
     HttpApiEndpoint.post("code", "/code", { success: PairingCode }),
-    /** A one-time sign-in path for a window, as the device asking. */
-    HttpApiEndpoint.post("link", "/link", {
-      success: SignInLink,
-      error: PairingRefused,
-    }),
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(Device) }),
-    /** Unpairs a device, so its token and its windows stop working. */
+    /** Unpairs a device, so its token stops working. */
     HttpApiEndpoint.delete("revoke", "/:id", {
       params: { id: Schema.String },
       error: UnknownDevice,
@@ -975,6 +974,3 @@ export class Api extends HttpApi.make("kestrel")
 
 /** The cookie a paired browser signs in with. */
 export const sessionCookie = "kestrel_session";
-
-/** Where a one-time sign-in path starts, under the server's address. */
-export const connectPath = "auth/connect/";

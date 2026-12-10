@@ -33,7 +33,7 @@ The `kestrel` CLI in `packages/cli` reads your cameras through the server's
 | `kestrel pair <code> --server <address>`               | Pairs this CLI with a server                                |
 | `kestrel config copy --server <address>`               | Copies this machine's sources to another server             |
 | `kestrel servers`                                      | The Kestrel servers on this network, found over mDNS        |
-| `kestrel serve`                                        | Runs the server with no window; see [Running it](/running)  |
+| `kestrel serve`                                        | Runs the server; see [Running it](/running)                 |
 | `kestrel agent tools --json`                           | The Code Mode manifest; see below                           |
 | `kestrel agent call <tool>`                            | Runs one tool with its input as JSON on stdin               |
 | `kestrel mcp`                                          | Serves the read-only tools over MCP on stdio                |

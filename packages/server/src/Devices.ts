@@ -6,11 +6,8 @@
  * cancel every open one, so a code can't be guessed.
  *
  * Whoever can read the state folder owns the server: `owner.token` there
- * signs in as the owner, for `kestrel pair` and the desktop app on the same
- * machine. Delete it and restart to make a new one.
- *
- * A device can also ask for a one-time sign-in link, which signs a window in
- * as that device with a cookie, such as the desktop app's window.
+ * signs in as the owner, for `kestrel pair` on the same machine. Delete it
+ * and restart to make a new one.
  *
  * @module
  */
@@ -79,15 +76,11 @@ export const hashOf = (token: string) =>
 const StoredDevice = Schema.Struct({
   ...Device.fields,
   token: Schema.String,
-  session: Schema.optional(Schema.String),
 });
 
 interface StoredDevice extends Schema.Schema.Type<typeof StoredDevice> {}
 
-const Stored = Schema.Struct({
-  devices: Schema.Array(StoredDevice),
-  ownerSession: Schema.optional(Schema.String),
-});
+const Stored = Schema.Struct({ devices: Schema.Array(StoredDevice) });
 
 interface Stored extends Schema.Schema.Type<typeof Stored> {}
 
@@ -100,12 +93,6 @@ export interface SignedIn {
   readonly kind: DeviceKind | "owner";
 }
 
-/** An open code: a pairing code, or a sign-in link for a device. */
-interface Pending {
-  readonly expires: number;
-  readonly signsIn: Option.Option<string>;
-}
-
 /** A device as the API shows it, without its hashes. */
 const publicDevice = (device: StoredDevice): Device => ({
   id: device.id,
@@ -114,12 +101,6 @@ const publicDevice = (device: StoredDevice): Device => ({
   pairedAt: device.pairedAt,
   lastSeen: device.lastSeen,
 });
-
-/** The stored devices with `devices` in place of the list. */
-const withDevices = (
-  stored: Stored,
-  devices: ReadonlyArray<StoredDevice>,
-): Stored => ({ devices, ownerSession: stored.ownerSession });
 
 const refused = (message: string) => new PairingRefused({ message });
 
@@ -159,10 +140,6 @@ export class Devices extends Context.Service<
       { readonly device: Device; readonly token: string },
       PairingRefused
     >;
-    /** A one-time code that signs a window in as `by`. */
-    readonly link: (by: SignedIn) => Effect.Effect<string>;
-    /** Uses a sign-in code up, returning the window's cookie. */
-    readonly connect: (code: string) => Effect.Effect<string, PairingRefused>;
     /** Who a token or cookie signs in as, if anyone. */
     readonly authenticate: (
       token: string,
@@ -184,7 +161,7 @@ export class Devices extends Context.Service<
       name: string,
       file: string,
     ) => Effect.Effect<{ readonly device: Device; readonly token: string }>;
-    /** Unpairs a device, so its token and its window's cookie stop working. */
+    /** Unpairs a device, so its token stops working. */
     readonly revoke: (id: string) => Effect.Effect<void, UnknownDevice>;
   }
 >()("@timmo001/kestrel-server/Devices") {
@@ -224,7 +201,8 @@ export class Devices extends Context.Service<
         Option.getOrElse(loaded, () => ({ devices: [] })),
       );
 
-      const pending = yield* Ref.make(new Map<string, Pending>());
+      // Each open code, with when it runs out
+      const pending = yield* Ref.make(new Map<string, number>());
       const wrong = yield* Ref.make<ReadonlyArray<number>>([]);
 
       const save = Effect.gen(function* () {
@@ -240,19 +218,15 @@ export class Devices extends Context.Service<
       );
 
       /** Adds an open code, dropping the ones past their time. */
-      const open = Effect.fnUntraced(function* (
-        signsIn: Option.Option<string>,
-      ) {
+      const open = Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
         const code = newCode();
         const expires = now + codeLife;
 
         yield* Ref.update(pending, (codes) => {
-          const kept = new Map(
-            [...codes].filter(([, each]) => each.expires > now),
-          );
+          const kept = new Map([...codes].filter(([, until]) => until > now));
 
-          kept.set(code, { expires, signsIn });
+          kept.set(code, expires);
 
           return kept;
         });
@@ -268,9 +242,9 @@ export class Devices extends Context.Service<
         const now = yield* Clock.currentTimeMillis;
         const code = readCode(typed);
         const codes = yield* Ref.get(pending);
-        const found = codes.get(code);
+        const until = codes.get(code);
 
-        if (found !== undefined && found.expires > now) {
+        if (until !== undefined && until > now) {
           yield* Ref.update(pending, (all) => {
             const kept = new Map(all);
 
@@ -279,7 +253,7 @@ export class Devices extends Context.Service<
             return kept;
           });
 
-          return found;
+          return;
         }
 
         const recent = [
@@ -301,7 +275,7 @@ export class Devices extends Context.Service<
       });
 
       const code = Effect.gen(function* () {
-        const { code: made, expires } = yield* open(Option.none());
+        const { code: made, expires } = yield* open;
 
         // Groundwork's pairing link, the code in the fragment so it never
         // reaches a request log
@@ -322,11 +296,7 @@ export class Devices extends Context.Service<
       }).pipe(Effect.withSpan("Devices.code"));
 
       const pair = Effect.fn("Devices.pair")(function* (request: PairRequest) {
-        const found = yield* useCode(request.code);
-
-        if (Option.isSome(found.signsIn)) {
-          return yield* refused("That's a sign-in link, not a pairing code");
-        }
+        yield* useCode(request.code);
 
         const token = newToken();
         const now = new Date(yield* Clock.currentTimeMillis).toISOString();
@@ -340,51 +310,14 @@ export class Devices extends Context.Service<
           token: hashOf(token),
         };
 
-        yield* Ref.update(state, (stored) =>
-          withDevices(stored, [...stored.devices, device]),
-        );
+        yield* Ref.update(state, (stored) => ({
+          devices: [...stored.devices, device],
+        }));
 
         yield* save;
         yield* Effect.logInfo(`Paired ${device.name} (${device.kind})`);
 
         return { device: publicDevice(device), token };
-      });
-
-      const link = Effect.fn("Devices.link")(function* (by: SignedIn) {
-        return showCode((yield* open(Option.some(by.id))).code);
-      });
-
-      const connect = Effect.fn("Devices.connect")(function* (typed: string) {
-        const found = yield* useCode(typed);
-
-        if (Option.isNone(found.signsIn)) {
-          return yield* refused("That's a pairing code, not a sign-in link");
-        }
-
-        const id = found.signsIn.value;
-        const session = newToken();
-        const stored = yield* Ref.get(state);
-
-        if (id !== ownerId && !stored.devices.some((each) => each.id === id)) {
-          return yield* refused("That device isn't paired any more");
-        }
-
-        // One window per device: a new sign-in replaces its last
-        yield* Ref.set(
-          state,
-          id === ownerId
-            ? { devices: stored.devices, ownerSession: hashOf(session) }
-            : withDevices(
-                stored,
-                stored.devices.map((each) =>
-                  each.id === id ? { ...each, session: hashOf(session) } : each,
-                ),
-              ),
-        );
-
-        yield* save;
-
-        return session;
       });
 
       const authenticate = Effect.fn("Devices.authenticate")(function* (
@@ -393,7 +326,7 @@ export class Devices extends Context.Service<
         const hash = hashOf(token);
         const stored = yield* Ref.get(state);
 
-        if (hash === ownerHash || hash === stored.ownerSession) {
+        if (hash === ownerHash) {
           return Option.some<SignedIn>({
             id: ownerId,
             name: identity.name,
@@ -401,9 +334,7 @@ export class Devices extends Context.Service<
           });
         }
 
-        const device = stored.devices.find(
-          (each) => each.token === hash || each.session === hash,
-        );
+        const device = stored.devices.find((each) => each.token === hash);
 
         if (device === undefined) return Option.none<SignedIn>();
 
@@ -415,14 +346,11 @@ export class Devices extends Context.Service<
         ) {
           const lastSeen = new Date(now).toISOString();
 
-          yield* Ref.update(state, (all) =>
-            withDevices(
-              all,
-              all.devices.map((each) =>
-                each.id === device.id ? { ...each, lastSeen } : each,
-              ),
+          yield* Ref.update(state, (all) => ({
+            devices: all.devices.map((each) =>
+              each.id === device.id ? { ...each, lastSeen } : each,
             ),
-          );
+          }));
 
           yield* save;
         }
@@ -477,9 +405,9 @@ export class Devices extends Context.Service<
           token: hashOf(token),
         };
 
-        yield* Ref.update(state, (all) =>
-          withDevices(all, [...all.devices, device]),
-        );
+        yield* Ref.update(state, (all) => ({
+          devices: [...all.devices, device],
+        }));
 
         yield* save;
 
@@ -508,13 +436,9 @@ export class Devices extends Context.Service<
           });
         }
 
-        yield* Ref.set(
-          state,
-          withDevices(
-            stored,
-            stored.devices.filter((each) => each.id !== id),
-          ),
-        );
+        yield* Ref.set(state, {
+          devices: stored.devices.filter((each) => each.id !== id),
+        });
 
         yield* save;
         yield* Effect.logInfo(`Unpaired ${device.name} (${device.kind})`);
@@ -533,8 +457,6 @@ export class Devices extends Context.Service<
       return Devices.of({
         code,
         pair,
-        link,
-        connect,
         authenticate,
         askedBy,
         list,

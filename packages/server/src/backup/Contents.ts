@@ -3,9 +3,9 @@
  * manifest first, then `config/` for the sources file and the recorder's
  * saved login, `state/` for the server's own files, such as its id, paired
  * devices, push subscriptions, alert rules and events, and `recordings/` for each camera's
- * folder as the recordings folder lays it out. This machine's own CLI and
- * desktop connections, and files the server makes again, such as go2rtc's
- * config, stay out.
+ * folder as the recordings folder lays it out. This machine's own CLI
+ * connection, and files the server makes again, such as go2rtc's config,
+ * stay out.
  *
  * @module
  */

@@ -1,7 +1,7 @@
 /**
  * Checks the ways pairing could quietly let someone in: a code that works
- * twice or late, guessing, a removed device that still works, a sign-in link
- * that works twice, or a token kept where it could be read.
+ * twice or late, guessing, a removed device that still works, or a token
+ * kept where it could be read.
  */
 import { BunServices } from "@effect/platform-bun";
 import { expect, test } from "bun:test";
@@ -14,7 +14,7 @@ import {
   Path,
 } from "effect";
 import { TestClock } from "effect/testing";
-import { Devices, hashOf, ownerId, readCode } from "./Devices.ts";
+import { Devices, readCode } from "./Devices.ts";
 import { stateFolder } from "./Folders.ts";
 import { Identity } from "./Identity.ts";
 
@@ -177,30 +177,21 @@ test("a device the server keeps for itself keeps its token until it's unpaired",
   );
 });
 
-test("the owner token signs in as the owner, and a sign-in link works once", async () => {
+test("the owner token signs in as the owner, and is kept where only this user reads it", async () => {
   const result = await run(
     Effect.gen(function* () {
       const devices = yield* Devices;
-      const owner = { id: ownerId, name: "server", kind: "owner" } as const;
-      const code = yield* devices.link(owner);
-      const session = yield* devices.connect(code);
-      const again = yield* Effect.flip(devices.connect(code));
+      const ownerToken = (yield* saved("owner.token")).trim();
 
       return {
-        window: yield* devices.authenticate(session),
-        again,
-        session,
-        ownerToken: (yield* saved("owner.token")).trim(),
-        file: yield* saved("devices.json"),
+        signedIn: yield* devices.authenticate(ownerToken),
+        ownerToken,
       };
     }),
   );
 
   expect(result.ownerToken.length).toBeGreaterThan(30);
-  expect(Option.map(result.window, (who) => who.kind)).toEqual(
+  expect(Option.map(result.signedIn, (who) => who.kind)).toEqual(
     Option.some("owner"),
   );
-  expect(result.again._tag).toBe("PairingRefused");
-  expect(result.file).not.toContain(result.session);
-  expect(result.file).toContain(hashOf(result.session));
 });

@@ -25,12 +25,7 @@ import {
   version,
   versionHeader,
 } from "@timmo001/kestrel-core";
-import {
-  connectPath,
-  sessionCookie,
-  Unpaired,
-  VersionMismatch,
-} from "./Api.ts";
+import { Unpaired, VersionMismatch } from "./Api.ts";
 import { ActivityLog } from "./ActivityLog.ts";
 import { AlertPictures } from "./AlertPictures.ts";
 import { Alerts } from "./Alerts.ts";
@@ -40,7 +35,7 @@ import { Attention } from "./Attention.ts";
 import { Backups } from "./Backups.ts";
 import * as Restore from "./backup/Restore.ts";
 import * as Detector from "./Detector.ts";
-import { cookieOptions, Devices, tokenOf } from "./Devices.ts";
+import { Devices, tokenOf } from "./Devices.ts";
 import { Go2rtc } from "./go2rtc/Go2rtc.ts";
 import * as Proxy from "./go2rtc/Proxy.ts";
 import { Rtsp } from "./go2rtc/Rtsp.ts";
@@ -250,7 +245,7 @@ const mismatched = (client: string) =>
 
 /**
  * Lets a request through to the API, go2rtc or push only from a paired
- * device, by its bearer token or its window's cookie, and only from a client
+ * device, by its bearer token or its browser's cookie, and only from a client
  * of the server's own version where it says its version. The page's own
  * files stay open, so a browser that isn't paired can load the pairing page.
  *
@@ -306,38 +301,6 @@ const signIn =
     });
 
 /**
- * A one-time sign-in link, such as the desktop app opens for its window:
- * sets the window's cookie as the device that asked for it, then goes to the
- * page.
- */
-const connect = HttpRouter.add("GET", `/${connectPath}*`, (request) =>
-  Effect.gen(function* () {
-    const devices = yield* Devices;
-    const path = new URL(request.url, "http://kestrel").pathname;
-    const code = path.slice(`/${connectPath}`.length);
-
-    return yield* devices.connect(code).pipe(
-      Effect.map((session) =>
-        // From /auth/connect/<code>, `../../` is the page's root, under
-        // whichever path it's served from
-        HttpServerResponse.redirect("../../").pipe(
-          HttpServerResponse.setCookieUnsafe(
-            sessionCookie,
-            session,
-            cookieOptions(request),
-          ),
-        ),
-      ),
-      Effect.catchTag("PairingRefused", (refused) =>
-        Effect.succeed(
-          HttpServerResponse.text(refused.message, { status: 403 }),
-        ),
-      ),
-    );
-  }),
-);
-
-/**
  * The server's settings from the environment: `KESTREL_HOST`, all addresses
  * (`::`) by default, so other devices reach it once paired; `KESTREL_PORT`
  * or `PORT`, 7380 by default; `KESTREL_WEB`, the built web client,
@@ -389,8 +352,8 @@ const maxRequestBodySize = 2 ** 40;
 
 /**
  * Serves the API and the web client over plain HTTP, with the sources behind
- * it. The sources stay in what it provides, for a host in the same process,
- * such as the desktop app, to read without going through HTTP. It needs a
+ * it. The sources stay in what it provides, for a host in the same process
+ * to read without going through HTTP. It needs a
  * way to restart; `run` gives it one.
  */
 export const layer = (options: ServeOptions) =>
@@ -400,7 +363,6 @@ export const layer = (options: ServeOptions) =>
         routes,
         go2rtc,
         push,
-        connect,
         webClient(options.web, { ingress: false }),
       ),
       { middleware: signIn({ trustLoopback: loopback.has(options.hostname) }) },

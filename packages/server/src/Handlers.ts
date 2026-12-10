@@ -30,16 +30,10 @@ import {
 import { ActivityLog } from "./ActivityLog.ts";
 import { AlertPictures } from "./AlertPictures.ts";
 import { Alerts } from "./Alerts.ts";
-import {
-  Api,
-  connectPath,
-  PairingRefused,
-  passphraseHeader,
-  sessionCookie,
-} from "./Api.ts";
+import { Api, passphraseHeader, sessionCookie } from "./Api.ts";
 import { Attention } from "./Attention.ts";
 import { Backups, type Download } from "./Backups.ts";
-import { cookieOptions, Devices, tokenOf } from "./Devices.ts";
+import { cookieOptions, Devices } from "./Devices.ts";
 import { EventStore } from "./EventStore.ts";
 import { Identity } from "./Identity.ts";
 import { streamNames, viewsOf } from "./go2rtc/Go2rtc.ts";
@@ -399,27 +393,6 @@ const DevicesHandlers = HttpApiBuilder.group(
         }),
       )
       .handle("code", () => devices.code)
-      .handle("link", () =>
-        Effect.gen(function* () {
-          const request = yield* HttpServerRequest.HttpServerRequest;
-          const token = tokenOf(request);
-
-          const signedIn =
-            token === undefined
-              ? Option.none()
-              : yield* devices.authenticate(token);
-
-          if (Option.isNone(signedIn)) {
-            return yield* new PairingRefused({
-              message: "Only a paired device can sign a window in",
-            });
-          }
-
-          return {
-            path: `${connectPath}${yield* devices.link(signedIn.value)}`,
-          };
-        }),
-      )
       .handle("list", () => devices.list)
       .handle("revoke", ({ params }) =>
         devices

@@ -47,7 +47,7 @@ export const ownRecordingsFolder = Effect.gen(function* () {
 
 /**
  * Where the owner token is kept: whoever can read it owns the server, such
- * as `kestrel pair` and the desktop app on the same machine.
+ * as `kestrel pair` on the same machine.
  */
 export const ownerTokenFile = Effect.gen(function* () {
   const path = yield* Path.Path;
