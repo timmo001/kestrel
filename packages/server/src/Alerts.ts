@@ -8,10 +8,9 @@
  * animals to some of its zones. A camera alerts at most once a kind and zone
  * every five minutes, so a busy drive doesn't buzz a phone all afternoon.
  *
- * An alert goes to each client's push subscription and to the apps that
- * follow their device's alerts themselves, such as the desktop app, which
- * hear from it whether the device plays the alert's sound: by default only
- * for someone at the door and a parcel.
+ * An alert goes to each client's push subscription, saying whether the
+ * device plays its sound: by default only for someone at the door and a
+ * parcel.
  *
  * A camera's alert carries its picture as it alerted. A person, vehicle,
  * animal or motion stays live while what set it off is still in view, as a
@@ -46,9 +45,7 @@ import {
   Layer,
   Option,
   Path,
-  PubSub,
   Ref,
-  Result,
   Schedule,
   Schema,
   Stream,
@@ -459,27 +456,19 @@ export class Alerts extends Context.Service<
     /** Every device's rules, and the clients with push that saved none. */
     readonly list: Effect.Effect<Array<DeviceAlerts>>;
     /** One device's rules, by its push client id, with the cameras they can cover. */
-    readonly settings: (
-      client: string,
-      device: Option.Option<string>,
-    ) => Effect.Effect<AlertSettings>;
+    readonly settings: (client: string) => Effect.Effect<AlertSettings>;
     /** Saves one device's rules, as asked by a paired device. */
     readonly save: (
       rules: AlertRules,
       device: Option.Option<string>,
     ) => Effect.Effect<AlertSettings>;
-    /** A device's alerts as they're sent, for an app that shows them itself. */
-    readonly live: (device: Option.Option<string>) => Stream.Stream<Alert>;
     /** Drops a device's rules and push subscriptions, once it's unpaired. */
     readonly forget: (device: string) => Effect.Effect<void>;
     /**
      * Sends a test alert from one of the cameras to one device alone, by its
      * own sound picks, as the camera would send it now.
      */
-    readonly test: (
-      request: TestAlert,
-      device: Option.Option<string>,
-    ) => Effect.Effect<Alert, UnknownCamera>;
+    readonly test: (request: TestAlert) => Effect.Effect<Alert, UnknownCamera>;
   }
 >()("@timmo001/kestrel-server/Alerts") {
   static readonly layer = Layer.effect(
@@ -524,13 +513,6 @@ export class Alerts extends Context.Service<
 
       const rulesOf = (all: ReadonlyArray<Kept>, client: string): AlertRules =>
         all.find((each) => each.client === client) ?? defaultRules(client);
-
-      const keyOf = (device: Option.Option<string>) => Option.getOrNull(device);
-
-      // How many apps follow each device's alerts now, by its id
-      const following = yield* Ref.make<ReadonlyMap<string | null, number>>(
-        new Map(),
-      );
 
       // The kinds each camera has reported, read from the kept days the first
       // time a device asks, then kept up to date as events arrive
@@ -630,28 +612,17 @@ export class Alerts extends Context.Service<
           return listed.find((each) => each.id === camera)?.name ?? camera;
         });
 
-      const settingsOf = (client: string, device: Option.Option<string>) =>
+      const settingsOf = (client: string) =>
         Effect.gen(function* () {
-          const apps = (yield* Ref.get(following)).get(keyOf(device)) ?? 0;
-
           return {
             rules: rulesOf(yield* Ref.get(stored), client),
             cameras: yield* cameras,
-            app: apps > 0,
           };
         });
 
-      // Each alert as it's sent, with the one device it's for when it's a test
-      const hub = yield* PubSub.unbounded<{
-        readonly alert: Alert;
-        readonly only: Option.Option<string | null>;
-      }>();
-
       /**
        * Sends an alert to every client whose rules want it, saying to each
-       * whether it plays the sound. A quiet one only takes the place of an
-       * alert they already have, so the apps that follow alerts don't hear
-       * of it again.
+       * whether it plays the sound.
        */
       const deliver = Effect.fn("Alerts.deliver")(function* (
         alert: Alert,
@@ -676,10 +647,6 @@ export class Alerts extends Context.Service<
               sendOptions(alert, shown.expires, now),
             );
           }
-        }
-
-        if (shown.quiet !== true) {
-          yield* PubSub.publish(hub, { alert, only: Option.none() });
         }
       });
 
@@ -1036,68 +1003,8 @@ export class Alerts extends Context.Service<
 
         yield* save;
 
-        return yield* settingsOf(rules.client, device);
+        return yield* settingsOf(rules.client);
       });
-
-      /** The rules of every client a device saved, or the default ones for a device that saved none. */
-      const rulesOfDevice = (device: string | null) =>
-        Ref.get(stored).pipe(
-          Effect.map((all) => {
-            const own = all.filter((each) => (each.device ?? null) === device);
-
-            return own.length > 0 ? own : [defaultRules("")];
-          }),
-        );
-
-      const live = (device: Option.Option<string>) => {
-        const key = keyOf(device);
-
-        const count = (by: number) =>
-          Ref.update(following, (map) => {
-            const next = new Map(map);
-            const left = (map.get(key) ?? 0) + by;
-
-            if (left > 0) next.set(key, left);
-            else next.delete(key);
-
-            return next;
-          });
-
-        return Stream.unwrap(
-          Effect.acquireRelease(count(1), () => count(-1)).pipe(
-            Effect.as(
-              Stream.fromPubSub(hub).pipe(
-                Stream.filter(({ only }) =>
-                  Option.match(only, {
-                    onNone: () => true,
-                    onSome: (device) => device === key,
-                  }),
-                ),
-                Stream.filterMapEffect(({ alert, only }) =>
-                  rulesOfDevice(key).pipe(
-                    Effect.map((all) => {
-                      // A test arrives whatever the rules want, with their sound
-                      const wanting = Option.isSome(only)
-                        ? all
-                        : all.filter((rules) => wants(rules, alert));
-
-                      return wanting.length === 0
-                        ? Result.failVoid
-                        : Result.succeed(
-                            Struct.assign(alert, {
-                              sound: wanting.some((rules) =>
-                                playsSound(rules, alert),
-                              ),
-                            }),
-                          );
-                    }),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      };
 
       const forget = Effect.fn("Alerts.forget")(function* (device: string) {
         const dropped = yield* Ref.modify(stored, (all) => {
@@ -1111,10 +1018,7 @@ export class Alerts extends Context.Service<
         yield* push.forget(device);
       });
 
-      const test = Effect.fn("Alerts.test")(function* (
-        request: TestAlert,
-        device: Option.Option<string>,
-      ) {
+      const test = Effect.fn("Alerts.test")(function* (request: TestAlert) {
         const { client, camera, kind } = request;
 
         const known = (yield* cameras).some((each) => each.camera === camera);
@@ -1186,11 +1090,6 @@ export class Alerts extends Context.Service<
           );
         }
 
-        yield* PubSub.publish(hub, {
-          alert,
-          only: Option.some(keyOf(device)),
-        });
-
         return alert;
       });
 
@@ -1198,7 +1097,6 @@ export class Alerts extends Context.Service<
         list,
         settings: settingsOf,
         save: saveRules,
-        live,
         forget,
         test,
       });

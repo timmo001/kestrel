@@ -431,36 +431,32 @@ the camera turns quiet, keeping its expiry. A lower kind starting while a
 higher one is live comes quiet, without a sound, and doesn't take over. A
 parcel and what needs you aren't ranked.
 
-| Endpoint                         | Does                                                                 |
-| -------------------------------- | -------------------------------------------------------------------- |
-| `GET /api/alerts`                | Every device's rules, with the paired device that saved them         |
-| `GET /api/alerts/rules?client=…` | One push client's rules, the cameras they can cover, and `app`       |
-| `PUT /api/alerts/rules`          | Saves a client's rules, `{ client, attention, cameras, sounds }`     |
-| `GET /api/alerts/live`           | The asking device's alerts as server-sent events, for an app to show |
-| `POST /api/alerts/test`          | Sends one client a test alert, `{ client, camera, kind }`            |
-| `GET /api/alerts/pictures/<id>`  | A camera's picture as it alerted, as a JPEG                          |
+| Endpoint                         | Does                                                             |
+| -------------------------------- | ---------------------------------------------------------------- |
+| `GET /api/alerts`                | Every device's rules, with the paired device that saved them     |
+| `GET /api/alerts/rules?client=…` | One push client's rules, and the cameras they can cover          |
+| `PUT /api/alerts/rules`          | Saves a client's rules, `{ client, attention, cameras, sounds }` |
+| `POST /api/alerts/test`          | Sends one client a test alert, `{ client, camera, kind }`        |
+| `GET /api/alerts/pictures/<id>`  | A camera's picture as it alerted, as a JPEG                      |
 
 A test alert is built as the camera would send one now, with the camera's
 name and picture, the Live and Recording buttons and the client's own sound
 pick. A kind that stays live does for 20 seconds, then ends. It goes to that
-client's push subscription and to the asking device's app on
-`/api/alerts/live` alone, whatever its rules alert it to, with its own tag
-so it doesn't replace a real alert. The Notifications panel's Test alert
-sends one.
+client's push subscription alone, whatever its rules alert it to, with its
+own tag so it doesn't replace a real alert. The Notifications panel's Test
+alert sends one.
 
 A camera a client hasn't set uses the defaults, so a camera added later
 alerts it too. Each of a client's cameras can limit a kind to some of the
 zones drawn for its detection, as `zones: [{ kind, zones }]`, such as
 vehicles from the Drive alone; the cameras listed with the rules give each
 camera's zone names. A detection outside those zones, or in none, doesn't
-alert that client. `app` is true while an app on that device, such as the
-desktop app, follows `/api/alerts/live` and shows them itself. Unpairing a
-device drops its rules and push subscriptions with it.
+alert that client. Unpairing a device drops its rules and push
+subscriptions with it.
 
 `sounds` lists the kinds whose alerts play a sound while Kestrel is open on
 the device, `attention` among them for what needs you. Without it, a person
-and a parcel do. Each alert on `/api/alerts/live` says in `sound` whether
-the asking device plays it. The sounds are the app's own, at
+and a parcel do. The sounds are the app's own, at
 `/sounds/<kind>.wav`, such as `/sounds/person.wav`.
 
 Browsers and the [Android app](/running#android-app) get them pushed. Each

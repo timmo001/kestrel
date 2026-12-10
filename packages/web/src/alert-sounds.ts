@@ -3,7 +3,6 @@
  * pushed alert on to an open page, which plays the sound for its kind when
  * this device's rules pick it. Browsers only let a page play sound once
  * it's been clicked or typed in, so until then a sound is skipped quietly.
- * The desktop app plays them itself, from the same files.
  */
 import { AnyAlertKind } from "@timmo001/kestrel-server/api";
 import { Schema } from "effect";

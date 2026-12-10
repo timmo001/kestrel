@@ -1,7 +1,7 @@
 /**
  * The Notifications panel in Settings, for this device alone: whether its
- * browser gets alerts pushed to it, with Notify me and Stop notifying, or
- * that the desktop app shows them itself; then what it's alerted to, which
+ * browser gets alerts pushed to it, with Notify me and Stop notifying; then
+ * what it's alerted to, which
  * is what needs you, such as a lost connection, and each camera's kinds of
  * event, and which of those play a sound. Changes save as they're made, by
  * the push client id this browser keeps, so each device has its own. In the
@@ -115,14 +115,8 @@ const androidPushText = (state: PushState) => {
   }
 };
 
-/** What the device's part says for where push stands, or that the app shows alerts itself. */
-const pushText = (
-  state: PushState,
-  app: boolean,
-  android: AndroidApp | undefined,
-) => {
-  if (app) return "The desktop app shows alerts itself, as they happen.";
-
+/** What the device's part says for where push stands. */
+const pushText = (state: PushState, android: AndroidApp | undefined) => {
   if (android !== undefined) return androidPushText(state);
 
   switch (state) {
@@ -138,7 +132,7 @@ const pushText = (
     case "unsupported":
       return window.isSecureContext
         ? "This browser can't get notifications. On an iPhone or iPad, add Kestrel to the Home Screen first."
-        : "Browsers only allow notifications on a secure address. Open Kestrel over HTTPS, or use the desktop app.";
+        : "Browsers only allow notifications on a secure address. Open Kestrel over HTTPS.";
   }
 };
 
@@ -338,10 +332,9 @@ export const notificationsPanel = (
   ) => {
     if (panel === null) return;
 
-    const app = settings?.app ?? false;
     const actions = element("gw-row");
 
-    if (!app && state === "default") {
+    if (state === "default") {
       const notify = button("Notify me", phBell);
 
       notify.addEventListener("click", () => {
@@ -350,7 +343,7 @@ export const notificationsPanel = (
       actions.append(notify);
     }
 
-    if (!app && state === "subscribed") {
+    if (state === "subscribed") {
       const stop = button("Stop notifying", phBellSlash);
 
       stop.addEventListener("click", () => {
@@ -359,14 +352,12 @@ export const notificationsPanel = (
       actions.append(stop);
     }
 
-    const parts = [
-      group("This device", pushText(state, app, android), actions),
-    ];
+    const parts = [group("This device", pushText(state, android), actions)];
 
     // Rules only mean something where alerts can arrive
     if (
       settings !== undefined &&
-      (app || state === "subscribed" || state === "default")
+      (state === "subscribed" || state === "default")
     ) {
       const attention = element("gw-switch");
 
@@ -412,15 +403,13 @@ export const notificationsPanel = (
       );
 
       // Sounds come with the alerts, so only once they arrive here
-      if (app || state === "subscribed") {
+      if (state === "subscribed") {
         parts.push(
           group(
             "Sounds",
-            app
-              ? "Which alerts play a sound as the desktop app shows them."
-              : android !== undefined
-                ? "Which alerts play their own sound on this phone, even while Kestrel is closed. The rest make the phone's usual notification sound."
-                : "Which alerts play a sound while Kestrel is open on this device. Your phone or computer still makes its own notification sound.",
+            android !== undefined
+              ? "Which alerts play their own sound on this phone, even while Kestrel is closed. The rest make the phone's usual notification sound."
+              : "Which alerts play a sound while Kestrel is open on this device. Your phone or computer still makes its own notification sound.",
             ...soundKinds.map(soundRow),
           ),
         );

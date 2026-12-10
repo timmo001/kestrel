@@ -477,22 +477,13 @@ const AlertsHandlers = HttpApiBuilder.group(
     return (
       handlers
         .handle("list", () => alerts.list)
-        .handle("rules", ({ query }) =>
-          askedBy.pipe(
-            Effect.flatMap((device) => alerts.settings(query.client, device)),
-          ),
-        )
+        .handle("rules", ({ query }) => alerts.settings(query.client))
         .handle("save", ({ payload }) =>
           askedBy.pipe(
             Effect.flatMap((device) => alerts.save(payload, device)),
           ),
         )
-        .handle("live", () => askedBy.pipe(Effect.map(alerts.live)))
-        .handle("test", ({ payload }) =>
-          askedBy.pipe(
-            Effect.flatMap((device) => alerts.test(payload, device)),
-          ),
-        )
+        .handle("test", ({ payload }) => alerts.test(payload))
         // Each id is a new picture, so it keeps
         .handle("picture", ({ params }) =>
           pictures.read(params.id).pipe(

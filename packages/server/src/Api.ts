@@ -726,12 +726,10 @@ export const AlertCamera = Schema.Struct({
 
 export interface AlertCamera extends Schema.Schema.Type<typeof AlertCamera> {}
 
-/** One device's rules, the cameras they can cover, and whether an app on the device shows its alerts itself. */
+/** One device's rules, and the cameras they can cover. */
 export const AlertSettings = Schema.Struct({
   rules: AlertRules,
   cameras: Schema.Array(AlertCamera),
-  /** Whether an app on this device, such as the desktop app, follows its alerts now. */
-  app: Schema.Boolean,
 });
 
 export interface AlertSettings extends Schema.Schema.Type<
@@ -768,8 +766,6 @@ export const Alert = Schema.Struct({
   tag: Schema.String,
   /** When the server sent it, as an ISO time. */
   at: Schema.String,
-  /** For an app that shows the device's alerts itself: whether the device plays its sound. */
-  sound: Schema.optionalKey(Schema.Boolean),
 });
 
 export interface Alert extends Schema.Schema.Type<typeof Alert> {}
@@ -801,10 +797,6 @@ export class AlertsGroup extends HttpApiGroup.make("alerts")
     HttpApiEndpoint.put("save", "/rules", {
       payload: AlertRules,
       success: AlertSettings,
-    }),
-    /** The asking device's alerts as they're sent, as server-sent events, for an app that shows them itself. */
-    HttpApiEndpoint.get("live", "/live", {
-      success: HttpApiSchema.StreamSse({ data: Alert }),
     }),
     /** Sends one device a test alert from one of its cameras, and answers the alert it sent. */
     HttpApiEndpoint.post("test", "/test", {

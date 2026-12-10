@@ -5,7 +5,7 @@
  *
  * The alert sounds are the web client's, copied from `packages/web/src/sounds`
  * into the build's raw resources under lowercase names, so each kind's
- * notification channel plays the same file the web and desktop apps do.
+ * notification channel plays the same file the web app does.
  *
  * Release builds take their version from `APP_VERSION`, the release tag, and
  * are signed when `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`,
