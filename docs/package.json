@@ -17,7 +17,7 @@
     "theme": "bun scripts/theme.ts"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "14.4.10",
+    "@astrojs/cloudflare": "14.4.11",
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@fontsource-variable/inter": "5.3.1",
@@ -33,7 +33,7 @@
     "@alchemy.run/github": "2.0.0-beta.88",
     "@effect/platform-bun": "4.2.1",
     "alchemy": "2.0.0-beta.88",
-    "astro": "7.4.14",
+    "astro": "7.5.0",
     "effect": "4.2.1",
     "prettier": "3.10.2",
     "wrangler": "4.172.1"
