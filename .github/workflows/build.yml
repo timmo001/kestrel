@@ -42,7 +42,7 @@ permissions:
 
 env:
   # renovate: datasource=github-releases depName=goreleaser/nfpm
-  NFPM_VERSION: "2.49.0"
+  NFPM_VERSION: "2.49.1"
 
 defaults:
   run:
