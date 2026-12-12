@@ -183,7 +183,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: timmo001/workflows/.github/workflows/build-container-image.yml@2be6b43084f8272f7f4e63eb46b0378c1ddbb598 # 20261211.1
+    uses: timmo001/workflows/.github/workflows/build-container-image.yml@a510c560e40be4a2d03cccb602aabaf15dbd3fef # 20261211.2
     with:
       image: ghcr.io/timmo001/kestrel
       version: ${{ github.event_name == 'release' && needs.version.outputs.version || '' }}
@@ -218,7 +218,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: timmo001/workflows/.github/workflows/build-container-image.yml@2be6b43084f8272f7f4e63eb46b0378c1ddbb598 # 20261211.1
+    uses: timmo001/workflows/.github/workflows/build-container-image.yml@a510c560e40be4a2d03cccb602aabaf15dbd3fef # 20261211.2
     with:
       image: ghcr.io/timmo001/kestrel-app
       version: ${{ github.event_name == 'release' && needs.version.outputs.version || '' }}
@@ -248,7 +248,7 @@ jobs:
   app-changelog:
     name: Home Assistant app changelog
     if: github.event_name == 'release'
-    uses: timmo001/workflows/.github/workflows/home-assistant-app-changelog.yml@2be6b43084f8272f7f4e63eb46b0378c1ddbb598 # 20261211.1
+    uses: timmo001/workflows/.github/workflows/home-assistant-app-changelog.yml@a510c560e40be4a2d03cccb602aabaf15dbd3fef # 20261211.2
     with:
       changelog-path: home-assistant/app/CHANGELOG.md
     secrets:
@@ -260,7 +260,7 @@ jobs:
     name: Home Assistant apps repository
     if: github.event_name == 'release'
     needs: image-app
-    uses: timmo001/workflows/.github/workflows/home-assistant-app-dispatch.yml@2be6b43084f8272f7f4e63eb46b0378c1ddbb598 # 20261211.1
+    uses: timmo001/workflows/.github/workflows/home-assistant-app-dispatch.yml@a510c560e40be4a2d03cccb602aabaf15dbd3fef # 20261211.2
     with:
       repository: timmo001/home-assistant-apps
     secrets:
@@ -444,7 +444,7 @@ jobs:
 
       # Verify with: gh attestation verify <file> -R timmo001/kestrel
       - name: Attest and attach to the release
-        uses: timmo001/workflows/.github/actions/publish-release-assets@2be6b43084f8272f7f4e63eb46b0378c1ddbb598 # 20261211.1
+        uses: timmo001/workflows/.github/actions/publish-release-assets@a510c560e40be4a2d03cccb602aabaf15dbd3fef # 20261211.2
         with:
           release-tag: ${{ github.event.release.tag_name }}
           # One file each, as the action needs
@@ -476,7 +476,7 @@ jobs:
           ref: ${{ env.RELEASE_VERSION }}
 
       - name: Render PKGBUILD
-        uses: timmo001/workflows/.github/actions/prepare-arch-bin@2be6b43084f8272f7f4e63eb46b0378c1ddbb598 # 20261211.1
+        uses: timmo001/workflows/.github/actions/prepare-arch-bin@a510c560e40be4a2d03cccb602aabaf15dbd3fef # 20261211.2
         with:
           releaseVersion: ${{ env.RELEASE_VERSION }}
           packageName: kestrel-nvr
@@ -501,7 +501,7 @@ jobs:
   arch-bin:
     name: Arch package (kestrel-nvr-bin)
     needs: prepare-arch-bin
-    uses: timmo001/workflows/.github/workflows/build-arch-package.yml@2be6b43084f8272f7f4e63eb46b0378c1ddbb598 # 20261211.1
+    uses: timmo001/workflows/.github/workflows/build-arch-package.yml@a510c560e40be4a2d03cccb602aabaf15dbd3fef # 20261211.2
     with:
       package-name: kestrel-nvr-bin
       package-files-artifact-name: arch-kestrel-nvr-bin-${{ github.run_id }}
@@ -516,7 +516,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: timmo001/workflows/.github/workflows/attach-release-arch-package.yml@2be6b43084f8272f7f4e63eb46b0378c1ddbb598 # 20261211.1
+    uses: timmo001/workflows/.github/workflows/attach-release-arch-package.yml@a510c560e40be4a2d03cccb602aabaf15dbd3fef # 20261211.2
     with:
       artifact-name: ${{ needs.arch-bin.outputs.artifact-name }}
       release-tag: ${{ github.event.release.tag_name }}
@@ -527,7 +527,7 @@ jobs:
     needs: prepare-arch-bin
     permissions:
       contents: read
-    uses: timmo001/workflows/.github/workflows/publish-aur.yml@2be6b43084f8272f7f4e63eb46b0378c1ddbb598 # 20261211.1
+    uses: timmo001/workflows/.github/workflows/publish-aur.yml@a510c560e40be4a2d03cccb602aabaf15dbd3fef # 20261211.2
     with:
       package-name: kestrel-nvr-bin
       artifact-name: arch-kestrel-nvr-bin-${{ github.run_id }}
