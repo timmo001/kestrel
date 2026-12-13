@@ -15,10 +15,11 @@ import { statfs } from "node:fs/promises";
 import { Clock, Data, Effect, FileSystem, Option, Path } from "effect";
 import {
   dayPattern,
-  filePattern,
   isContinuous,
   lengthsFile,
   marker,
+  parseName,
+  startOf,
 } from "./Layout.ts";
 
 const hour = 3_600_000;
@@ -115,10 +116,10 @@ export const stored = Effect.fnUntraced(function* (folder: string) {
       Effect.gen(function* () {
         const dayFolder = path.dirname(entry);
         const date = path.basename(dayFolder);
-        const match = filePattern.exec(path.basename(entry));
+        const named = parseName(path.basename(entry));
 
         if (
-          match === null ||
+          named === undefined ||
           !dayPattern.test(date) ||
           !cameras.has(path.dirname(dayFolder))
         ) {
@@ -127,20 +128,12 @@ export const stored = Effect.fnUntraced(function* (folder: string) {
 
         const file = path.join(folder, entry);
         const info = yield* fs.stat(file);
-        const [year, month, day] = date.split("-").map(Number);
 
         return Option.some<StoredFile>({
           path: file,
-          time: new Date(
-            year ?? 1970,
-            (month ?? 1) - 1,
-            day ?? 1,
-            Number(match[1]),
-            Number(match[2]),
-            Number(match[3]),
-          ).getTime(),
+          time: startOf(date, named),
           bytes: Number(info.size),
-          continuous: isContinuous(match[4]?.split("+") ?? []),
+          continuous: isContinuous(named.tags),
           modified: Option.match(info.mtime, {
             onNone: () => 0,
             onSome: (date) => date.getTime(),

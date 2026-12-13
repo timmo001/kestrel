@@ -13,10 +13,11 @@ import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import {
   InvalidKey,
   dayPattern,
-  filePattern,
   isKey,
   lengthsFile,
   marker,
+  parseName,
+  startOf,
 } from "./Layout.ts";
 
 /** One recorded file. */
@@ -26,6 +27,11 @@ export interface RecordedFile {
   readonly date: string;
   /** When it starts, local time, such as `2026-11-12T14:02:33`. */
   readonly begin: string;
+  /**
+   * When it starts, in milliseconds since 1970: two files from the hour that
+   * repeats as the clocks go back share a `begin`, but not this.
+   */
+  readonly start: number;
   /** How long it really ran, in seconds. */
   readonly duration: number;
   /**
@@ -117,9 +123,6 @@ export const cameras = Effect.fnUntraced(function* (folder: string) {
   return yield* walk([], 3);
 });
 
-/** The tags in a file's name. */
-const tagsOf = (match: RegExpExecArray) => match[4]?.split("+") ?? [];
-
 /** The days in a month, such as `2026-11`, a camera has files on, with their tags. */
 export const days = Effect.fnUntraced(function* (
   folder: string,
@@ -136,18 +139,14 @@ export const days = Effect.fnUntraced(function* (
   const found = yield* Effect.forEach(dates, (date) =>
     namesIn(path.join(own, date)).pipe(
       Effect.map((names): Option.Option<RecordedDay> => {
-        const matches = names.flatMap((name) => {
-          const match = filePattern.exec(name);
+        const named = names.flatMap((name) => parseName(name) ?? []);
 
-          return match === null ? [] : [match];
-        });
-
-        return matches.length === 0
+        return named.length === 0
           ? Option.none()
           : Option.some({
               date,
-              tags: [...new Set(matches.flatMap(tagsOf))],
-              untagged: matches.some((match) => tagsOf(match).length === 0),
+              tags: [...new Set(named.flatMap((each) => each.tags))],
+              untagged: named.some((each) => each.tags.length === 0),
             });
       }),
     ),
@@ -171,15 +170,14 @@ const stretchLimit = 4;
  * files that only lag by a fragment still to come.
  */
 const stretchOf = (
-  begin: string,
+  start: number,
   duration: number,
   tags: ReadonlyArray<string>,
   modified: Option.Option<Date>,
 ) => {
   if (tags.length > 0 || duration <= 0 || Option.isNone(modified)) return 1;
 
-  // Without an offset, a date and time is read as local time
-  const real = (modified.value.getTime() - new Date(begin).getTime()) / 1000;
+  const real = (modified.value.getTime() - start) / 1000;
   const stretch = real / duration;
 
   return stretch >= slowAfter.ratio &&
@@ -189,7 +187,7 @@ const stretchOf = (
     : 1;
 };
 
-/** A camera's files on a day, such as `2026-11-12`, earliest first. A file that can't be read is left out. */
+/** A camera's files on a day, such as `2026-11-12`, earliest recorded first. A file that can't be read is left out. */
 export const files = Effect.fnUntraced(function* (
   folder: string,
   key: string,
@@ -216,9 +214,9 @@ export const files = Effect.fnUntraced(function* (
     (yield* namesIn(dayFolder)).toSorted(),
     (name) =>
       Effect.gen(function* () {
-        const match = filePattern.exec(name);
+        const named = parseName(name);
 
-        if (match === null) return Option.none<RecordedFile>();
+        if (named === undefined) return Option.none<RecordedFile>();
 
         const file = path.join(dayFolder, name);
         const info = yield* fs.stat(file);
@@ -234,14 +232,15 @@ export const files = Effect.fnUntraced(function* (
 
         lengths.set(file, { bytes, duration, mixed });
 
-        const begin = `${date}T${match[1]}:${match[2]}:${match[3]}`;
-        const tags = tagsOf(match);
-        const stretch = stretchOf(begin, duration, tags, info.mtime);
+        const { tags } = named;
+        const start = startOf(date, named);
+        const stretch = stretchOf(start, duration, tags, info.mtime);
 
         return Option.some<RecordedFile>({
           path: file,
           date,
-          begin,
+          begin: `${date}T${named.time}`,
+          start,
           duration: duration * stretch,
           stretch,
           tags,
@@ -252,7 +251,11 @@ export const files = Effect.fnUntraced(function* (
     { concurrency: 8 },
   );
 
-  const recorded = found.flatMap((file) => Option.toArray(file));
+  // In the order they were recorded, which isn't their names' in the hour
+  // that repeats as the clocks go back
+  const recorded = found
+    .flatMap((file) => Option.toArray(file))
+    .toSorted((a, b) => a.start - b.start);
 
   if (changed) {
     // Written aside and moved into place, so a reader never sees half of it

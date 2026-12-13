@@ -3,7 +3,9 @@
  * camera's stream as it arrives and writes it unchanged, video only, as
  * fragmented MP4 files cut every few minutes on the clock, so a crash loses
  * seconds rather than a file. Each camera gets a folder of days, each day a
- * file per stretch: `<key>/<day>/<time>.mp4`, by this machine's local time.
+ * file per stretch: `<key>/<day>/<time><offset>.mp4`, by this machine's
+ * local time and its UTC offset then, so the hour that repeats when the
+ * clocks go back doesn't write over the first.
  * It knows nothing of where a stream comes from; the caller hands it an
  * address and a key, such as a camera's id.
  *
@@ -108,7 +110,7 @@ export const record = Effect.fnUntraced(function* (options: RecordOptions) {
     "mp4",
     "-segment_format_options",
     "movflags=+frag_keyframe+empty_moov+default_base_moof",
-    path.join(folder, "%Y-%m-%d", "%H-%M-%S.mp4"),
+    path.join(folder, "%Y-%m-%d", "%H-%M-%S%z.mp4"),
   ];
 
   const report = options.report ?? (() => Effect.void);

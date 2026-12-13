@@ -20,9 +20,9 @@ import {
   InvalidKey,
   dayPattern,
   fileName,
-  filePattern,
   isKey,
   marker,
+  parseName,
 } from "./Layout.ts";
 
 /** What a file is called while it's being written. */
@@ -69,11 +69,9 @@ export const starts = Effect.fnUntraced(function* (
 
   return new Set(
     names.flatMap((name) => {
-      const match = filePattern.exec(name);
+      const named = parseName(name);
 
-      return match === null
-        ? []
-        : [`${date}T${match[1]}:${match[2]}:${match[3]}`];
+      return named === undefined ? [] : [`${date}T${named.time}`];
     }),
   );
 });

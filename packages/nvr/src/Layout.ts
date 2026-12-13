@@ -1,8 +1,8 @@
 /**
  * How the recordings folder is laid out: a folder per camera, by its key,
  * marked so clearing out only ever touches those, holding a folder per day
- * of files named by the local time each starts, with any tags after it, such
- * as `front-door/1/2026-11-12/14-02-33.motion.mp4`.
+ * of files named by the local time each starts, with its UTC offset and any
+ * tags after it, such as `front-door/1/2026-11-12/14-02-33+0000.motion.mp4`.
  *
  * @module
  */
@@ -16,9 +16,59 @@ export const lengthsFile = ".kestrel-lengths.json";
 
 export const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 
-/** A file's start time and any tags, such as `14-02-33.motion+pir.mp4`. */
+/**
+ * A file's start time, the UTC offset it was recorded at when it has one,
+ * and any tags, such as `14-02-33+0100.mp4` or `14-02-33.motion+pir.mp4`.
+ * Kestrel's own recordings carry the offset, so the hour that repeats when
+ * the clocks go back gets names of its own; copies from a recorder, which
+ * keeps no zone, don't.
+ */
 export const filePattern =
-  /^(\d{2})-(\d{2})-(\d{2})(?:\.([a-z0-9-]+(?:\+[a-z0-9-]+)*))?\.mp4$/;
+  /^(\d{2})-(\d{2})-(\d{2})([+-]\d{4})?(?:\.([a-z0-9-]+(?:\+[a-z0-9-]+)*))?\.mp4$/;
+
+/** What a file's name says: its local start time, such as `14:02:33`, when exactly that was if it says, and its tags. */
+export interface Named {
+  readonly time: string;
+  /** Its UTC offset in minutes, such as 60 for `+0100`, when its name has one. */
+  readonly offset: number | undefined;
+  readonly tags: ReadonlyArray<string>;
+}
+
+/** What a file's name says, or none when it isn't a recording's. */
+export const parseName = (name: string): Named | undefined => {
+  const match = filePattern.exec(name);
+
+  if (match === null) return undefined;
+
+  const offset = match[4];
+
+  return {
+    time: `${match[1]}:${match[2]}:${match[3]}`,
+    offset:
+      offset === undefined
+        ? undefined
+        : (offset.startsWith("-") ? -1 : 1) *
+          (Number(offset.slice(1, 3)) * 60 + Number(offset.slice(3, 5))),
+    tags: match[5]?.split("+") ?? [],
+  };
+};
+
+/**
+ * When a file on a day, such as `2026-11-12`, starts, in milliseconds since
+ * 1970: exactly by its offset, or as this machine's local time without one.
+ */
+export const startOf = (date: string, named: Named) => {
+  const [year = 1970, month = 1, day = 1] = date.split("-").map(Number);
+
+  const [hours = 0, minutes = 0, seconds = 0] = named.time
+    .split(":")
+    .map(Number);
+
+  return named.offset === undefined
+    ? new Date(year, month - 1, day, hours, minutes, seconds).getTime()
+    : Date.UTC(year, month - 1, day, hours, minutes, seconds) -
+        named.offset * 60_000;
+};
 
 const keyPattern = /^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/;
 
