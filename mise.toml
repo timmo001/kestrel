@@ -137,8 +137,16 @@ run = "pitchfork stop server"
 
 [tasks.test]
 description = "Run every package's tests, and the Python connector's and Home Assistant integration's"
-depends = ["install", "test:connector", "test:integration"]
+depends = ["install", "test:connector", "test:integration", "test:tear"]
 run = "bun run --filter './packages/*' test"
+
+# The *.tear.ts models drive a part through seeded sequences of actions,
+# such as alerts as time passes, and shrink a failure to a replay token.
+# The *.tear.test.ts properties run with each package's own tests.
+[tasks."test:tear"]
+description = "Run the tear models"
+depends = ["install"]
+run = "bun x tear test --runs 200"
 
 [tasks.lint]
 description = "Lint every package and the OpenCode plugin with the shared Oxlint rules, and the Python connector and Home Assistant integration"

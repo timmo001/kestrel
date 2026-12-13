@@ -2,6 +2,7 @@
 node_modules/
 dist/
 .dev/
+.tear-failures/
 .env
 .env.*
 !.env.example

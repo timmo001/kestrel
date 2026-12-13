@@ -12,6 +12,7 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@anomaly/tear": "0.3.1",
     "prettier": "3.10.2"
   },
   "overrides": {
