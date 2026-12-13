@@ -140,23 +140,25 @@ const lastStretch = (target: Snap) =>
  * stretch behind, however far, so a press needn't be exact; with none, the
  * second itself.
  */
-export const snapTo = (second: number, targets: ReadonlyArray<Snap>) =>
-  targets
-    .map((target) => {
-      if (second < target.start) {
-        return { at: target.start, off: target.start - second };
-      }
+export const snapTo = (second: number, targets: ReadonlyArray<Snap>) => {
+  // Inside one wins, even on the join where another ends, which is as near
+  if (targets.some((target) => second >= target.start && second < target.end)) {
+    return second;
+  }
 
-      if (second >= target.end) {
-        return { at: lastStretch(target), off: second - target.end };
-      }
-
-      return { at: second, off: 0 };
-    })
-    .reduce<{ at: number; off: number } | undefined>(
-      (best, one) => (best === undefined || one.off < best.off ? one : best),
-      undefined,
-    )?.at ?? second;
+  return (
+    targets
+      .map((target) =>
+        second < target.start
+          ? { at: target.start, off: target.start - second }
+          : { at: lastStretch(target), off: second - target.end },
+      )
+      .reduce<{ at: number; off: number } | undefined>(
+        (best, one) => (best === undefined || one.off < best.off ? one : best),
+        undefined,
+      )?.at ?? second
+  );
+};
 
 /**
  * As `snapTo`, but only toward `toward`: the latest point at or before
