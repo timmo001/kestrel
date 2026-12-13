@@ -308,7 +308,7 @@ export const layer = Layer.effectDiscard(
       Effect.ensuring(
         Effect.gen(function* () {
           const open: ReadonlyArray<typeof CameraEvent.Type> =
-            yield* events.active;
+            (yield* events.active).filter((event) => event.by === "kestrel");
 
           const receivedAt = yield* now;
 

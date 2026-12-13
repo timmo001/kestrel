@@ -80,7 +80,11 @@ export class EventStore extends Context.Service<
     readonly day: (date: LocalDate) => Effect.Effect<Array<CameraEvent>>;
     /** Keeps and passes on an event that came from Kestrel itself, such as its detector. */
     readonly publish: (event: CameraEvent) => Effect.Effect<void>;
-    /** What the detector has found and not yet seen end, in each zone, as the event that started it. */
+    /**
+     * What has started and not ended, as the event that started it: what
+     * the detector found, in each zone, and what sources report, such as a
+     * camera's motion, so a client that connects late knows what's going on.
+     */
     readonly active: Effect.Effect<Array<CameraEvent>>;
   }
 >()("@timmo001/kestrel-server/EventStore") {
@@ -167,13 +171,10 @@ export class EventStore extends Context.Service<
             [event, ...list].slice(0, keptRecent),
           );
 
-          if (
-            event.by === "kestrel" &&
-            event.camera !== null &&
-            event.track !== undefined &&
-            event.active !== null
-          ) {
-            const key = `${event.camera}#${event.track}#${event.zone ?? ""}`;
+          // The detector's tracks by number, and what a source reports
+          // without one by kind, each in its zone
+          if (event.camera !== null && event.active !== null) {
+            const key = `${event.camera}#${event.track ?? event.kind}#${event.zone ?? ""}`;
 
             yield* Ref.update(active, (map) => {
               const next = new Map(map);
