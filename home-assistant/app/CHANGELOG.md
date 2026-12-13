@@ -1,17 +1,6 @@
-Two more fixes found by the new model tests: a press on the timeline that jumped back on the join of two recordings, and `kestrel watch` losing a camera's own motion when it reconnected.
+Recordings no longer lose an hour when the clocks go back.
 
-## Web app
+## Recording
 
-- A press, hover or drag that lands exactly where one recording ends and the next begins now stays there. It used to jump back into the earlier recording's last 30 seconds, or to its start when it was short.
-
-## CLI
-
-- `kestrel watch` keeps showing a camera as detected after its connection drops and comes back, while motion, PIR or anything else the camera reports itself is still going. It used to show it clear until that thing started again.
-
-## Server
-
-- What's active (`GET /api/events/active`) now includes what sources report themselves, such as a camera's motion, as well as what the detector found. When the detector restarts it still ends only its own finds.
-
-## Development
-
-- More tear checks: recording retention and file names, the source cache, jobs, and the web timeline's snapping, sightings and tiling.
+- Kestrel's own recordings are now named with the UTC offset they were recorded at, such as `01-30-00+0100.mp4`. When the clocks go back, the hour that repeats used to get the same file names as the first time round, so it recorded over it, losing up to an hour of footage per camera each October. Each hour now keeps its own files, read back as exactly when they were recorded.
+- Times on screen stay local, so the repeated hour's recordings share their times on the timeline and both are listed. Recordings made before this, and copies from recorders, keep their plain names and are read as before.
