@@ -820,18 +820,15 @@ export class Alerts extends Context.Service<
         const key = cooldownKey(camera, kind, event.zone);
 
         // Another in view while an alert is live keeps it live until it goes too
-        const live = yield* Ref.modify(lives, (map) => {
+        yield* Ref.update(lives, (map) => {
           const was = map.get(tag);
 
           return was === undefined
-            ? [undefined, map]
-            : [
-                was,
-                new Map(map).set(tag, {
-                  ...was,
-                  inView: new Set(was.inView).add(inViewKey(event)),
-                }),
-              ];
+            ? map
+            : new Map(map).set(tag, {
+                ...was,
+                inView: new Set(was.inView).add(inViewKey(event)),
+              });
         });
 
         const due = yield* Ref.modify(sent, (map) =>
@@ -861,26 +858,44 @@ export class Alerts extends Context.Service<
           });
         }
 
-        // A newer alert of a live one, from another zone, keeps its start
-        const started = live?.started ?? now;
-
         if (!beneath) yield* downgrade(camera, kind);
 
-        yield* Ref.update(lives, (map) =>
-          new Map(map).set(tag, {
-            alert,
-            kind,
-            started,
-            inView: map.get(tag)?.inView ?? new Set([inViewKey(event)]),
-            top: !beneath,
-          }),
-        );
+        // A newer alert of a live one, from another zone, keeps its start.
+        // Read again now the picture's in, as the live one may have run out
+        // of time while it was taken, and then this one starts afresh.
+        const taken = yield* Clock.currentTimeMillis;
 
-        if (live === undefined) {
+        const [started, fresh] = yield* Ref.modify(lives, (map) => {
+          const was = map.get(tag);
+
+          const over =
+            was === undefined || expiresBy(kind, was.started) <= taken;
+
+          const started = was === undefined || over ? now : was.started;
+
+          return [
+            [started, over] as const,
+            new Map(map).set(tag, {
+              alert,
+              kind,
+              started,
+              inView:
+                was === undefined || over
+                  ? new Set([inViewKey(event)])
+                  : was.inView,
+              top: !beneath,
+            }),
+          ];
+        });
+
+        // Its longest is counted from its start, not from when its picture came
+        if (fresh) {
           yield* FiberMap.run(
             timeouts,
             tag,
-            Effect.sleep(keepFor[kind]).pipe(Effect.andThen(expire(tag))),
+            Effect.sleep(expiresBy(kind, started) - taken).pipe(
+              Effect.andThen(expire(tag)),
+            ),
           );
         }
 
