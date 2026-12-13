@@ -69,6 +69,7 @@ import { EventStore } from "./EventStore.ts";
 import { stateFolder } from "./Folders.ts";
 import { Push, type SendOptions } from "./Push.ts";
 import { Sources } from "./Sources.ts";
+import { saver } from "./StateFile.ts";
 
 /** How long a camera waits before alerting the same kind again. */
 export const cooldown = Duration.minutes(5);
@@ -497,15 +498,10 @@ export class Alerts extends Context.Service<
         }),
       );
 
-      const save = Effect.gen(function* () {
-        yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
-
-        yield* fs.writeFileString(
-          file,
-          JSON.stringify({ rules: yield* Ref.get(stored) }),
-          { mode: 0o600 },
-        );
-      }).pipe(
+      const save = (yield* saver(
+        file,
+        Ref.get(stored).pipe(Effect.map((rules) => ({ rules }))),
+      )).pipe(
         Effect.catch((error) =>
           Effect.logWarning(`Couldn't save the alert rules: ${error.message}`),
         ),
@@ -910,8 +906,10 @@ export class Alerts extends Context.Service<
       yield* events.live.pipe(Stream.runForEach(onEvent), Effect.forkScoped);
 
       // What needs you, each alert sent once as it starts, and quietly
-      // replaced once nothing of its kind needs you any more; by message,
-      // with the kind each was tagged with
+      // replaced once it doesn't need you any more; by source and kind, so
+      // a source still down whose error reads differently as it tries again
+      // doesn't alert again, and two sources down don't share one alert.
+      // Each keeps its latest message, which its clearing repeats.
       const lastAttention = yield* Ref.make<ReadonlyMap<string, string>>(
         new Map(),
       );
@@ -921,45 +919,43 @@ export class Alerts extends Context.Service<
           (item) => item.level === "alert",
         );
 
-        const known = yield* Ref.getAndSet(
-          lastAttention,
-          new Map(items.map((item) => [item.message, item.kind])),
+        const keyOf = (item: {
+          readonly source: string;
+          readonly kind: string;
+        }) => `${item.kind}:${item.source}`;
+
+        const current = new Map(
+          items.map((item) => [keyOf(item), item.message]),
         );
+
+        const known = yield* Ref.getAndSet(lastAttention, current);
 
         const now = yield* Clock.currentTimeMillis;
         const at = new Date(now).toISOString();
 
-        const alertOfAttention = (kind: string, message: string): Alert => ({
+        const alertOfAttention = (key: string, message: string): Alert => ({
           title: "Kestrel",
           body: message,
           camera: null,
           kind: "attention",
           link: "./",
-          tag: kind,
+          tag: key,
           at,
         });
 
         yield* Effect.forEach(
-          items.filter((item) => !known.has(item.message)),
-          (item) =>
-            deliver(alertOfAttention(item.kind, item.message), {
+          [...current].filter(([key]) => !known.has(key)),
+          ([key, message]) =>
+            deliver(alertOfAttention(key, message), {
               expires: expiresBy("attention", now),
             }),
           { discard: true },
         );
 
-        const still = new Set<string>(items.map((item) => item.kind));
-
-        const cleared = new Map(
-          [...known].flatMap(([message, kind]) =>
-            still.has(kind) ? [] : [[kind, message] as const],
-          ),
-        );
-
         yield* Effect.forEach(
-          cleared,
-          ([kind, message]) =>
-            deliver(alertOfAttention(kind, `Cleared: ${message}`), {
+          [...known].filter(([key]) => !current.has(key)),
+          ([key, message]) =>
+            deliver(alertOfAttention(key, `Cleared: ${message}`), {
               quiet: true,
               expires: now + Duration.toMillis(afterEnd),
             }),
