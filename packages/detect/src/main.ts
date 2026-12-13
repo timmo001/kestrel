@@ -39,6 +39,7 @@ import type {
   WatchedCamera,
 } from "./Protocol.ts";
 import { tracker, type TrackChange } from "./Tracker.ts";
+import { visitWatcher, type Delivered, type Look } from "./Visits.ts";
 import * as Yolox from "./Yolox.ts";
 import { zoneFollower } from "./Zones.ts";
 
@@ -142,25 +143,7 @@ interface Watching {
   readonly motion: (picture: Picture) => boolean;
   readonly tracks: ReturnType<typeof tracker>;
   readonly zones: ReturnType<typeof zoneFollower>;
-  /** Each person's last parcel look and the tallest they've been, as a share of the picture, by their track's id. */
-  readonly people: Map<
-    number,
-    { readonly last: number; readonly tallest: number }
-  >;
-  /**
-   * The parcel looks at everyone close since someone came close, in order,
-   * as one visit, since a person's track can break in two as they turn at
-   * the door: each score, the zone and track it was of, when anyone was
-   * last close, and whether any of them has gone out of sight walking away,
-   * rather than close by, such as in through the door.
-   */
-  visit: {
-    readonly scores: Array<number>;
-    readonly zones: Array<string | null>;
-    readonly ids: Array<number>;
-    close: number;
-    walkedAway: boolean;
-  } | null;
+  readonly visits: ReturnType<typeof visitWatcher>;
   ffmpeg: ChildProcess | null;
   stopped: boolean;
   wait: number;
@@ -211,87 +194,30 @@ const report = (camera: Watching, change: TrackChange) => {
     sendFound(camera, change, zone);
   }
 
-  if (
-    camera.visit?.ids.includes(change.id) === true &&
-    !Parcels.wentInClose(change.box)
-  ) {
-    camera.visit.walkedAway = true;
-  }
-
-  camera.people.delete(change.id);
+  camera.visits.ended(change);
 };
 
-/**
- * The end of a visit: a parcel, if someone carried something up, left
- * without it and walked away, as anyone of the visit still in sight is.
- */
-const endVisit = (camera: Watching) => {
-  const visit = camera.visit;
-
-  camera.visit = null;
-
-  if (visit === null) return;
-
-  const walkedAway =
-    visit.walkedAway ||
-    camera.tracks.started().some((track) => visit.ids.includes(track.id));
-
-  const score = Parcels.delivered(visit.scores, walkedAway);
-
-  if (score === undefined) return;
-
-  // Where it was carried surest, such as the door, not where they left by
-  const surest = visit.scores.indexOf(Math.max(...visit.scores));
+/** A parcel left as a visit ends, if one was. */
+const sendParcel = (camera: Watching, parcel: Delivered | undefined) => {
+  if (parcel === undefined) return;
 
   send({
     type: "parcel",
     camera: camera.config.camera,
-    id: visit.ids[surest] ?? 0,
-    zone: visit.zones[surest] ?? null,
-    score: Math.round(score * 100) / 100,
+    id: parcel.id,
+    zone: parcel.zone,
+    score: Math.round(parcel.score * 100) / 100,
   });
 };
 
-/**
- * A second look at each person close enough, at most every `lookEvery`,
- * for something they're carrying, and the visit's end once nobody's been
- * close for a while.
- */
-const lookForParcels = async (
-  camera: Watching,
-  picture: Picture,
-  file: string,
-) => {
-  const now = Date.now();
-  let close = false;
-
-  for (const track of camera.tracks.started()) {
-    if (track.label !== "person") continue;
-
-    const [, top, , bottom] = track.box;
-    const height = bottom - top;
-    const person = camera.people.get(track.id);
-    const tallest = Math.max(height, person?.tallest ?? 0);
-    const last = person?.last ?? 0;
-
-    camera.people.set(track.id, { last, tallest });
-
-    if (height < Parcels.closeEnough) continue;
-
-    close = true;
-
-    if (now - last < Parcels.lookEvery || Parcels.cutOff(track.box, tallest)) {
-      continue;
-    }
-
+/** SigLIP's look at a person in a picture: how sure it is they carry something. */
+const parcelLookAt =
+  (picture: Picture, file: string): Look =>
+  async (box) => {
     const vision = await parcelRequest(file);
 
     const result = await vision.inferAsync([
-      new ov.Tensor(
-        ov.element.f32,
-        parcelDims,
-        Parcels.toTensor(picture, track.box),
-      ),
+      new ov.Tensor(ov.element.f32, parcelDims, Parcels.toTensor(picture, box)),
     ]);
 
     // Its pooled embedding, the one output of one row, whatever it's named
@@ -299,30 +225,10 @@ const lookForParcels = async (
       .find((output) => output.getShape().length === 2)
       ?.getData();
 
-    if (!(embedding instanceof Float32Array) || camera.stopped) continue;
-
-    const visit = (camera.visit ??= {
-      scores: [],
-      zones: [],
-      ids: [],
-      close: now,
-      walkedAway: false,
-    });
-
-    visit.scores.push(Parcels.parcelScore(embedding));
-    visit.zones.push(camera.zones.current(track.id));
-    visit.ids.push(track.id);
-    camera.people.set(track.id, { last: now, tallest });
-  }
-
-  if (camera.visit === null) return;
-
-  if (close) {
-    camera.visit.close = now;
-  } else if (now - camera.visit.close > Parcels.visitEnds) {
-    endVisit(camera);
-  }
-};
+    return embedding instanceof Float32Array
+      ? Parcels.parcelScore(embedding)
+      : undefined;
+  };
 
 let busy = false;
 let turn = 0;
@@ -386,7 +292,13 @@ const infer = async () => {
       // Its failing, such as a model that won't load, stops only the parcel look
       if (parcels && options.parcels !== undefined) {
         try {
-          await lookForParcels(camera, picture, options.parcels);
+          sendParcel(
+            camera,
+            await camera.visits.look(
+              Date.now(),
+              parcelLookAt(picture, options.parcels),
+            ),
+          );
         } catch (error) {
           parcelsBroken = true;
 
@@ -426,7 +338,7 @@ const take = (camera: Watching, picture: Picture) => {
 function clear(camera: Watching) {
   for (const change of camera.tracks.clear()) report(camera, change);
 
-  if (camera.visit !== null) endVisit(camera);
+  sendParcel(camera, camera.visits.end());
 }
 
 const open = (camera: Watching) => {
@@ -526,15 +438,21 @@ const watch = (cameras: ReadonlyArray<WatchedCamera>) => {
   for (const [id, config] of wanted) {
     if (watching.has(id)) continue;
 
+    const tracks = tracker(nextId);
+    const zones = zoneFollower(config.zones);
+
     const camera: Watching = {
       config,
       key: JSON.stringify(config),
       labels: new Set(config.labels),
       motion: motionWatcher(config.masks),
-      tracks: tracker(nextId),
-      zones: zoneFollower(config.zones),
-      people: new Map(),
-      visit: null,
+      tracks,
+      zones,
+      visits: visitWatcher({
+        tracks,
+        zones,
+        stopped: () => camera.stopped,
+      }),
       ffmpeg: null,
       stopped: false,
       wait: firstWait,
