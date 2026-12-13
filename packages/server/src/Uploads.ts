@@ -38,6 +38,7 @@ import {
 } from "effect";
 import { ownRecordingsFolder, stateFolder } from "./Folders.ts";
 import { capability, Sources } from "./Sources.ts";
+import { saver } from "./StateFile.ts";
 
 /** The first of the ports data comes in on. */
 const passiveFrom = 7390;
@@ -106,33 +107,38 @@ export class Uploads extends Context.Service<
       /** When each source's last clip came, as an ISO time. */
       const last = yield* Ref.make<ReadonlyMap<string, string>>(new Map());
 
-      /** A source's login, made the first time it's asked for. */
+      const save = yield* saver(file, Ref.get(stored));
+
+      /**
+       * A source's login, made the first time it's asked for. Made and kept
+       * in one step, so two asking at once get the same one.
+       */
       const loginFor = Effect.fnUntraced(function* (id: string) {
-        const kept = (yield* Ref.get(stored)).logins[id];
-
-        if (kept !== undefined) return kept;
-
         const made = randomBytes(18).toString("base64url");
 
-        const next = yield* Ref.updateAndGet(stored, (was) => ({
-          logins: { ...was.logins, [id]: made },
-        }));
+        const [login, fresh] = yield* Ref.modify(
+          stored,
+          (was): readonly [readonly [string, boolean], Stored] => {
+            const kept = was.logins[id];
 
-        yield* fs
-          .makeDirectory(directory, { recursive: true, mode: 0o700 })
-          .pipe(
-            Effect.andThen(
-              fs.writeFileString(file, JSON.stringify(next), { mode: 0o600 }),
-            ),
-            Effect.mapError(
-              (error) =>
-                new SourceUnavailable({
-                  message: `Kestrel couldn't keep a login for the camera: ${error.message}`,
-                }),
-            ),
-          );
+            return kept === undefined
+              ? [[made, true], { logins: { ...was.logins, [id]: made } }]
+              : [[kept, false], was];
+          },
+        );
 
-        return made;
+        if (!fresh) return login;
+
+        yield* save.pipe(
+          Effect.mapError(
+            (error) =>
+              new SourceUnavailable({
+                message: `Kestrel couldn't keep a login for the camera: ${error.message}`,
+              }),
+          ),
+        );
+
+        return login;
       });
 
       const receive = Effect.fnUntraced(function* (upload: Ftp.Upload) {

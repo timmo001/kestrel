@@ -36,6 +36,7 @@ import {
 } from "./Api.ts";
 import { ownerTokenFile, stateFolder } from "./Folders.ts";
 import { Identity } from "./Identity.ts";
+import { saver } from "./StateFile.ts";
 
 /** Crockford's base32: no I, L, O or U, so a code reads back without mix-ups. */
 const codeAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -205,11 +206,7 @@ export class Devices extends Context.Service<
       const pending = yield* Ref.make(new Map<string, number>());
       const wrong = yield* Ref.make<ReadonlyArray<number>>([]);
 
-      const save = Effect.gen(function* () {
-        yield* fs.writeFileString(file, JSON.stringify(yield* Ref.get(state)), {
-          mode: 0o600,
-        });
-      }).pipe(
+      const save = (yield* saver(file, Ref.get(state))).pipe(
         Effect.catch((error) =>
           Effect.logWarning(
             `Couldn't save the paired devices: ${error.message}`,
@@ -241,20 +238,21 @@ export class Devices extends Context.Service<
       const useCode = Effect.fnUntraced(function* (typed: string) {
         const now = yield* Clock.currentTimeMillis;
         const code = readCode(typed);
-        const codes = yield* Ref.get(pending);
-        const until = codes.get(code);
 
-        if (until !== undefined && until > now) {
-          yield* Ref.update(pending, (all) => {
-            const kept = new Map(all);
+        // Checked and used up in one step, so two can't both use it
+        const used = yield* Ref.modify(pending, (all) => {
+          const until = all.get(code);
 
-            kept.delete(code);
+          if (until === undefined || until <= now) return [false, all];
 
-            return kept;
-          });
+          const kept = new Map(all);
 
-          return;
-        }
+          kept.delete(code);
+
+          return [true, kept];
+        });
+
+        if (used) return;
 
         const recent = [
           ...(yield* Ref.get(wrong)).filter((at) => at > now - codeLife),
@@ -427,18 +425,17 @@ export class Devices extends Context.Service<
       });
 
       const revoke = Effect.fn("Devices.revoke")(function* (id: string) {
-        const stored = yield* Ref.get(state);
-        const device = stored.devices.find((each) => each.id === id);
+        // Found and taken out in one step, so a pairing meanwhile isn't lost
+        const device = yield* Ref.modify(state, (stored) => [
+          stored.devices.find((each) => each.id === id),
+          { devices: stored.devices.filter((each) => each.id !== id) },
+        ]);
 
         if (device === undefined) {
           return yield* new UnknownDevice({
             message: `No paired device has the id ${id}`,
           });
         }
-
-        yield* Ref.set(state, {
-          devices: stored.devices.filter((each) => each.id !== id),
-        });
 
         yield* save;
         yield* Effect.logInfo(`Unpaired ${device.name} (${device.kind})`);

@@ -30,6 +30,7 @@ import { HttpRouter, HttpServerResponse } from "effect/http";
 import * as webPush from "web-push";
 import { Devices } from "./Devices.ts";
 import { stateFolder } from "./Folders.ts";
+import { saver } from "./StateFile.ts";
 
 /** A subscription, with the paired device that made it, where one did. */
 const Kept = Schema.Struct({
@@ -111,13 +112,7 @@ export class Push extends Context.Service<
         })),
       );
 
-      const save = Effect.gen(function* () {
-        yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
-
-        yield* fs.writeFileString(file, JSON.stringify(yield* Ref.get(state)), {
-          mode: 0o600,
-        });
-      }).pipe(
+      const save = (yield* saver(file, Ref.get(state))).pipe(
         Effect.catch((error) =>
           Effect.logWarning(
             `Couldn't save the push subscriptions: ${error.message}`,
