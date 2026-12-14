@@ -33,6 +33,9 @@ export const lookEvery = 400;
 /** How long nobody's been close, in ms, for a visit to have ended. */
 export const visitEnds = 4_000;
 
+/** How far down the picture a box's bottom reaches, at least, to touch its bottom edge. */
+const bottomEdge = 0.98;
+
 /**
  * Whether a person's cut off by the bottom of the picture, such as walking
  * out under a camera above the door: shorter there than they've been, so
@@ -40,15 +43,17 @@ export const visitEnds = 4_000;
  * empty-handed.
  */
 export const cutOff = ([, top, , bottom]: Box, tallest: number) =>
-  bottom >= 0.98 && bottom - top < tallest * 0.8;
+  bottom >= bottomEdge && bottom - top < tallest * 0.8;
 
 /**
  * Whether someone went out of sight close by, from their last box, such as
  * in through the door, rather than walking away: someone who walks off down
- * the drive gets smaller first.
+ * the drive gets smaller first. Someone going in under a camera above the
+ * door shrinks too, but out of the bottom of the picture, as two people
+ * carrying shopping in from the car did.
  */
 export const wentInClose = ([, top, , bottom]: Box) =>
-  bottom - top >= closeEnough;
+  bottom - top >= closeEnough || bottom >= bottomEdge;
 
 /** How sure the third surest look is, at least, that they carried something. */
 const carried = 0.7;

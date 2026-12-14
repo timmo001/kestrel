@@ -1,6 +1,14 @@
 /** Checks the parcel rule against the trial's visits: what was handed over, and what went back. */
 import { expect, test } from "bun:test";
-import { delivered } from "./Parcels.ts";
+import { delivered, wentInClose } from "./Parcels.ts";
+
+test("someone who goes in under the camera didn't walk away", () => {
+  // Last boxes of two people carrying shopping in, out of the bottom of the picture
+  expect(wentInClose([0, 0.73, 0.36, 1])).toBe(true);
+  expect(wentInClose([0.02, 0.66, 0.4, 1])).toBe(true);
+  // The postie walking off up the drive after a delivery
+  expect(wentInClose([0.34, 0.08, 0.38, 0.19])).toBe(false);
+});
 
 test("a packet handed over at the door is a parcel", () => {
   // The postie: small packet hidden walking up, held out at the door, then gone
