@@ -1,9 +1,10 @@
-A fix for servers whose recordings folder is on btrfs, which could run the disk out of room for metadata even with free space showing.
+A fix for false parcel alerts when someone carries shopping in from a car.
 
-## Recordings
+## Detection
 
-- On btrfs, clearing out recordings now also keeps 8 GiB of the disk unallocated, read from `/sys/fs/btrfs`, on top of the 5% free floor. Statfs counts room inside chunks already given to data, so a disk kept 95% full could have every chunk allocated, leaving metadata unable to grow and writes failing with no space left. The usage report's `allowed` reflects the new limit. Other filesystems, or a btrfs that can't be read, behave as before.
+- Someone who leaves out of the bottom of the picture now counts as going indoors, not walking away, so they no longer leave a parcel behind. With a camera above the door, a person walking in underneath it drops out of the bottom of the picture and shrinks as they go. Before, that looked the same as walking off down the drive, so bags carried in from the boot were reported as a parcel. A courier who walks away up the drive is still reported.
 
 ## Updates
 
-- Updated Groundwork to 0.65.5.
+- Updated Groundwork to 0.65.6.
+- Updated yt-dlp to 2026.12.12.
