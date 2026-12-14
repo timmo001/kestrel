@@ -194,101 +194,101 @@ url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_win32.
 url_api = "https://api.github.com/repos/AlexxIT/go2rtc/releases/assets/809784068"
 
 [[tools."github:yt-dlp/yt-dlp"]]
-version = "2026.12.06"
+version = "2026.12.12"
 backend = "github:yt-dlp/yt-dlp"
-specifiers = ["2026.12.06"]
+specifiers = ["2026.12.12"]
 
 [tools."github:yt-dlp/yt-dlp".options]
 asset_pattern = "yt-dlp_linux_aarch64.zip"
 
 [tools."github:yt-dlp/yt-dlp"."platforms.linux-arm64"]
-checksum = "sha256:8e6009b3e511786531c1a34d33f8d6e0b77ac2821a2d345a5052010e6de1d71b"
-url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_linux_aarch64.zip"
-url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/838934529"
+checksum = "sha256:e8d0d7891d24b558aa8d99bcd159b0bc9673c07c85c3fb3ba492df8ebae08d16"
+url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux_aarch64.zip"
+url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872332828"
 provenance = "github-attestations"
 
 [tools."github:yt-dlp/yt-dlp"."platforms.linux-arm64-musl"]
-checksum = "sha256:8e6009b3e511786531c1a34d33f8d6e0b77ac2821a2d345a5052010e6de1d71b"
-url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_linux_aarch64.zip"
-url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/838934529"
+checksum = "sha256:e8d0d7891d24b558aa8d99bcd159b0bc9673c07c85c3fb3ba492df8ebae08d16"
+url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux_aarch64.zip"
+url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872332828"
 provenance = "github-attestations"
 
 [[tools."github:yt-dlp/yt-dlp"]]
-version = "2026.12.06"
+version = "2026.12.12"
 backend = "github:yt-dlp/yt-dlp"
-specifiers = ["2026.12.06"]
+specifiers = ["2026.12.12"]
 
 [tools."github:yt-dlp/yt-dlp".options]
 asset_pattern = "yt-dlp_linux.zip"
 
 [tools."github:yt-dlp/yt-dlp"."platforms.linux-x64"]
-checksum = "sha256:a8ecb0d968723bfadfe7df1f68153ac9e95f61beec5382b0f5059081b66969f3"
-url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_linux.zip"
-url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/838934474"
+checksum = "sha256:37490532c844b62736f0625b355ef7af7f9006ffc7a7fcb51a4a0edd07294367"
+url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux.zip"
+url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872332806"
 provenance = "github-attestations"
 
 [tools."github:yt-dlp/yt-dlp"."platforms.linux-x64-baseline"]
-checksum = "sha256:a8ecb0d968723bfadfe7df1f68153ac9e95f61beec5382b0f5059081b66969f3"
-url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_linux.zip"
-url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/838934474"
+checksum = "sha256:37490532c844b62736f0625b355ef7af7f9006ffc7a7fcb51a4a0edd07294367"
+url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux.zip"
+url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872332806"
 provenance = "github-attestations"
 
 [tools."github:yt-dlp/yt-dlp"."platforms.linux-x64-musl"]
-checksum = "sha256:a8ecb0d968723bfadfe7df1f68153ac9e95f61beec5382b0f5059081b66969f3"
-url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_linux.zip"
-url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/838934474"
+checksum = "sha256:37490532c844b62736f0625b355ef7af7f9006ffc7a7fcb51a4a0edd07294367"
+url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux.zip"
+url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872332806"
 provenance = "github-attestations"
 
 [tools."github:yt-dlp/yt-dlp"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:a8ecb0d968723bfadfe7df1f68153ac9e95f61beec5382b0f5059081b66969f3"
-url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_linux.zip"
-url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/838934474"
+checksum = "sha256:37490532c844b62736f0625b355ef7af7f9006ffc7a7fcb51a4a0edd07294367"
+url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux.zip"
+url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872332806"
 provenance = "github-attestations"
 
 [[tools."github:yt-dlp/yt-dlp"]]
-version = "2026.12.06"
+version = "2026.12.12"
 backend = "github:yt-dlp/yt-dlp"
-specifiers = ["2026.12.06"]
+specifiers = ["2026.12.12"]
 
 [tools."github:yt-dlp/yt-dlp".options]
 asset_pattern = "yt-dlp_macos.zip"
 
 [tools."github:yt-dlp/yt-dlp"."platforms.macos-arm64"]
-checksum = "sha256:c3cbf6c48e3bfcee55a645b4d801b3840641ba49e1223afc2c2db42e7d91f58a"
-url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_macos.zip"
-url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/838934603"
+checksum = "sha256:29148ce37b511c90c7df1972b0c42746b20eef22dfc307224a1364ca3b5e1991"
+url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos.zip"
+url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872332917"
 provenance = "github-attestations"
 
 [tools."github:yt-dlp/yt-dlp"."platforms.macos-x64"]
-checksum = "sha256:c3cbf6c48e3bfcee55a645b4d801b3840641ba49e1223afc2c2db42e7d91f58a"
-url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_macos.zip"
-url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/838934603"
+checksum = "sha256:29148ce37b511c90c7df1972b0c42746b20eef22dfc307224a1364ca3b5e1991"
+url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos.zip"
+url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872332917"
 provenance = "github-attestations"
 
 [tools."github:yt-dlp/yt-dlp"."platforms.macos-x64-baseline"]
-checksum = "sha256:c3cbf6c48e3bfcee55a645b4d801b3840641ba49e1223afc2c2db42e7d91f58a"
-url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_macos.zip"
-url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/838934603"
+checksum = "sha256:29148ce37b511c90c7df1972b0c42746b20eef22dfc307224a1364ca3b5e1991"
+url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos.zip"
+url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872332917"
 provenance = "github-attestations"
 
 [[tools."github:yt-dlp/yt-dlp"]]
-version = "2026.12.06"
+version = "2026.12.12"
 backend = "github:yt-dlp/yt-dlp"
-specifiers = ["2026.12.06"]
+specifiers = ["2026.12.12"]
 
 [tools."github:yt-dlp/yt-dlp".options]
 asset_pattern = "yt-dlp_win.zip"
 
 [tools."github:yt-dlp/yt-dlp"."platforms.windows-x64"]
-checksum = "sha256:f5b1b60670e58b85079603c2c86e4a55ca71f50247061322ed7eec193dd65ea5"
-url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_win.zip"
-url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/838934721"
+checksum = "sha256:838224680e56894d2873fad6441c29a6f52641d96f7ecfd03dd3c799be53a9d7"
+url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_win.zip"
+url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872333024"
 provenance = "github-attestations"
 
 [tools."github:yt-dlp/yt-dlp"."platforms.windows-x64-baseline"]
-checksum = "sha256:f5b1b60670e58b85079603c2c86e4a55ca71f50247061322ed7eec193dd65ea5"
-url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_win.zip"
-url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/838934721"
+checksum = "sha256:838224680e56894d2873fad6441c29a6f52641d96f7ecfd03dd3c799be53a9d7"
+url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_win.zip"
+url_api = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872333024"
 provenance = "github-attestations"
 
 [[tools.node]]
