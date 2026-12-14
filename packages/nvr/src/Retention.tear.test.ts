@@ -32,7 +32,8 @@ propTest(
     gen.int({ min: 0, max: 100 }),
     gen.int({ min: 0, max: 1000 }),
     gen.int({ min: 0, max: 1000 }),
-    (total, share, freeRaw, usedRaw) => {
+    gen.int({ min: 0, max: 1000 }),
+    (total, share, freeRaw, usedRaw, spareRaw) => {
       const free = Math.min(freeRaw, total);
       const used = Math.min(usedRaw, total - free);
       const result = budget({ diskShare: share }, { total, free }, used);
@@ -44,6 +45,16 @@ propTest(
       const leftFree = free + used - result;
 
       expect(leftFree >= total * 0.05 - 1e-9 || result === 0).toBe(true);
+
+      // On btrfs, what's written on top of today's files never passes the spare room
+      const spare = budget(
+        { diskShare: share },
+        { total, free, spare: spareRaw },
+        used,
+      );
+
+      expect(spare).toBeLessThanOrEqual(result);
+      expect(spare <= used + spareRaw || spare === 0).toBe(true);
     },
   ),
 );

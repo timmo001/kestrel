@@ -414,7 +414,9 @@ from sources alike:
 Past the share, whatever is furthest through its own hours goes first: a
 clip a week into its 30 days goes before continuous footage an hour into
 its 7, and footage 4 days into its 7 goes before that clip. 5% of the disk
-is always left free. Copying from sources follows the same order, so it
+is always left free, and on btrfs, where free space can hide that every
+chunk is allocated and metadata can't grow, 8 GiB of it is also kept
+unallocated, which is read from `/sys/fs/btrfs`. Copying from sources follows the same order, so it
 never copies an old clip only to clear out newer footage for it. A file
 written to in the last two minutes is left alone. Only folders with the
 server's marker are touched, so a shared folder is safe.

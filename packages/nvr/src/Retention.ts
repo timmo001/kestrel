@@ -2,7 +2,7 @@
  * Clearing out old recordings. Footage recorded all the time and clips,
  * recorded for a reason such as motion, are kept for their own number of
  * hours, and the whole folder may use only a share of its disk, always
- * leaving some of the disk free. Past that, what's furthest through its
+ * leaving some of the disk free (and, on btrfs, some unallocated). Past that, what's furthest through its
  * own hours goes first, so last week's clips go before this morning's
  * continuous footage. Only folders with the recordings
  * marker are touched, so a shared folder is safe, and a file written to in
@@ -12,6 +12,7 @@
  */
 // oxlint-disable-next-line timmo-effect/prefer-platform-services -- Effect's FileSystem can't read a disk's size or free space
 import { statfs } from "node:fs/promises";
+import { spare } from "./Btrfs.ts";
 import { Clock, Data, Effect, FileSystem, Option, Path } from "effect";
 import {
   dayPattern,
@@ -50,26 +51,36 @@ export class DiskError extends Data.TaggedError("DiskError")<{
 export interface Disk {
   readonly total: number;
   readonly free: number;
+  /**
+   * On btrfs, how much can be written before its unallocated space falls
+   * too low for metadata to grow, which `free` doesn't show.
+   */
+  readonly spare?: number | undefined;
 }
 
 /** The disk a folder is on. */
 export const disk = (folder: string) =>
   Effect.tryPromise({
-    try: () => statfs(folder),
+    try: async () => ({
+      stats: await statfs(folder),
+      spare: await spare(folder),
+    }),
     catch: (cause) =>
       new DiskError({
         message: cause instanceof Error ? cause.message : String(cause),
       }),
   }).pipe(
-    Effect.map((stats): Disk => ({
+    Effect.map(({ stats, spare }): Disk => ({
       total: stats.blocks * stats.bsize,
       free: stats.bavail * stats.bsize,
+      spare,
     })),
   );
 
 /**
  * How many bytes recordings may use in all, when they use `used` now: the
- * share of the disk, or less where that would leave too little of it free.
+ * share of the disk, or less where that would leave too little of it free,
+ * or on btrfs too little of it unallocated.
  */
 export const budget = (
   options: Pick<RetentionOptions, "diskShare">,
@@ -80,7 +91,11 @@ export const budget = (
     0,
     Math.min(
       (space.total * options.diskShare) / 100,
-      used + space.free - space.total * freeFloor,
+      used +
+        Math.min(
+          space.free - space.total * freeFloor,
+          space.spare ?? Number.POSITIVE_INFINITY,
+        ),
     ),
   );
 
@@ -204,7 +219,12 @@ export const prune = Effect.fnUntraced(function* (options: RetentionOptions) {
     used -
     budget(
       options,
-      { total: space.total, free: space.free + sum(expired) },
+      {
+        total: space.total,
+        free: space.free + sum(expired),
+        spare:
+          space.spare === undefined ? undefined : space.spare + sum(expired),
+      },
       used,
     );
 

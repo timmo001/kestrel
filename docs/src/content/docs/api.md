@@ -346,7 +346,8 @@ the `disk` the recordings folder is on, and the last hour's readings in
 memory or the disks (0 off Linux), and `kestrelMemory` and `kestrelCpu`,
 what the server, go2rtc and ffmpeg use together. Memory is in bytes and
 CPU a percentage of one core. The disk has its `folder`, `total` and
-`free`, what `recordings` take, what they're `allowed`, the `diskShare`
+`free`, what `recordings` take, what they're `allowed` (the `diskShare`, less
+what the free floor, and on btrfs the unallocated reserve, rule out), the `diskShare`
 from Settings, and each camera's `files` and `bytes`.
 
 `/api/activity/log` is the activity log, newest first: each job's errors
