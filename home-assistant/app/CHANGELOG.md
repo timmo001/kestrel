@@ -1,16 +1,9 @@
-Fewer repeat alerts about the server, and paired devices and phones' push subscriptions saved safely.
+A fix for servers whose recordings folder is on btrfs, which could run the disk out of room for metadata even with free space showing.
 
-## Alerts
+## Recordings
 
-- A source that's down now alerts once until it's back, however its error reads as it tries again. Before, each new wording, such as "refused" then "timed out", alerted the phone again.
-- Each source's problem has its own notification, so two sources down at once both show, and one coming back clears its own rather than waiting for the other.
+- On btrfs, clearing out recordings now also keeps 8 GiB of the disk unallocated, read from `/sys/fs/btrfs`, on top of the 5% free floor. Statfs counts room inside chunks already given to data, so a disk kept 95% full could have every chunk allocated, leaving metadata unable to grow and writes failing with no space left. The usage report's `allowed` reflects the new limit. Other filesystems, or a btrfs that can't be read, behave as before.
 
-## Server
+## Updates
 
-- Paired devices, push subscriptions, alert rules and cameras' upload logins are saved one at a time, written beside the file and moved into place. Two devices pairing at once could leave one out of the file, so it was gone after a restart, and a save cut off by a crash or power cut could leave a broken file. A broken push file meant new push keys, so every phone stopped getting alerts until it subscribed again.
-- Unpairing a device while another pairs no longer loses the new one, and a pairing code can only ever be used once, even by two devices at the same moment.
-- A camera asking for its upload login twice at once gets the same one both times.
-
-## Development
-
-- More tear checks: MP4 writing and reading, mixed-stream repair, MPEG-TS, Raysharp messages and recorded video, Raysharp download stretches, Reolink clip names, RTSP, copying recordings from sources, pairing, and server problem alerts. `mise run test:tear` runs each model 50 times.
+- Updated Groundwork to 0.65.5.
