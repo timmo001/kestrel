@@ -1,10 +1,11 @@
-A fix for false parcel alerts when someone carries shopping in from a car.
+Smaller overlay text on Live and Recordings, with Live camera labels hidden by default and a button in the control bar to toggle them all.
 
-## Detection
+## Web
 
-- Someone who leaves out of the bottom of the picture now counts as going indoors, not walking away, so they no longer leave a parcel behind. With a camera above the door, a person walking in underneath it drops out of the bottom of the picture and shrinks as they go. Before, that looked the same as walking off down the drive, so bags carried in from the boot were reported as a parcel. A courier who walks away up the drive is still reported.
+- Reduced the overlay font size for captions, repaired recording notes, secondary lens labels and camera error messages across Live and Recordings, following the theme's type scale.
+- Camera labels on Live are now hidden by default, clearing the tiles rather than leaving an icon on each corner.
+- Added a Camera labels toggle button to Live's control bar (also available via `D` or tapping a shown label) to show or hide every camera's label at once.
 
 ## Updates
 
-- Updated Groundwork to 0.65.6.
-- Updated yt-dlp to 2026.12.12.
+- Updated Groundwork to 0.71.0.
