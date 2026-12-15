@@ -556,6 +556,7 @@ gw-table gw-sheet {
   padding: var(--gw-space-4);
   background: rgb(0 0 0 / 55%);
   color: rgb(255 255 255 / 85%);
+  font-size: var(--gw-font-size-s);
   text-align: center;
   pointer-events: none;
 }
@@ -578,12 +579,12 @@ gw-table gw-sheet {
   inline-size: fit-content;
   max-inline-size: calc(100% - 2 * var(--gw-space-2));
   margin: 0 auto;
-  padding: var(--gw-space-1) var(--gw-space-2);
+  padding: var(--gw-space-0-5) var(--gw-space-2);
   overflow: hidden;
   border-radius: var(--gw-radius-sm, 4px);
   background: rgb(0 0 0 / 55%);
   color: #fff;
-  font-size: 0.875rem;
+  font-size: var(--gw-font-size-xs);
   text-align: center;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -619,8 +620,8 @@ gw-table gw-sheet {
   inset-inline-end: var(--gw-space-2);
   max-inline-size: calc(100% - 2 * var(--gw-space-2));
   margin: 0;
-  /* The same size as the fields and controls around the player */
-  font-size: 1rem;
+  /* Quiet over the picture, following the theme's type scale */
+  font-size: var(--gw-font-size-xs);
   pointer-events: none;
   transition:
     opacity var(--gw-motion-normal, 200ms) var(--gw-motion-easing, ease),
@@ -632,13 +633,13 @@ gw-table gw-sheet {
   inset-inline-end: auto;
 }
 
-/* A press on it hides it down to its icon, in the same place, and back */
+/* A press on it hides it (to its icon on Recordings, or away on Live) */
 .caption-button {
   position: relative;
   display: block;
   max-inline-size: 100%;
   margin: 0;
-  padding: var(--gw-space-1) var(--gw-space-2);
+  padding: var(--gw-space-0-5) var(--gw-space-2);
   border: none;
   border-radius: var(--gw-radius-sm, 4px);
   background: rgb(0 0 0 / 55%);
@@ -695,26 +696,37 @@ gw-table gw-sheet {
   fill: currentColor;
 }
 
-[data-captions-hidden] .caption-text {
+/* On Live, the control bar's button brings the labels back, so hidden
+   labels clear the tiles altogether instead of leaving an icon on each */
+.live-stage[data-captions-hidden] .live-tile figcaption {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.live-stage[data-captions-hidden] .live-tile .caption-button {
+  pointer-events: none;
+}
+
+/* On Recordings, hiding the caption leaves its icon in place to bring it
+   back, fading with the controls while they're over the picture */
+.player-stage[data-captions-hidden] .caption-text {
   display: none;
 }
 
-[data-captions-hidden] .caption-icon {
+.player-stage[data-captions-hidden] .caption-icon {
   display: block;
 }
 
-[data-captions-hidden] .caption-button {
+.player-stage[data-captions-hidden] .caption-button {
   padding: var(--gw-space-1);
   opacity: 0.7;
 }
 
-[data-captions-hidden] .caption-button:is(:hover, :focus-visible) {
+.player-stage[data-captions-hidden] .caption-button:is(:hover, :focus-visible) {
   opacity: 1;
 }
 
-/* Hidden, its icon goes with the controls while they're over the picture */
-[data-captions-hidden][data-controls-hidden]
-  :is(.live-tile figcaption, .player-caption) {
+.player-stage[data-captions-hidden][data-controls-hidden] .player-caption {
   visibility: hidden;
   opacity: 0;
 }
@@ -726,7 +738,7 @@ gw-table gw-sheet {
     inset-block-start: var(--gw-space-1);
     inset-inline-end: var(--gw-space-1);
     max-inline-size: calc(100% - 2 * var(--gw-space-1));
-    font-size: 0.75rem;
+    font-size: var(--gw-font-size-2xs);
   }
 
   .live-tile .caption-button {
@@ -787,7 +799,7 @@ gw-table gw-sheet {
   border-start-end-radius: var(--gw-radius-sm, 4px);
   background: rgb(0 0 0 / 55%);
   color: #fff;
-  font-size: 0.75rem;
+  font-size: var(--gw-font-size-2xs);
   pointer-events: none;
   content: attr(data-name);
 }
@@ -1474,6 +1486,11 @@ gw-table gw-sheet {
 /* Picture settings, where a camera has them, beside the sound */
 .player-controls:is(:state(compact), [data-over]:state(split)) .live-picture {
   grid-area: 1 / 2;
+}
+
+/* Camera labels toggle, opposite Picture settings and beside full screen */
+.player-controls:is(:state(compact), [data-over]:state(split)) .live-captions {
+  grid-area: 1 / 6;
 }
 
 .player-controls:is(:state(compact), [data-over]:state(split)) .live-fullscreen,

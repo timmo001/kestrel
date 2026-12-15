@@ -3,7 +3,8 @@
  * Recordings plays. It sits in the black space around the picture where it
  * fits there, above it, beside it a part per line, or below it, and over the
  * picture's corner only where the picture fills the space. A press on it
- * hides it down to an icon in its place, and a press on that brings it back.
+ * hides it: down to an icon in its place on Recordings, or off the tiles on
+ * Live until toggled back from the control bar or by key.
  */
 import { phSubtitles } from "./icons.ts";
 import { element } from "./shared.ts";

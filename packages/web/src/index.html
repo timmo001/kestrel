@@ -187,6 +187,13 @@
                 label="Picture settings"
                 hidden
               ></gw-button>
+              <!-- Camera labels over the tiles, hidden by default -->
+              <gw-button
+                slot="end"
+                class="live-captions"
+                label="Camera labels"
+                toggle
+              ></gw-button>
               <!-- Seldom used, so in the More menu when the bar is tight -->
               <gw-button
                 slot="end"
@@ -230,7 +237,7 @@
                     <dt>Double tap</dt>
                     <dd>The camera alone, and back</dd>
                     <dt>Tap a camera's name</dt>
-                    <dd>Hide the names to their buttons, and back</dd>
+                    <dd>Hide every camera's label</dd>
                     <dt>Three fingers up or down</dt>
                     <dd>Open or close this help</dd>
                   </dl>
@@ -934,7 +941,7 @@
         <dt><kbd>F</kbd></dt>
         <dd>Full screen</dd>
         <dt><kbd>D</kbd></dt>
-        <dd>Hide the captions to their buttons, and back</dd>
+        <dd>Show or hide the captions</dd>
         <dt><kbd>?</kbd></dt>
         <dd>This help</dd>
       </dl>

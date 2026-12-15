@@ -52,6 +52,7 @@ import {
   phPlay,
   phQuestionMark,
   phSlidersHorizontal,
+  phSubtitles,
 } from "./icons.ts";
 import {
   on,
@@ -307,8 +308,8 @@ const kept = () => {
     lenses: Option.getOrElse(decodeKeptLenses(values?.["lenses"]), () => ({})),
     /** Each camera's sound, for a camera with a microphone. */
     sounds: Option.getOrElse(decodeKeptSounds(values?.["sounds"]), () => ({})),
-    /** Whether the cameras' names show over them, or only their buttons. */
-    captions: values?.["captions"] !== false,
+    /** Whether the cameras' labels show over them; hidden by default. */
+    captions: values?.["captions"] === true,
   };
 };
 
@@ -384,6 +385,7 @@ export const livePage = (): LivePage => {
   const zoomInButton = find("gw-button", "live-zoom-in");
   const fitToggle = find("gw-segmented", "live-fit");
   const captureButton = find("gw-button", "live-capture");
+  const captionsButton = find("gw-button", "live-captions");
   const pipButton = find("gw-button", "live-pip");
   const pictureButton = find("gw-button", "live-picture");
   const soundDivider = find("gw-divider", "live-sound-divider");
@@ -426,19 +428,26 @@ export const livePage = (): LivePage => {
   /** Where to go back to from one camera alone, by Enter or a double click. */
   let solo: { readonly layout: Layout; readonly page: number } | undefined;
 
-  /** Whether the cameras' names show over them, or only their buttons; kept in this browser. */
+  /** Whether the cameras' labels show over them; kept in this browser. */
   let captionsShown = saved.captions;
 
   /** Set below: puts each camera's name clear of its picture, once a frame. */
   let placeCaptions: () => void = () => undefined;
 
-  /** Shows the cameras' names, or hides them down to their buttons, and back. */
-  const toggleCaptions = () => {
-    captionsShown = !captionsShown;
-    remember({ captions: captionsShown });
-
+  /** Applies the current label visibility to the stage and toolbar button. */
+  const syncCaptions = () => {
     if (stage !== null) showCaptions(stage, captionsShown);
 
+    if (captionsButton !== null) captionsButton.pressed = captionsShown;
+  };
+
+  /** Shows every camera's label, or hides them all. */
+  const toggleCaptions = () => {
+    if (streams.length === 0) return;
+
+    captionsShown = !captionsShown;
+    remember({ captions: captionsShown });
+    syncCaptions();
     placeCaptions();
   };
 
@@ -773,11 +782,13 @@ export const livePage = (): LivePage => {
   setIcon(captureButton, phCamera, "Save a still (S)");
   setIcon(pipButton, phPictureInPicture, "Picture in picture (I)");
   setIcon(pictureButton, phSlidersHorizontal, "Picture settings (P)");
+  setIcon(captionsButton, phSubtitles, "Camera labels (D)");
   setIcon(helpButton, phQuestionMark, "Help (?)");
   zoomOutButton?.setAttribute("aria-keyshortcuts", "-");
   zoomFitButton?.setAttribute("aria-keyshortcuts", "0");
   zoomInButton?.setAttribute("aria-keyshortcuts", "+");
   captureButton?.setAttribute("aria-keyshortcuts", "s");
+  captionsButton?.setAttribute("aria-keyshortcuts", captionKey);
   pipButton?.setAttribute("aria-keyshortcuts", "i");
   pipButton?.toggleAttribute("toggle", true);
   pictureButton?.setAttribute("aria-keyshortcuts", "p");
@@ -1025,6 +1036,8 @@ export const livePage = (): LivePage => {
     );
 
     if (playButton !== null) playButton.disabled = streams.length === 0;
+
+    if (captionsButton !== null) captionsButton.disabled = streams.length === 0;
 
     if (captureButton !== null) captureButton.disabled = tiles.length === 0;
 
@@ -1384,7 +1397,7 @@ export const livePage = (): LivePage => {
           figure.append(picture);
         }
 
-        // Its name, in a button that hides every camera's down to an icon
+        // Its name, in a button that hides every camera's label
         const caption = element("figcaption");
         const name = captionButton(toggleCaptions);
         const sights = element("div");
@@ -1472,9 +1485,7 @@ export const livePage = (): LivePage => {
     showTileProblems();
     showPicked();
     showControls();
-
-    if (stage !== null) showCaptions(stage, captionsShown);
-
+    syncCaptions();
     placeCaptions();
   };
 
@@ -1844,6 +1855,7 @@ export const livePage = (): LivePage => {
   }
 
   playButton?.addEventListener("click", togglePause);
+  captionsButton?.addEventListener("click", toggleCaptions);
   captureButton?.addEventListener("click", capture);
   pipButton?.addEventListener("click", togglePip);
 
@@ -2113,6 +2125,7 @@ export const livePage = (): LivePage => {
     "sound",
     "zoom",
     "picture",
+    "caption",
     "capture",
     "pip",
     "help",
@@ -2129,10 +2142,18 @@ export const livePage = (): LivePage => {
       [
         zoomDivider,
         has("zoom") &&
-          (["picture", "capture", "pip", "help", "fullscreen"] as const).some(
-            (part) => has(part),
-          ),
+          (
+            [
+              "picture",
+              "caption",
+              "capture",
+              "pip",
+              "help",
+              "fullscreen",
+            ] as const
+          ).some((part) => has(part)),
       ],
+      [captionsButton, has("caption")],
       [captureButton, has("capture")],
       [helpButton, has("help")],
       [fullscreenButton, has("fullscreen")],
@@ -2160,6 +2181,7 @@ export const livePage = (): LivePage => {
 
   placeholders();
   showControls();
+  syncCaptions();
 
   return {
     open: (options) => {
