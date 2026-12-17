@@ -106,7 +106,7 @@ dependencies {
   // pages in the app, at the shell's version
   implementation("androidx.webkit:webkit:1.18.0")
   // Notifications for the app's own push service, at the shell's version
-  implementation("androidx.core:core:1.19.1")
+  implementation("androidx.core:core:1.20.0")
   // The shell's push service, which the app's own extends, at the shell's
   // version
   implementation("org.unifiedpush.android:connector:3.3.6")
