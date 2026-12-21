@@ -165,6 +165,9 @@ const defaultTimeout = Duration.seconds(20);
 const defaultIdle = Duration.seconds(3);
 const defaultLiveIdle = Duration.seconds(10);
 
+/** How long a message sent while cleaning up may take to write. */
+const goodbyeTimeout = Duration.seconds(2);
+
 /** How many of a replay's messages wait to be read before the connection is left unread. */
 const replayBacklog = 32;
 
@@ -290,6 +293,18 @@ export const open = Effect.fnUntraced(function* (
 
   const send = (frame: Uint8Array) =>
     Effect.suspend(() => write(frame)).pipe(Effect.mapError(closedBy));
+
+  /**
+   * Sends a message as something is cleaned up, only while the connection is
+   * open. Writing to a socket the device has closed can wait forever, and
+   * cleanup can't be interrupted, so it gets a short time of its own.
+   */
+  const sendGoodbye = (sending: Effect.Effect<void, SessionError>) =>
+    Effect.suspend(() =>
+      isOpen
+        ? sending.pipe(Effect.timeout(goodbyeTimeout), Effect.ignore)
+        : Effect.void,
+    );
 
   /** XML to send: scrambled until login, encrypted after it. */
   const sealed = (xml: string, channel: number) => {
@@ -437,15 +452,17 @@ export const open = Effect.fnUntraced(function* (
   const info = xmlOf(login);
 
   yield* Effect.addFinalizer(() =>
-    send(
-      encodeFrame({
-        cmd: Command.logout,
-        channel: deviceChannel,
-        message: 0,
-        messageClass: MessageClass.modern,
-        payload: sealed(logoutXml, deviceChannel),
-      }),
-    ).pipe(Effect.ignore),
+    sendGoodbye(
+      send(
+        encodeFrame({
+          cmd: Command.logout,
+          channel: deviceChannel,
+          message: 0,
+          messageClass: MessageClass.modern,
+          payload: sealed(logoutXml, deviceChannel),
+        }),
+      ),
+    ),
   );
 
   /** A media message's bytes, the first `encryptLen` of them decrypted where it says so. */
@@ -605,7 +622,7 @@ export const open = Effect.fnUntraced(function* (
 
           if (queue !== undefined) yield* Queue.shutdown(queue);
 
-          if (isOpen) yield* ask(Command.liveStop, false).pipe(Effect.ignore);
+          yield* sendGoodbye(ask(Command.liveStop, false));
         }),
       ),
     );
