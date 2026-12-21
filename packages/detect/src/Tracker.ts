@@ -7,9 +7,9 @@
  * someone walks in front of it. It ends once it's been missing for a
  * while, once it's sat still for a while or lasted its longest, such as a
  * car that's arrived and parked, or when the camera stops looking. Where
- * things sat still is remembered, so a parked car the model loses for a
- * moment, or sees again the next time the camera looks, or one that's
- * ended, is measured from where it was, not started afresh.
+ * things sat still is remembered for a while, so a parked car the model
+ * loses for a moment, or sees again the next time the camera looks, or one
+ * that's ended, is measured from where it was, not started afresh.
  *
  * @module
  */
@@ -102,6 +102,20 @@ const insideAt = 0.7;
 /** How many places where things sat still each camera remembers. */
 const stillKept = 50;
 
+/**
+ * How long a place is remembered after something was last seen sitting
+ * there, in milliseconds. The camera only looks when something moves, so
+ * this has to outlast a quiet night with a car parked outside.
+ */
+const stillFor = 12 * 60 * 60 * 1000;
+
+/**
+ * The largest share of the picture remembered as a place. Nothing arriving
+ * inside a place moves out of it, so a huge one would hide every arrival.
+ * A car close up on a drive fills about a third.
+ */
+const stillLargest = 0.4;
+
 const area = (box: Box) =>
   Math.max(0, box[2] - box[0]) * Math.max(0, box[3] - box[1]);
 
@@ -146,19 +160,25 @@ const movedFrom = (was: Box, box: Box) => {
   return 1 - inside(box, around) > outsideBy;
 };
 
-/** A tracker for one camera, numbering tracks from `nextId`. */
-export const tracker = (nextId: () => number) => {
+/** A tracker for one camera, numbering tracks from `nextId`, with `now` in milliseconds. */
+export const tracker = (nextId: () => number, now: () => number = Date.now) => {
   let tracks: Array<Track> = [];
 
-  /** Where things sat still, newest last. */
-  let still: Array<{ readonly label: Label; readonly box: Box }> = [];
+  /** Where things sat still, newest last, and when each was last seen there. */
+  let still: Array<{
+    readonly label: Label;
+    readonly box: Box;
+    readonly at: number;
+  }> = [];
 
   const remember = (label: Label, box: Box) => {
+    if (area(box) > stillLargest) return;
+
     still = [
       ...still.filter(
         (each) => each.label !== label || iou(each.box, box) < stillAt,
       ),
-      { label, box },
+      { label, box, at: now() },
     ].slice(-stillKept);
   };
 
@@ -202,6 +222,9 @@ export const tracker = (nextId: () => number) => {
     update: (found: ReadonlyArray<Found>): Array<TrackChange> => {
       const changes: Array<TrackChange> = [];
       const matched = new Set<Track>();
+      const since = now() - stillFor;
+
+      still = still.filter((each) => each.at > since);
 
       // The surest finds pick first
       for (const each of found.toSorted((a, b) => b.score - a.score)) {
@@ -291,8 +314,9 @@ export const tracker = (nextId: () => number) => {
         } else if (track.started) {
           changes.push(ended(track));
         } else {
-          // Missed for a moment, as a parked car can be
-          remember(track.label, union(track.first, track.box));
+          // Missed for a moment, as a parked car can be. Only what was
+          // seen: keeping where it was taken out to would grow the place
+          remember(track.label, track.box);
         }
       }
 
@@ -312,12 +336,7 @@ export const tracker = (nextId: () => number) => {
     clear: (): Array<TrackChange> => {
       const changes = tracks.filter((track) => track.started).map(ended);
 
-      for (const track of tracks) {
-        remember(
-          track.label,
-          track.started ? track.box : union(track.first, track.box),
-        );
-      }
+      for (const track of tracks) remember(track.label, track.box);
 
       tracks = [];
 

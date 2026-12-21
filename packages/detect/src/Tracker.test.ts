@@ -112,6 +112,65 @@ test("a parked car isn't new when the model finds only a sliver of it", () => {
   expect(changes).toEqual([]);
 });
 
+test("short finds round a parked car don't grow its place over the drive", () => {
+  const tracks = numbered();
+
+  // Each seen for one picture: the car, then finds that are mostly inside
+  // the last one and reach a little further
+  const glimpses = Array.from({ length: 11 }, (_, at): Box => {
+    const left = 0.1 + at * 0.05;
+
+    return [left, 0.5, left + 0.2, 0.7];
+  });
+
+  expect(
+    glimpses
+      .flatMap((box) => [[car(box)], [], [], []])
+      .flatMap((found) => tracks.update(found)),
+  ).toEqual([]);
+
+  // Another car then drives across where they were
+  const changes = [0.1, 0.2, 0.3, 0.4, 0.5].flatMap((left) =>
+    tracks.update([car([left, 0.5, left + 0.2, 0.7])]),
+  );
+
+  expect(changes.map((change) => change.active)).toEqual([true]);
+});
+
+/** A car is seen parked, then later first as only part of it and then whole. */
+const seenAgain = (parked: Box, later: number) => {
+  let id = 0;
+  let time = 0;
+
+  const tracks = tracker(
+    () => ++id,
+    () => time,
+  );
+
+  for (let at = 0; at < 4; at++) tracks.update([car(parked)]);
+
+  tracks.clear();
+  time += later;
+
+  const [left, top, right, bottom] = parked;
+  const part: Box = [right - (right - left) * 0.35, top, right, bottom];
+
+  return [part, parked, parked].flatMap((box) => tracks.update([car(box)]));
+};
+
+const hours = 60 * 60 * 1000;
+
+test("a place is remembered overnight, and forgotten after half a day", () => {
+  const parked: Box = [0.1, 0.5, 0.3, 0.7];
+
+  expect(seenAgain(parked, 11 * hours)).toEqual([]);
+  expect(seenAgain(parked, 13 * hours)).toHaveLength(1);
+});
+
+test("a box filling half the picture isn't remembered as a place", () => {
+  expect(seenAgain([0.1, 0.1, 0.8, 0.9], 0)).toHaveLength(1);
+});
+
 test("a car coming towards the camera is reported", () => {
   const tracks = numbered();
 
