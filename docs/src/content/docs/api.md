@@ -389,7 +389,7 @@ browser can save the backup without holding it in memory, and works once.
 ## Alerts and push
 
 The server sends alerts to each device by the rules that device saved, in
-the Notifications panel on its Settings page: what needs you from
+the Notifications section of its Settings page: what needs you from
 `/api/attention`, once as each starts, and each camera's kinds of event. By
 default those are PIR, people, vehicles, animals and parcels, with motion off. A
 camera sends each kind at most once every five minutes from each of its
@@ -444,7 +444,7 @@ A test alert is built as the camera would send one now, with the camera's
 name and picture, the Live and Recording buttons and the client's own sound
 pick. A kind that stays live does for 20 seconds, then ends. It goes to that
 client's push subscription alone, whatever its rules alert it to, with its
-own tag so it doesn't replace a real alert. The Notifications panel's Test
+own tag so it doesn't replace a real alert. Settings, Notifications' Test
 alert sends one.
 
 A camera a client hasn't set uses the defaults, so a camera added later
@@ -476,7 +476,7 @@ Groundwork's push contract, outside `/api`:
 | `POST /push/subscriptions`   | Keeps a subscription, replacing the client's last one; 204 |
 | `DELETE /push/subscriptions` | Drops the subscription with `{ endpoint }`; 204            |
 
-The Notifications panel's Notify me button subscribes, and Stop notifying
+Settings, Notifications' Notify me button subscribes, and Stop notifying
 drops it. The keys and subscriptions are kept in `push.json`, and the rules
 in `alerts.json`, readable only by you, under `KESTREL_STATE`, else
 `$XDG_STATE_HOME/kestrel`, else `%LOCALAPPDATA%\kestrel` on Windows, else

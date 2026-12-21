@@ -86,7 +86,7 @@ Over HTTPS, or on `localhost`, the page installs as an app: it opens in its
 own window, starts without a connection, and its icon's menu goes straight to
 Recordings, Events or Sources. A browser that offers installs to the page,
 such as Chrome or Edge, gets a banner offering it once. Not now puts the
-banner away for good in that browser, and Install stays in Settings for as
+banner away for good in that browser, and Install stays in Settings, About for as
 long as the browser can install it. Other browsers install from their own
 menu, such as Safari's Add to Home Screen.
 
@@ -106,7 +106,7 @@ the server that signs you in, such as a reverse proxy's login page, shows
 in the app as it does in a browser, and your password manager can fill it.
 Then pair the phone with the server as you would a browser. A server on
 your home network needs the app to be allowed to reach it on Android 17 and
-later. Settings, Kestrel's address, Change goes back to the address page.
+later. Settings, About, Kestrel's address, Change goes back to the address page.
 A long press on the app's icon opens Recordings, Events or Sources, once
 the app has opened the server.
 
@@ -135,7 +135,8 @@ address shows while you sign in, with the type `application/json`:
 
 Notify me in Settings, Notifications gets this phone alerts. Each kind of
 alert has a channel of its own in the phone's notification settings, with
-Kestrel's sound for that kind, and the kinds you pick under Sounds play it.
+Kestrel's sound for that kind, and the kinds you pick in Settings,
+Notifications play it.
 The rest come with the phone's usual notification sound. Tapping an alert
 opens its camera on Live, and its Recording button opens Recordings from
 just before. Each alert gains the camera's picture a moment after it
@@ -150,7 +151,7 @@ alert goes by itself in time, a person's after 10 minutes at most, a
 parcel's after 12 hours, and a problem with the server once it clears.
 The app sends its
 subscription again each time it opens, in case Android changed it while the
-app was closed. Test alert, at the end of the Notifications panel, sends
+app was closed. Test alert, at the end of Settings, Notifications, sends
 this device an alert from a camera and kind you pick, to check the picture,
 sound and buttons without waiting for a real one.
 
@@ -163,20 +164,20 @@ Windows, or the folder `KESTREL_CONFIG` names. The server writes it when you
 save from the Settings page, readable only by you, and you can edit it by
 hand too; restart the server after a hand edit.
 
-The Settings page, in the app bar, lists each source as a panel that opens
-to the settings its kind takes; opening one closes the one open before. Add
+The Settings page, in the app bar, has Sources, which lists each source
+beside the settings its kind takes, one at a time. Add
 source picks a kind, Remove takes one out, and a `stream` source lists its
-cameras with their addresses. The switch on a source's panel turns it off
+cameras with their addresses. The switch on a source turns it off
 without removing it: the server keeps its settings but doesn't start it.
-Under each source, name its cameras: the name
+Cameras, the next section, names them: the name
 shows across the app in place of the source's own name for it, such as
 "Garden", or "Ch 3" for a recorder's numbered channel. The switch beside a
 camera's name turns that camera off: it keeps its name and recordings, but
-has no live video and isn't recorded. Camera order, below
-the sources, sets the order cameras show in across the app: drag one by its
+has no live video and isn't recorded. The order below the names
+sets the order cameras show in across the app: drag one by its
 handle, or focus the handle and move it with the arrow keys, Home and End.
 Cameras left out of the order, such as a new source's, follow in the order
-their sources give them. Save restarts only
+their sources give them. Save, at the top of each of these sections, restarts only
 the sources whose settings changed. If the settings changed since the page
 loaded them, such as from another tab, the save is refused: reload the page
 and make the change again.
@@ -421,8 +422,8 @@ never copies an old clip only to clear out newer footage for it. A file
 written to in the last two minutes is left alone. Only folders with the
 server's marker are touched, so a shared folder is safe.
 
-Pick the cameras, folder and how long they're kept in the Recording panel
-on the Settings page. They're saved in `sources.json` under `recording`,
+Pick the cameras, folder and how long they're kept in Settings, Recording.
+They're saved in `sources.json` under `recording`,
 beside the rest of the settings, so every client sees the same ones, and
 the server picks up a change without restarting.
 
@@ -451,7 +452,7 @@ only loads once a camera wants it.
 It also waits while the machine is short of memory or its disks are busy,
 from Linux's pressure figures: something waiting for memory over 5% of the
 time, which means it's swapping, or for the disks over 30%. Set the limits
-in the Background work group of the Recording panel; they're saved under
+in the Background work group of Settings, Recording; they're saved under
 `recording.limits`.
 
 The Activity page shows each job, such as the copy and each camera's
@@ -472,7 +473,7 @@ A backup holds everything a server needs to come back as it was: the
 sources and their logins (`sources.json`, and `recorder.env` where there's
 one), the server's id, its paired devices and owner token, push
 subscriptions and alert rules, the uploads it's been sent, the activity log, and the
-recordings. Make one in the Backups panel on the Settings page, or with
+recordings. Make one in Settings, Backups, or with
 `kestrel backups make` (see [Agents](/agents)). It takes every camera's
 recordings by default; leave them out, or keep to some cameras or days.
 This machine's own CLI connections, and files the server
@@ -487,11 +488,11 @@ passphrase, and can't be opened, or cut short without it showing, without
 it. There's no way to get a passphrase back.
 
 Download it, or keep it in `backups` in the server's state folder, where
-the Backups panel lists it to download, restore or delete. Copy the ones
+the Backups section lists it to download, restore or delete. Copy the ones
 you keep somewhere else too, so they outlast the machine. Kestrel doesn't
 make backups by itself.
 
-Restore one kept on the server, or upload a file, in the Backups panel or
+Restore one kept on the server, or upload a file, in Settings, Backups or
 with `kestrel backups restore`. The settings, the server's id and its paired
 devices become the backup's, so devices it knew stay paired, and a browser
 it didn't has to pair again. Recordings already here are kept beside the
