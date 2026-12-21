@@ -1927,6 +1927,16 @@ gw-resize-handle {
   }
 }
 
+/* Nothing to pick: the message has the whole width */
+.settings-pick[data-empty] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.settings-pick[data-empty] .settings-picker,
+.settings-pick[data-empty] .settings-menu {
+  display: none;
+}
+
 /* A camera's kinds in Notifications, its name just above them */
 .notifications-camera {
   gap: var(--gw-space-2);

@@ -167,17 +167,18 @@ hand too; restart the server after a hand edit.
 The Settings page, in the app bar, has Sources, which lists each source
 beside the settings its kind takes, one at a time. Add
 source picks a kind, Remove takes one out, and a `stream` source lists its
-cameras with their addresses. The switch on a source turns it off
+cameras with their addresses. The Run box on a source turns it off
 without removing it: the server keeps its settings but doesn't start it.
-Cameras, the next section, names them: the name
+Cameras, the next section, sets the order first: drag a camera by its
+handle, or focus the handle and move it with the arrow keys, Home and End,
+to set the order cameras show in across the app. Cameras left out of the
+order, such as a new source's, follow in the order their sources give them.
+Below it, Names and which are shown names them: the name
 shows across the app in place of the source's own name for it, such as
-"Garden", or "Ch 3" for a recorder's numbered channel. The switch beside a
+"Garden", or "Ch 3" for a recorder's numbered channel. The Show box beside a
 camera's name turns that camera off: it keeps its name and recordings, but
-has no live video and isn't recorded. The order below the names
-sets the order cameras show in across the app: drag one by its
-handle, or focus the handle and move it with the arrow keys, Home and End.
-Cameras left out of the order, such as a new source's, follow in the order
-their sources give them. Save, at the top of each of these sections, restarts only
+has no live video and isn't recorded.
+Save, at the top of each of these sections, restarts only
 the sources whose settings changed. If the settings changed since the page
 loaded them, such as from another tab, the save is refused: reload the page
 and make the change again.

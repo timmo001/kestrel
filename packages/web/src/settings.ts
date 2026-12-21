@@ -343,10 +343,14 @@ export const settingsPage = (options: SettingsOptions): SettingsPage => {
   const refreshRows = () => {
     const shown = shownSection();
 
+    const saved = loaded ? state.saved : undefined;
+
     counts = {
       ...counts,
       sources: loaded ? state.drafts.length : undefined,
       cameras: loaded ? state.cameras.length : undefined,
+      recording: saved?.recording.cameras.length,
+      detection: saved?.detection.filter((each) => each.enabled).length,
     };
 
     for (const [id, { row, end }] of navRows) {
