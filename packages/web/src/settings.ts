@@ -1,857 +1,933 @@
 /**
- * The Settings page: each source with the settings its kind takes and a
- * switch to turn it off without removing it, the cameras of a kind you list
- * yourself, the name you give each camera and whether it's on, the order
- * they show in, what the server records and how long it keeps it, and what
- * Kestrel looks for on each camera.
- * Saving sends them all to the server, which keeps them in the sources file
- * and restarts the sources that changed. Secrets never come back from the
- * server: a saved one shows as saved, and stays as it is unless you type a
- * new one. A source whose cameras can send their clips to Kestrel has a
- * switch for it, which changes the camera at once rather than on a save.
+ * The Settings page: Groundwork's split of a list of sections beside the
+ * section picked, with a search of every setting above the list. Sources,
+ * Cameras, Recording and Detection wait for a Save in the section's own
+ * header, each sending the settings as last saved with its edits in place;
+ * Notifications, Devices, Backups and About apply as you go. On a narrow
+ * screen the list and the section are pages of their own, with Back.
+ *
+ * The address names the section (`/settings?section=backups`). Picking from
+ * the list adds a history entry on a narrow screen, so Back returns to it,
+ * and switching otherwise replaces the entry. Leaving a section that has
+ * edits asks first, whether by the list, a search hit, Back, Esc or the
+ * browser's Back, and the page's `DirtyState` follows the sections so that
+ * leaving Settings, or the tab, asks too.
+ *
+ * @module
  */
+import type { AnyAlertKind } from "@timmo001/kestrel-server/api";
 import {
-  defaultClipHours,
-  defaultContinuousHours,
-  defaultDiskShare,
-  defaultLimits,
-  hoursText,
-  limitRanges,
-  SourceId,
-  type Camera,
-  type KindInfo,
-  type RecordingSettings,
-  type SettingField,
-  type Settings,
-  type UploadState,
-} from "@timmo001/kestrel-core";
-import { DirtyState, on, type MenuItem } from "@timmo001/groundwork-ui";
-import { Schema } from "effect";
+  createIcon,
+  DirtyState,
+  getStorage,
+  withViewTransition,
+} from "@timmo001/groundwork-ui";
+import { Match, Option, Schema } from "effect";
+import { aboutPanel, type AboutPanel } from "./about.ts";
+import type { AndroidApp } from "./android-app.ts";
+import { backupsPanel } from "./backups.ts";
 import { call } from "./api.ts";
 import { ownLabel } from "./cameras.ts";
+import { detectionSection } from "./detection-settings.ts";
+import { devicesPanel } from "./devices.ts";
+import { phCaretLeft, phFloppyDisk } from "./icons.ts";
+import type { InstallOffer } from "./install.ts";
+import { notificationsPanel } from "./notifications.ts";
+import { href, navigate } from "./router.ts";
+import { camerasSection, shownName } from "./settings-cameras.ts";
+import { confirmation, none } from "./settings-parts.ts";
+import { recordingSection } from "./settings-recording.ts";
 import {
-  cameraDetection,
-  newDetection,
-  type DetectionDraft,
-} from "./detection-settings.ts";
-import { phFloppyDisk, phPlus, phTrash } from "./icons.ts";
+  find as findSettings,
+  sectionIds,
+  sections,
+  settingsOf,
+  type SectionId,
+  type Setting,
+  type SettingsScope,
+} from "./settings-sections.ts";
+import { sourcesSection } from "./settings-sources.ts";
+import {
+  adopt,
+  bufferedSections,
+  emptyState,
+  merged,
+  payload,
+  problems,
+  sameIn,
+  type BufferedSection,
+} from "./settings-state.ts";
 import { element, find } from "./shared.ts";
-
-type Values = Record<string, string | number>;
-
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
-
-/** What the server records and keeps when nothing's saved yet. */
-const defaultRecording = (): Mutable<RecordingSettings> => ({
-  cameras: [],
-  folder: null,
-  continuousHours: defaultContinuousHours,
-  clipHours: defaultClipHours,
-  diskShare: defaultDiskShare,
-  limits: defaultLimits,
-});
-
-/** A whole-number field, writing what's typed through `set`; the page checks its range before a save. */
-const numberInput = (
-  label: string,
-  hint: (value: number) => string,
-  value: number,
-  set: (value: number) => void,
-) => {
-  const input = element("gw-input");
-
-  input.label = label;
-  input.type = "number";
-  input.inputmode = "numeric";
-  input.value = String(value);
-  input.hint = hint(value);
-  input.addEventListener("input", () => {
-    const typed = Number(input.value);
-
-    set(typed);
-    input.hint = hint(typed);
-  });
-
-  return input;
-};
-
-/** A count of hours in words, such as `7 days`. */
-const hoursHint = (value: number) =>
-  Number.isInteger(value) && value >= 1
-    ? hoursText(value)
-    : "A whole number of hours, 1 or more";
-
-const limitKeys = [
-  "copyRate",
-  "memoryFree",
-  "memoryLimit",
-  "cpuShare",
-] as const;
-
-/** A source as the page edits it. */
-interface Draft {
-  id: string;
-  kind: string;
-  name: string;
-  /** Whether the server runs it; one that's off keeps its settings. */
-  enabled: boolean;
-  settings: Values;
-  cameras: Array<Values>;
-  /** The secret settings saved on the server, which it doesn't send back. */
-  readonly secrets: ReadonlyArray<string>;
-  /** Whether the server has it, so its id can't change any more. */
-  readonly saved: boolean;
-}
 
 export interface SettingsOptions {
   /** After a save, so the other pages pick up new cameras and names. */
   readonly onSaved: () => Promise<void>;
+  /** The install offer, which About shows while the browser can install. */
+  readonly install: InstallOffer;
+  /** The service worker, which this device's push goes through. */
+  readonly worker: Promise<ServiceWorkerRegistration | undefined>;
+  /** The Android app, when the page runs in it. */
+  readonly androidApp: Promise<AndroidApp | undefined>;
 }
 
 export interface SettingsPage {
-  /** Loads the kinds of source, the saved settings and the cameras, and shows them. */
+  /** Loads the kinds of source, the saved settings and the cameras, and starts each section. */
   readonly start: () => Promise<void>;
+  /** Follows the address: shows the section it names, asking first when the one shown has edits. */
+  readonly open: (section: SectionId | undefined) => void;
+  /** Whether this device's rules play a kind's sound. */
+  readonly plays: (kind: AnyAlertKind) => boolean;
 }
 
-const isSourceId = Schema.is(SourceId);
+const storage = getStorage();
 
-const button = (text: string, icon: string) => {
-  const created = element("gw-button", text);
+const widthKey = "kestrel:settings:list-width";
 
-  created.setAttribute("icon", icon);
-  created.setAttribute("appearance", "outlined");
-  created.setAttribute("variant", "neutral");
+/** Below this the list and the section are pages of their own. */
+const narrowQuery = "(width < 60rem)";
 
-  return created;
+/** The list's width in rem: what it starts at, and what its handle moves between. */
+const listRem = { min: 20, fallback: 32, max: 48 } as const;
+
+/** How long a setting a search jumped to stays marked. */
+const markedMs = 1600;
+
+const decodeWidth = Schema.decodeUnknownOption(
+  Schema.Finite.check(Schema.isGreaterThan(0)),
+);
+
+const moves: ReadonlyArray<string> = ["ArrowUp", "ArrowDown", "Home", "End"];
+
+/** Where a mark puts the focus: the control, or the first one inside what's marked. */
+const controls =
+  "gw-input, gw-checkbox, gw-switch, gw-segmented, gw-select, gw-sortable, gw-button, gw-menu-button, input, select, textarea, button";
+
+/** Which way a change of section slides: on to a later one or the list's, back to an earlier one or from it. */
+const slide = (from: SectionId | undefined, to: SectionId | undefined) => {
+  const at = (id: SectionId | undefined) =>
+    id === undefined ? -1 : sectionIds.indexOf(id);
+
+  return at(to) >= at(from) ? "gw-forward" : "gw-back";
 };
 
-/** A field for one setting, writing what's typed into `values`. */
-const settingInput = (
-  field: SettingField,
-  values: Values,
-  savedSecret: boolean,
-) => {
-  const input = element("gw-input");
-  const value = values[field.key];
+const isBuffered = (id: SectionId | undefined): id is BufferedSection =>
+  bufferedSections.some((each) => each === id);
 
-  input.label = field.label;
-  input.name = field.key;
-  input.hint = field.hint ?? "";
-  input.optional = !field.required;
-  input.value = value === undefined ? "" : String(value);
+/** What a section's row, or a search hit, shows next to its icon. */
+const rowParts = (icon: string, title: string, hint: string) => {
+  const end = element("span");
+  const name = element("span", title);
+  const line = element("span", hint);
 
-  if (field.type === "secret") {
-    input.type = "password";
-    input.reveal = true;
-    input.autocomplete = "new-password";
-    input.placeholder = savedSecret ? "Saved; type to change it" : "";
-  }
+  name.className = "title";
+  line.className = "hint";
+  end.className = "end";
 
-  if (field.type === "number") {
-    input.type = "number";
-    input.inputmode = "numeric";
-  }
-
-  // An address gets a row of its own, as it's often longer than the column
-  if (field.type === "address") {
-    input.monospace = true;
-    input.style.gridColumn = "1 / -1";
-  }
-
-  input.addEventListener("input", () => {
-    const typed = field.type === "secret" ? input.value : input.value.trim();
-
-    if (typed === "") Reflect.deleteProperty(values, field.key);
-    else values[field.key] = field.type === "number" ? Number(typed) : typed;
-  });
-
-  return input;
+  return { parts: [createIcon(icon), name, line, end] as const, end };
 };
 
-const fieldGrid = (fields: ReadonlyArray<HTMLElement>) => {
-  const grid = element("gw-grid");
-
-  grid.style.setProperty("--gw-grid-min", "16rem");
-  grid.append(...fields);
-
-  return grid;
-};
-
-/** A part of a panel: a heading, a line on what it's for, and its fields. */
-export const group = (
-  heading: string,
-  description: string,
-  ...content: ReadonlyArray<HTMLElement>
-) => {
-  const section = element("section");
-  const intro = element("div");
-
-  section.className = "settings-group";
-  intro.append(element("h4", heading), element("p", description));
-  section.append(intro, ...content);
-
-  return section;
-};
-
-/** The first of `base`, `base-2`, `base-3` and on that `taken` doesn't have. */
-const freeName = (base: string, taken: ReadonlyArray<unknown>) => {
-  let name = base;
-
-  for (let count = 2; taken.includes(name); count += 1) {
-    name = `${base}-${count}`;
-  }
-
-  return name;
-};
-
-/** The Settings page, wired to its list, its Add source menu and its Save button. */
 export const settingsPage = (options: SettingsOptions): SettingsPage => {
-  const list = find("gw-stack", "settings-list");
-  const notice = find("gw-alert", "settings-notice");
-  const addMenu = find("gw-menu-button", "settings-add");
-  const saveButton = find("gw-button", "settings-save");
-  const orderList = find("gw-sortable", "settings-order-list");
-  const recordingPanel = find("gw-expansion", "settings-recording");
-  const detectionPanel = find("gw-expansion", "settings-detection");
+  const root = find("section", "settings-page");
 
-  let kinds: ReadonlyArray<KindInfo> = [];
-  let drafts: Array<Draft> = [];
-  let cameras: ReadonlyArray<Camera> = [];
+  if (root === null) {
+    return {
+      start: async () => undefined,
+      open: () => undefined,
+      plays: () => false,
+    };
+  }
 
-  /** The sources whose cameras can send their clips to Kestrel. */
-  let uploadable = new Set<string>();
+  const state = emptyState();
+  const screen = window.matchMedia(narrowQuery);
 
-  /** Each camera's name, by its id. */
-  let labels = new Map<string, string>();
+  const rem =
+    Number.parseFloat(getComputedStyle(document.documentElement).fontSize) ||
+    16;
 
-  /** The version of the settings the page read, sent back with a save. */
-  let revision = "";
+  /** The section in the address, if it names one. */
+  let section: SectionId | undefined;
+  let narrow = screen.matches;
+  let loaded = false;
+  let pushedByList = false;
+  let unsaved: ReadonlyArray<BufferedSection> = [];
+  let noteFor: SectionId | undefined;
+  let query = "";
+  let cursor: string | undefined;
+  let counts: Partial<Record<SectionId, number | undefined>> = {};
 
-  /** The order cameras show in, by id, as saved or as you dragged it. */
-  let order: ReadonlyArray<string> = [];
+  // What the list restores when it comes back over a section
+  let returnTo: string | undefined;
+  let listScroll = 0;
+  let focusBack = false;
+  let marking: ReturnType<typeof setTimeout> | undefined;
 
-  /** The cameras you've turned off, by id. */
-  let off = new Set<string>();
+  /** The sections' parts, which are made below and which a section's text needs for what it says. */
+  let notifications: ReturnType<typeof notificationsPanel> | undefined;
+  let about: AboutPanel | undefined;
+  let sourcesPart: ReturnType<typeof sourcesSection> | undefined;
+  let detectionPart: ReturnType<typeof detectionSection> | undefined;
 
-  /** What the server records and keeps, as the page edits it. */
-  let recording = defaultRecording();
+  // The frame
 
-  /** What Kestrel looks for on each camera, as the page edits it. */
-  let detection: Array<DetectionDraft> = [];
+  const split = element("div");
+  const listPane = element("div");
+  const search = element("gw-input");
+  const rows = element("nav");
+  const results = element("div");
+  const handle = element("gw-resize-handle");
+  const detailPane = element("div");
+  const head = element("div");
+  const back = element("gw-button", "Back to the sections");
+  const title = element("h2");
+  const save = element("gw-button", "Save");
+  const note = element("gw-alert");
+  const body = element("div");
+  const skeleton = element("gw-skeleton-lines");
+  const failed = element("gw-alert");
 
-  /** The source whose panel is open, kept across redraws. */
-  let opened: Draft | undefined;
+  split.className = "settings-split";
+  listPane.className = "settings-list-pane";
+  detailPane.className = "settings-detail-pane";
+  head.className = "settings-head";
+  body.className = "settings-body";
+  rows.className = "settings-rows";
+  results.className = "settings-rows";
 
-  /** The settings as the server last sent them, which leaving without saving goes back to. */
-  let saved: Settings | undefined;
+  search.className = "settings-search";
+  search.setAttribute("type", "search");
+  search.setAttribute("size", "small");
+  search.label = "Search settings";
+  search.labelHidden = true;
+  search.placeholder = "Search settings";
 
-  // Save stays off until something changes, and leaving with changes asks first
-  const dirty = new DirtyState<Settings>({
-    discard: () => {
-      if (saved === undefined) return;
+  rows.setAttribute("aria-label", "Settings sections");
+  results.setAttribute("role", "group");
+  results.setAttribute("aria-label", "Settings found");
+  results.hidden = true;
 
-      show(saved);
-      render();
+  handle.setAttribute("label", "Resize the list");
+  handle.setAttribute("grow", "end");
+  handle.setAttribute("min", String(listRem.min * rem));
+  handle.setAttribute("max", String(listRem.max * rem));
+  handle.setAttribute("default-value", String(listRem.fallback * rem));
+
+  back.className = "settings-back";
+  back.setAttribute("size", "small");
+  back.setAttribute("appearance", "plain");
+  back.setAttribute("variant", "neutral");
+  back.setAttribute("labels", "hide");
+  back.setAttribute("label", "Back to the sections");
+  back.setAttribute("icon", phCaretLeft);
+
+  save.setAttribute("icon", phFloppyDisk);
+  save.setAttribute("appearance", "filled");
+  save.setAttribute("variant", "brand");
+  save.hidden = true;
+
+  note.hidden = true;
+  note.className = "settings-note";
+
+  skeleton.setAttribute("lines", "6");
+  skeleton.setAttribute("aria-busy", "true");
+  failed.setAttribute("tone", "danger");
+  failed.hidden = true;
+
+  const holder = (id: SectionId) => {
+    const held = element("section");
+
+    held.className = "settings-section";
+    held.dataset["section"] = id;
+    held.hidden = true;
+
+    return held;
+  };
+
+  const holders: Record<SectionId, HTMLElement> = {
+    sources: holder("sources"),
+    cameras: holder("cameras"),
+    recording: holder("recording"),
+    detection: holder("detection"),
+    notifications: holder("notifications"),
+    devices: holder("devices"),
+    backups: holder("backups"),
+    about: holder("about"),
+  };
+
+  head.append(back, title, save, note);
+  body.append(skeleton, failed, ...sectionIds.map((id) => holders[id]));
+  detailPane.append(head, body);
+  listPane.append(search, rows, results);
+  split.append(listPane, handle, detailPane);
+  root.replaceChildren(split);
+
+  const confirm = confirmation(root);
+
+  // What there is to find
+
+  const scope = (): SettingsScope => ({
+    address: about?.address(),
+    installable: options.install.available(),
+    sources: sourcesPart?.scopes() ?? [],
+    cameras: state.cameras.map((camera) => ({
+      id: camera.id,
+      name: shownName(state, camera.id, ownLabel(camera)),
+      source:
+        state.drafts.find((source) => source.id === camera.source)?.name ??
+        camera.source,
+      live: camera.live !== null,
+      detecting:
+        state.detection.find((each) => each.camera === camera.id)?.enabled ??
+        false,
+    })),
+    notifications: notifications?.scope() ?? {
+      alerts: false,
+      sounds: false,
+      test: false,
+      cameras: [],
     },
   });
 
-  dirty.subscribe((changed) => {
-    if (saveButton !== null) saveButton.disabled = !changed;
-  });
+  let catalogue: ReadonlyMap<string, Setting> | undefined;
 
-  const say = (message: string, tone: "danger" | "success") => {
-    if (notice === null) return;
+  const index = () =>
+    (catalogue ??= new Map(settingsOf(scope()).map((each) => [each.id, each])));
 
-    notice.textContent = message;
-    notice.setAttribute("tone", tone);
-    notice.hidden = message === "";
+  /** What a control is called and says, as the search knows it. A control drawn before the catalogue has it asks the catalogue again once. */
+  const describe = (id: string) => {
+    const known = index().get(id);
+
+    if (known !== undefined) return known;
+
+    catalogue = undefined;
+
+    return index().get(id) ?? { label: id, help: "" };
   };
 
-  const show = (settings: Settings) => {
-    saved = settings;
-    drafts = settings.sources.map((source) => ({
-      id: source.id,
-      kind: source.kind,
-      name: source.name,
-      enabled: source.enabled,
-      settings: { ...source.settings },
-      cameras: source.cameras.map((camera) => ({ ...camera })),
-      secrets: source.secrets,
-      saved: true,
-    }));
-    labels = new Map(settings.cameras.map((each) => [each.camera, each.label]));
-    order = settings.order;
-    off = new Set(settings.off);
-    recording = {
-      cameras: settings.recording.cameras,
-      folder: settings.recording.folder,
-      continuousHours: settings.recording.continuousHours,
-      clipHours: settings.recording.clipHours,
-      diskShare: settings.recording.diskShare,
-      limits: { ...settings.recording.limits },
-    };
-    detection = settings.detection.map((each) => ({ ...each }));
-    revision = settings.revision ?? "";
-    // The panel open before a save stays open after it
-    opened = drafts.find((source) => source.id === opened?.id);
-  };
+  // The list
 
-  /** A field for each of a source's cameras' names and a switch to turn it off, once the server has them. */
-  const labelInputs = (source: Draft) => {
-    const own = cameras.filter((camera) => camera.source === source.id);
+  const shownSection = (): SectionId | undefined =>
+    narrow ? section : (section ?? sectionIds[0]);
 
-    if (own.length === 0) return [];
-
-    const inputs = own.map((camera) => {
-      const row = element("gw-row");
-      const input = element("gw-input");
-      const power = element("gw-switch");
-
-      row.setAttribute("nowrap", "");
-      row.setAttribute("align", "end");
-      input.label = ownLabel(camera);
-      input.placeholder = camera.name;
-      input.value = labels.get(camera.id) ?? "";
-      input.style.flex = "1";
-      input.addEventListener("input", () => labels.set(camera.id, input.value));
-
-      // Off keeps the camera's name and recordings, but shows no live video
-      power.label = `Show ${ownLabel(camera)}`;
-      power.labelHidden = true;
-      power.checked = !off.has(camera.id);
-      power.addEventListener("change", () => {
-        if (power.checked) off.delete(camera.id);
-        else off.add(camera.id);
-      });
-      row.append(input, power);
-
-      return row;
-    });
-
-    return [
-      group(
-        "Cameras",
-        "What each camera shows as across the app, and whether it's on. Leave a name empty to use its own. One that's off has no live video and isn't recorded.",
-        fieldGrid(inputs),
-      ),
-    ];
-  };
-
-  const cameraCard = (
-    source: Draft,
-    fields: ReadonlyArray<SettingField>,
-    camera: Values,
-    at: number,
-  ) => {
-    const card = element("gw-card");
-    const remove = button("Remove camera", phTrash);
-
-    card.setAttribute("heading", `Camera ${at + 1}`);
-    card.setAttribute("level", "4");
-    remove.slot = "actions";
-    remove.setAttribute("labels", "hide");
-    remove.setAttribute("appearance", "plain");
-    remove.addEventListener("click", () => {
-      source.cameras.splice(at, 1);
-      render();
-    });
-    card.append(
-      remove,
-      fieldGrid(fields.map((field) => settingInput(field, camera, false))),
+  const rowItems = (list: HTMLElement) =>
+    [...list.querySelectorAll(".settings-item")].filter(
+      (each) => each instanceof HTMLElement,
     );
 
-    return card;
+  /** One row in the tab order, the rest reached with the arrow keys. */
+  const tabbing = (list: HTMLElement) => {
+    const items = rowItems(list);
+
+    const tabbable =
+      items.find((each) => each.dataset["key"] === cursor) ??
+      items.find((each) => each.getAttribute("aria-current") === "true") ??
+      items[0];
+
+    for (const each of items) each.tabIndex = each === tabbable ? 0 : -1;
   };
 
-  /** A kind's cameras, for a kind you list them for yourself. */
-  const cameraList = (source: Draft, fields: ReadonlyArray<SettingField>) => {
-    const add = button("Add camera", phPlus);
+  const navRows = new Map<
+    SectionId,
+    { readonly row: HTMLButtonElement; readonly end: HTMLElement }
+  >();
 
-    add.addEventListener("click", () => {
-      source.cameras.push({
-        id: freeName(
-          String(source.cameras.length + 1),
-          source.cameras.map((camera) => camera["id"]),
-        ),
-      });
-      render();
-    });
+  const dot = () => {
+    const unsavedDot = element("gw-dot");
 
-    const actions = element("gw-row");
+    unsavedDot.setAttribute("tone", "accent");
+    unsavedDot.setAttribute("label", "Unsaved changes");
 
-    actions.append(add);
-
-    return [
-      group(
-        "Cameras",
-        "Each camera's stream addresses. A camera needs a stream or a still.",
-        ...source.cameras.map((camera, at) =>
-          cameraCard(source, fields, camera, at),
-        ),
-        actions,
-      ),
-    ];
+    return unsavedDot;
   };
 
-  /** A switch that points a source's cameras at Kestrel's own receiver, for a saved source whose cameras can send their clips. */
-  const uploadsGroup = (source: Draft) => {
-    if (!source.saved || !uploadable.has(source.id)) return [];
+  /** Each row's mark of unsaved changes, its count, and which one is open. */
+  const refreshRows = () => {
+    const shown = shownSection();
 
-    const send = element("gw-switch");
-    const result = element("gw-alert");
-    const params = { source: source.id };
-
-    const describe = (state: UploadState) => {
-      send.checked = state.on;
-      send.hint = state.on
-        ? state.last === null
-          ? "On. No clips have come yet."
-          : `On. The last clip came ${new Date(state.last).toLocaleString()}.`
-        : "When it sees motion, it sends each clip here as it records it, so a clip only on its card can be played.";
+    counts = {
+      ...counts,
+      sources: loaded ? state.drafts.length : undefined,
+      cameras: loaded ? state.cameras.length : undefined,
     };
 
-    send.label = "Send clips to Kestrel";
-    send.disabled = true;
-    send.hint = "Asking the camera…";
-    result.hidden = true;
+    for (const [id, { row, end }] of navRows) {
+      const count = counts[id];
 
-    void call((api) => api.sources.uploads({ params }))
-      .then((state) => {
-        describe(state);
-        send.disabled = false;
-      })
-      .catch((error) => {
-        send.hint = `Can't ask the camera: ${error instanceof Error ? error.message : String(error)}`;
-      });
+      row.setAttribute("aria-current", String(!narrow && id === shown));
 
-    send.addEventListener("change", () => {
-      const on = send.checked;
-
-      send.disabled = true;
-      send.hint = on ? "Setting up the camera and testing it…" : "Stopping it…";
-      result.hidden = true;
-
-      void call((api) => api.sources.sendUploads({ params, payload: { on } }))
-        .then((check) => {
-          result.textContent = check.message;
-          result.setAttribute(
-            "tone",
-            check.tested === false ? "warning" : "success",
-          );
-          result.hidden = false;
-
-          return call((api) => api.sources.uploads({ params }));
-        })
-        .then(describe)
-        .catch((error) => {
-          send.checked = !on;
-          result.textContent =
-            error instanceof Error ? error.message : String(error);
-          result.setAttribute("tone", "danger");
-          result.hidden = false;
-        })
-        .finally(() => {
-          send.disabled = false;
-        });
-    });
-
-    return [
-      group(
-        "Clips",
-        "The camera sends its clips to Kestrel by FTP, and they're kept for the clip hours set under Recording. This changes the camera's FTP settings straight away.",
-        send,
-        result,
-      ),
-    ];
-  };
-
-  const sourceCard = (source: Draft, index: number) => {
-    const kind = kinds.find((each) => each.kind === source.kind);
-    const card = element("gw-expansion");
-    const remove = button("Remove", phTrash);
-    const power = element("gw-switch");
-    const name = element("gw-input");
-
-    const describe = () =>
-      card.setAttribute(
-        "description",
-        [
-          kind?.name ?? source.kind,
-          source.id,
-          ...(source.enabled ? [] : ["Off"]),
-        ].join(" · "),
-      );
-
-    card.setAttribute(
-      "heading",
-      source.name === "" ? "New source" : source.name,
-    );
-    describe();
-    card.open = source === opened;
-
-    // One source open at a time: opening one closes the one open before
-    card.addEventListener("toggle", () => {
-      if (card.open) {
-        opened = source;
-
-        for (const other of list?.querySelectorAll("gw-expansion") ?? []) {
-          if (other !== card) other.open = false;
-        }
-      } else if (opened === source) {
-        opened = undefined;
-      }
-    });
-
-    // Off keeps the source and its settings, but the server doesn't start it
-    power.slot = "actions";
-    power.label = `Run ${source.name.trim() || "this source"}`;
-    power.labelHidden = true;
-    power.checked = source.enabled;
-    power.addEventListener("change", () => {
-      source.enabled = power.checked;
-      describe();
-    });
-
-    remove.slot = "actions";
-    remove.setAttribute("variant", "danger");
-    remove.setAttribute("appearance", "plain");
-    // Only its icon on a phone, so the source's name keeps the row
-    remove.setAttribute("labels", "auto");
-    remove.setAttribute(
-      "label",
-      `Remove ${source.name.trim() || "this source"}`,
-    );
-    remove.addEventListener("click", () => {
-      drafts.splice(index, 1);
-      render();
-    });
-
-    name.label = "Name";
-    name.value = source.name;
-    name.addEventListener("input", () => {
-      source.name = name.value;
-      card.setAttribute("heading", name.value.trim() || "New source");
-    });
-
-    const fields: Array<HTMLElement> = [name];
-
-    if (!source.saved) {
-      const id = element("gw-input");
-
-      id.label = "Id";
-      id.hint =
-        "Lower-case letters, digits and dashes, used in links; it can't change once saved";
-      id.monospace = true;
-      id.value = source.id;
-      id.addEventListener("input", () => {
-        source.id = id.value.trim();
-        describe();
-      });
-      fields.push(id);
-    }
-
-    for (const field of kind?.fields ?? []) {
-      fields.push(
-        settingInput(
-          field,
-          source.settings,
-          source.secrets.includes(field.key),
-        ),
+      end.replaceChildren(
+        ...(isBuffered(id) && unsaved.includes(id) ? [dot()] : []),
+        ...(count === undefined ? [] : [element("span", String(count))]),
       );
     }
 
-    card.append(power, remove, fieldGrid(fields));
-
-    if (kind === undefined) {
-      const alert = element(
-        "gw-alert",
-        `The server has no kind of source called ${source.kind}.`,
-      );
-
-      alert.setAttribute("tone", "warning");
-      card.append(alert);
-    }
-
-    if (kind?.cameraFields) {
-      card.append(...cameraList(source, kind.cameraFields));
-    }
-
-    card.append(...labelInputs(source), ...uploadsGroup(source));
-
-    return card;
+    tabbing(rows);
   };
 
-  /** The Recording panel: the cameras the server records, its folder, and how long it keeps each kind. */
-  const recordingFields = () => {
-    if (recordingPanel === null) return;
+  for (const id of sectionIds) {
+    const info = sections[id];
+    const row = element("button");
+    const { parts, end } = rowParts(info.icon, info.title, info.hint);
 
-    // Only a camera with live video can be recorded, so the rest aren't offered
-    const picks = cameras.flatMap((camera) => {
-      if (camera.live === null && !recording.cameras.includes(camera.id)) {
-        return [];
-      }
-
-      const box = element("gw-checkbox");
-
-      box.label = labels.get(camera.id)?.trim() || ownLabel(camera);
-      box.checked = recording.cameras.includes(camera.id);
-      box.addEventListener("change", () => {
-        recording.cameras = box.checked
-          ? [...recording.cameras, camera.id]
-          : recording.cameras.filter((id) => id !== camera.id);
-      });
-
-      return [box];
+    row.type = "button";
+    row.className = "settings-item";
+    row.dataset["key"] = id;
+    row.dataset["row"] = id;
+    row.append(...parts);
+    row.addEventListener("click", () => {
+      cursor = id;
+      select(id, row);
     });
-
-    const folder = element("gw-input");
-
-    folder.label = "Folder";
-    folder.monospace = true;
-    folder.optional = true;
-    folder.placeholder = "The server's own";
-    folder.hint =
-      "Where recordings go, such as a share on a NAS. Empty uses recordings in the server's state folder.";
-    folder.value = recording.folder ?? "";
-    folder.addEventListener("input", () => {
-      const typed = folder.value.trim();
-
-      recording.folder = typed === "" ? null : typed;
-    });
-
-    const share = numberInput(
-      "Disk share",
-      (value) =>
-        value >= 1 && value <= 90
-          ? `Up to ${value}% of the disk, always leaving 5% free`
-          : "A percentage from 1 to 90",
-      recording.diskShare,
-      (value) => {
-        recording.diskShare = value;
-      },
-    );
-
-    const limitInput = (
-      key: keyof typeof limitRanges,
-      label: string,
-      hint: (value: number) => string,
-    ) => {
-      const range = limitRanges[key];
-
-      return numberInput(
-        label,
-        (value) =>
-          value >= range.minimum && value <= range.maximum
-            ? hint(value)
-            : `From ${range.minimum} to ${range.maximum}`,
-        recording.limits[key],
-        (value) => {
-          recording.limits = { ...recording.limits, [key]: value };
-        },
-      );
-    };
-
-    recordingPanel.replaceChildren(
-      group(
-        "Cameras to record",
-        "The server records these itself, from their live streams, beside what their sources keep.",
-        picks.length === 0
-          ? element("p", "The cameras show here once their sources connect.")
-          : fieldGrid(picks),
-      ),
-      group(
-        "Keeping recordings",
-        "The oldest go first. Past the disk share, what's furthest through its own hours goes first.",
-        fieldGrid([
-          numberInput(
-            "Continuous footage, hours",
-            hoursHint,
-            recording.continuousHours,
-            (value) => {
-              recording.continuousHours = value;
-            },
-          ),
-          numberInput(
-            "Clips, hours",
-            hoursHint,
-            recording.clipHours,
-            (value) => {
-              recording.clipHours = value;
-            },
-          ),
-          share,
-          folder,
-        ]),
-      ),
-      group(
-        "Background work",
-        "Copying recordings from sources and clearing out old ones wait while the machine or the server is past any of these. Live view and recording never wait. Activity shows how they're getting on.",
-        fieldGrid([
-          limitInput(
-            "copyRate",
-            "Copy rate, MB a second",
-            (value) => `Copies read up to ${value} MB a second`,
-          ),
-          limitInput(
-            "memoryFree",
-            "Memory kept free, %",
-            (value) =>
-              `Waits while under ${value}% of the machine's memory is free`,
-          ),
-          limitInput(
-            "memoryLimit",
-            "Server memory, MB",
-            (value) =>
-              `Waits while the server, go2rtc and ffmpeg use over ${value} MB`,
-          ),
-          limitInput(
-            "cpuShare",
-            "Server CPU, %",
-            (value) => `Waits while the server uses over ${value}% of the CPU`,
-          ),
-        ]),
-      ),
-    );
-  };
-
-  /** The Detection panel: what Kestrel looks for on each camera with live video, and where. */
-  const detectionFields = () => {
-    if (detectionPanel === null) return;
-
-    const own = cameras.filter((camera) => camera.live !== null);
-
-    detectionPanel.replaceChildren(
-      ...(own.length === 0
-        ? [element("p", "The cameras show here once their sources connect.")]
-        : own.map((camera) =>
-            cameraDetection(
-              camera,
-              labels.get(camera.id)?.trim() || ownLabel(camera),
-              detection.find((each) => each.camera === camera.id),
-              {
-                turnOn: () => {
-                  const made = newDetection(camera.id);
-
-                  detection.push(made);
-
-                  return made;
-                },
-                changed: () => dirty.update(payload()),
-              },
-            ),
-          )),
-    );
-  };
-
-  const render = () => {
-    recordingFields();
-    detectionFields();
-
-    if (orderList !== null) {
-      // The server lists cameras in their order already
-      orderList.items = cameras.map((camera) => ({
-        value: camera.id,
-        label: labels.get(camera.id)?.trim() || ownLabel(camera),
-        description:
-          drafts.find((source) => source.id === camera.source)?.name ??
-          camera.source,
-      }));
-    }
-
-    if (list === null) return;
-
-    list.replaceChildren(
-      ...(drafts.length === 0
-        ? [element("p", "No sources yet. Add one to see its cameras.")]
-        : drafts.map(sourceCard)),
-    );
-
-    // Adding or removing a source or a camera is a change too
-    dirty.update(payload());
-  };
-
-  const addSource = (kind: KindInfo) => {
-    drafts.push({
-      id: freeName(
-        kind.kind,
-        drafts.map((source) => source.id),
-      ),
-      kind: kind.kind,
-      name: kind.name,
-      enabled: true,
-      settings: {},
-      cameras: kind.cameraFields === null ? [] : [{ id: "1" }],
-      secrets: [],
-      saved: false,
-    });
-    // A new source opens, ready to fill in
-    opened = drafts.at(-1);
-    render();
-    list?.lastElementChild?.scrollIntoView({ block: "start" });
-  };
-
-  if (addMenu !== null) {
-    addMenu.setAttribute("icon", phPlus);
-    on(addMenu, "select", (event) => {
-      const kind = kinds.find((each) => each.kind === event.detail.value);
-
-      if (kind !== undefined) addSource(kind);
-    });
+    navRows.set(id, { row, end });
+    rows.append(row);
   }
 
-  /** What the page can tell is wrong before it sends them. */
-  const problems = () => [
-    ...drafts.flatMap((source) =>
-      isSourceId(source.id)
-        ? []
-        : [
-            `${source.name.trim() || "A new source"} needs an id of lower-case letters, digits and dashes`,
-          ],
-    ),
-    ...(
-      [
-        { what: "Continuous footage", value: recording.continuousHours },
-        { what: "Clips", value: recording.clipHours },
-      ] as const
-    ).flatMap(({ what, value }) =>
-      Number.isInteger(value) && value >= 1
-        ? []
-        : [`${what} needs a whole number of hours, 1 or more`],
-    ),
-    ...(recording.diskShare >= 1 && recording.diskShare <= 90
-      ? []
-      : ["The disk share needs to be from 1 to 90"]),
-    ...(limitKeys.every(
-      (key) =>
-        recording.limits[key] >= limitRanges[key].minimum &&
-        recording.limits[key] <= limitRanges[key].maximum,
-    )
-      ? []
-      : ["Each background work limit needs to be in its range"]),
-  ];
+  const hitRow = (hit: Setting) => {
+    const info = sections[hit.section];
+    const row = element("button");
 
-  const payload = (): Settings => ({
-    sources: drafts.map((source) => ({
-      id: source.id,
-      kind: source.kind,
-      name: source.name.trim(),
-      enabled: source.enabled,
-      settings: source.settings,
-      cameras: source.cameras,
-      secrets: [],
-    })),
-    cameras: [...labels].flatMap(([camera, label]) =>
-      label.trim() === "" ? [] : [{ camera, label: label.trim() }],
-    ),
-    order,
-    off: [...off],
-    recording,
-    detection,
-    revision,
+    const subtitle =
+      hit.subName !== undefined && hit.subName !== hit.label
+        ? `${hit.subName} · ${hit.help}`
+        : hit.help;
+
+    const { parts, end } = rowParts(info.icon, hit.label, subtitle);
+    const chip = element("gw-chip", info.title);
+
+    chip.setAttribute("size", "xs");
+    end.append(chip);
+    row.type = "button";
+    row.className = "settings-item";
+    row.dataset["key"] = hit.id;
+    row.dataset["result"] = hit.id;
+    row.append(...parts);
+    row.addEventListener("click", () => {
+      cursor = hit.id;
+      jump(hit, row);
+    });
+
+    return row;
+  };
+
+  /** The rows of the settings a search finds, or the sections when it's empty. */
+  const showResults = () => {
+    const wanted = query.trim();
+
+    rows.hidden = wanted !== "";
+    results.hidden = wanted === "";
+
+    if (wanted === "") return;
+
+    const hits = findSettings(wanted, [...index().values()]);
+
+    const focused = results.contains(document.activeElement)
+      ? document.activeElement
+      : null;
+
+    const keep =
+      focused instanceof HTMLElement ? focused.dataset["key"] : undefined;
+
+    results.replaceChildren(
+      ...hits.map(hitRow),
+      ...(hits.length === 0 ? [none(`No setting matches “${wanted}”.`)] : []),
+    );
+    tabbing(results);
+
+    if (keep !== undefined) {
+      rowItems(results)
+        .find((each) => each.dataset["key"] === keep)
+        ?.focus({ preventScroll: true });
+    }
+  };
+
+  /** The catalogue may have changed with what's shown, so a search is read again. */
+  const invalidate = () => {
+    catalogue = undefined;
+
+    if (query.trim() !== "") showResults();
+  };
+
+  const onFocus = (event: Event) => {
+    const row =
+      event.target instanceof Element
+        ? event.target.closest(".settings-item")
+        : null;
+
+    if (row instanceof HTMLElement) {
+      cursor = row.dataset["key"];
+      tabbing(row.parentElement ?? rows);
+    }
+  };
+
+  /** The arrow keys move between the rows, Home and End to the ends. */
+  const onListKey = (event: KeyboardEvent) => {
+    if (!moves.includes(event.key)) return;
+
+    const list = event.currentTarget;
+
+    if (!(list instanceof HTMLElement)) return;
+
+    const items = rowItems(list);
+    const at = items.findIndex((each) => each === document.activeElement);
+    const last = items.length - 1;
+
+    const step = event.key === "ArrowDown" ? 1 : -1;
+
+    const next = Match.value(event.key).pipe(
+      Match.when("Home", () => 0),
+      Match.when("End", () => last),
+      Match.orElse(() => Math.min(last, Math.max(0, at + step))),
+    );
+
+    event.preventDefault();
+    items[next]?.focus();
+  };
+
+  for (const list of [rows, results]) {
+    list.addEventListener("keydown", onListKey);
+    list.addEventListener("focusin", onFocus);
+  }
+
+  /** Down from the search goes to the rows; Esc clears it first. */
+  search.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      const list = results.hidden ? rows : results;
+
+      event.preventDefault();
+      (
+        rowItems(list).find((each) => each.tabIndex === 0) ?? rowItems(list)[0]
+      )?.focus();
+    } else if (event.key === "Escape" && query !== "") {
+      event.preventDefault();
+      event.stopPropagation();
+      search.value = "";
+      query = "";
+      showResults();
+    }
   });
 
+  search.addEventListener("input", () => {
+    query = search.value;
+    showResults();
+  });
+
+  // The list's width: kept on this device, and never animated
+
+  const storedWidth = () =>
+    Option.getOrUndefined(decodeWidth(storage.get(widthKey)));
+
+  const showWidth = (width: number | undefined) => {
+    split.style.setProperty(
+      "--list-width",
+      width === undefined ? "" : `${width}px`,
+    );
+    handle.value = width ?? listRem.fallback * rem;
+  };
+
+  showWidth(storedWidth());
+  handle.addEventListener("input", () => showWidth(handle.value));
+  handle.addEventListener("change", () => {
+    showWidth(handle.value);
+    storage.set(widthKey, handle.value);
+  });
+  handle.addEventListener("cancel", () => showWidth(storedWidth()));
+
+  // Unsaved changes
+
+  const unsavedIn = (id: SectionId | undefined) =>
+    isBuffered(id) && unsaved.includes(id);
+
+  const say = (message: string, tone: "danger" | "success" = "success") => {
+    note.textContent = message;
+    note.setAttribute("tone", tone);
+    note.hidden = message === "";
+  };
+
+  /** Draws the buffered sections once the settings are known, and again after a save or a discard. */
+  const rendered = new Set<BufferedSection>();
+
+  const renderers: Record<BufferedSection, () => void> = {
+    sources: () => sourcesPart?.render(),
+    cameras: () => camerasPart.render(),
+    recording: () => recordingPart.render(),
+    detection: () => detectionPart?.render(),
+  };
+
+  const ensure = (id: SectionId | undefined) => {
+    if (!loaded || !isBuffered(id) || rendered.has(id)) return;
+
+    rendered.add(id);
+    renderers[id]();
+  };
+
+  const renderAgain = () => {
+    rendered.clear();
+    ensure(shownSection());
+  };
+
+  /** The sections with edits, from the fields as they are now against what the server last sent. */
+  const check = () => {
+    const saved = state.saved;
+    const now = payload(state);
+
+    unsaved =
+      saved === undefined
+        ? []
+        : bufferedSections.filter((id) => !sameIn(id, now, saved));
+    dirty.update(unsaved.join(","));
+    save.disabled = !unsavedIn(shownSection());
+    invalidate();
+    refreshRows();
+  };
+
+  /** Puts every section back to what the server last sent. */
+  const discard = () => {
+    if (state.saved !== undefined) adopt(state, state.saved);
+
+    unsaved = [];
+    renderAgain();
+    say("");
+    save.disabled = true;
+    invalidate();
+    refreshRows();
+  };
+
+  // Save stays off until something changes, and leaving Settings or the tab with changes asks first
+  const dirty = new DirtyState<string>({ discard });
+
+  dirty.start("");
+
+  const camerasPart = camerasSection(holders.cameras, { state, describe });
+
+  const recordingPart = recordingSection(holders.recording, {
+    state,
+    describe,
+  });
+
+  sourcesPart = sourcesSection(holders.sources, {
+    state,
+    describe,
+    confirm,
+    changed: check,
+  });
+  detectionPart = detectionSection(holders.detection, {
+    state,
+    describe,
+    changed: check,
+  });
+
+  // Each buffered section's own fields tell the page it has edits, once their own listeners have written them
+  for (const id of bufferedSections) {
+    for (const type of ["input", "change"]) {
+      holders[id].addEventListener(type, check);
+    }
+  }
+
+  notifications = notificationsPanel(holders.notifications, {
+    worker: options.worker,
+    androidApp: options.androidApp,
+    describe,
+    onChange: invalidate,
+  });
+
+  const devices = devicesPanel(holders.devices, {
+    describe,
+    confirm,
+    onCount: (count) => {
+      counts = { ...counts, devices: count };
+      refreshRows();
+    },
+  });
+
+  const backups = backupsPanel(holders.backups, {
+    describe,
+    confirm,
+    onCount: (count) => {
+      counts = { ...counts, backups: count };
+      refreshRows();
+    },
+  });
+
+  about = aboutPanel(holders.about, {
+    describe,
+    install: options.install,
+    androidApp: options.androidApp,
+    onChange: invalidate,
+  });
+
+  // Showing a section
+
+  /** The setting a search jumped to is marked for a moment, and has the focus. */
+  const mark = (target: HTMLElement) => {
+    focusBack = false;
+    clearTimeout(marking);
+    root.querySelector("[data-found]")?.removeAttribute("data-found");
+    target.setAttribute("data-found", "");
+    target.scrollIntoView({ block: "center" });
+
+    const control = target.matches(controls)
+      ? target
+      : (target.querySelector(controls) ?? target);
+
+    if (!(control instanceof HTMLElement)) return;
+
+    if (control === target && !target.matches(controls)) {
+      target.tabIndex = -1;
+    }
+
+    control.focus({ preventScroll: true });
+    marking = setTimeout(() => {
+      target.removeAttribute("data-found");
+    }, markedMs);
+  };
+
+  /** Shows the setting a search found, in its section's source or camera first. */
+  const reveal = (setting: Setting) => {
+    if (setting.sub !== undefined) {
+      if (setting.section === "sources") sourcesPart?.pick(setting.sub);
+
+      if (setting.section === "detection") detectionPart?.pick(setting.sub);
+    }
+
+    const held = holders[setting.section];
+
+    const shown = (found: Element | null) =>
+      found instanceof HTMLElement && found.getClientRects().length > 0
+        ? found
+        : undefined;
+
+    const target =
+      shown(held.querySelector(`[data-find="${CSS.escape(setting.id)}"]`)) ??
+      shown(held.querySelector(".settings-menu"));
+
+    if (target !== undefined) mark(target);
+  };
+
+  const paint = () => {
+    const shown = shownSection();
+    const info = shown === undefined ? undefined : sections[shown];
+
+    ensure(shown);
+
+    // A note is about the section it was said in
+    if (noteFor !== shown) {
+      say("");
+      noteFor = shown;
+    }
+
+    split.dataset["view"] = narrow
+      ? section === undefined
+        ? "list"
+        : "detail"
+      : "split";
+    root.dataset["section"] = shown ?? "";
+
+    for (const id of sectionIds) holders[id].hidden = id !== shown;
+
+    title.textContent = info?.title ?? "";
+    save.hidden = !isBuffered(shown);
+    save.disabled = !unsavedIn(shown);
+    skeleton.hidden = loaded || !isBuffered(shown) || !failed.hidden;
+    refreshRows();
+  };
+
+  /** The list comes back over a section, or the section over the list, as the screen is narrow. */
+  const settle = () => {
+    if (narrow && section === undefined && returnTo !== undefined) {
+      const list = results.hidden ? rows : results;
+
+      list.scrollTop = listScroll;
+      cursor = returnTo;
+      tabbing(list);
+      rowItems(list)
+        .find((each) => each.dataset["key"] === returnTo)
+        ?.focus({ preventScroll: true });
+      returnTo = undefined;
+    }
+
+    if (focusBack && narrow && section !== undefined) {
+      focusBack = false;
+      back.focus({ preventScroll: true });
+    }
+  };
+
+  /** What changing section shows: the section slides in, on a narrow screen as a page of its own. */
+  const show = (
+    from: SectionId | undefined,
+    type: "gw-forward" | "gw-back",
+    after?: () => void,
+  ) => {
+    const next = shownSection();
+
+    if (narrow) {
+      if (next === undefined) {
+        returnTo = cursor ?? from;
+      } else {
+        listScroll = (results.hidden ? rows : results).scrollTop;
+      }
+
+      focusBack = next !== undefined;
+    }
+
+    const apply = () => {
+      paint();
+      after?.();
+      settle();
+    };
+
+    if (root.hidden || from === next) {
+      apply();
+
+      return;
+    }
+
+    root.toggleAttribute("data-moving", true);
+    void withViewTransition(apply, { types: [type] }).finally(() => {
+      root.toggleAttribute("data-moving", false);
+    });
+  };
+
+  /** A section is picked: it is in the address, with an entry of its own to go back through on a narrow screen. */
+  const pick = (id: SectionId, after?: () => void) => {
+    if (id === section) {
+      after?.();
+
+      return;
+    }
+
+    const from = shownSection();
+    const pushes = narrow && section === undefined;
+    const type = slide(from, id);
+
+    section = id;
+    pushedByList = pushes || pushedByList;
+    navigate(href("settings", { search: { section: id } }), {
+      replace: !pushes,
+    });
+    show(from, type, after);
+  };
+
+  /** Back to the list: a step back through history when the list pushed the section, else the list takes the entry's place. */
+  const goBack = () => {
+    if (section === undefined) return;
+
+    if (pushedByList) {
+      pushedByList = false;
+      history.back();
+
+      return;
+    }
+
+    const from = shownSection();
+
+    section = undefined;
+    navigate(href("settings"), { replace: true });
+    show(from, "gw-back");
+  };
+
+  /** Goes to a section, or back to the list: asks first when the one being left has edits that aren't saved. */
+  const select = (
+    id: SectionId | undefined,
+    anchor?: Element,
+    after?: () => void,
+  ) => {
+    const left = shownSection();
+    const target = narrow ? id : (id ?? sectionIds[0]);
+
+    if (left !== undefined && target !== left && unsavedIn(left)) {
+      confirm.ask(
+        {
+          heading: `Leave ${sections[left].title}?`,
+          text: "Its changes aren't saved. Leaving discards them.",
+          label: "Discard",
+          run: () => {
+            discard();
+
+            if (id === undefined) goBack();
+            else pick(id, after);
+          },
+        },
+        anchor,
+      );
+
+      return;
+    }
+
+    if (id === undefined) goBack();
+    else pick(id, after);
+  };
+
+  /** A setting is picked from the search: its section opens with it marked. */
+  const jump = (setting: Setting, anchor?: Element) => {
+    select(setting.section, anchor, () => reveal(setting));
+  };
+
+  const open = (asked: SectionId | undefined) => {
+    if (asked === section) return;
+
+    const left = shownSection();
+    const target = narrow ? asked : (asked ?? sectionIds[0]);
+
+    // Back and Forward: the entry is already there, so a step that would
+    // leave edits behind is put back and asked about
+    if (left !== undefined && target !== left && unsavedIn(left)) {
+      history.pushState(
+        null,
+        "",
+        href("settings", section === undefined ? {} : { search: { section } }),
+      );
+      confirm.ask({
+        heading: `Leave ${sections[left].title}?`,
+        text: "Its changes aren't saved. Leaving discards them.",
+        label: "Discard",
+        run: () => {
+          discard();
+          history.back();
+        },
+      });
+
+      return;
+    }
+
+    pushedByList = false;
+    section = asked;
+    show(left, slide(left, target));
+  };
+
+  screen.addEventListener("change", () => {
+    narrow = screen.matches;
+    paint();
+  });
+
+  back.addEventListener("click", () => select(undefined, back));
+
+  // Esc on a narrow screen leaves a section for the list, unless something inside has just used it
+  root.addEventListener("keydown", (event) => {
+    if (
+      event.key !== "Escape" ||
+      event.defaultPrevented ||
+      !narrow ||
+      section === undefined ||
+      confirm.asking ||
+      event
+        .composedPath()
+        .some(
+          (each) =>
+            each instanceof Element &&
+            each.matches("gw-popover, gw-dialog, gw-select, gw-menu-button"),
+        )
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    select(undefined);
+  });
+
+  // Saving
+
   const loadCameras = () =>
-    call((api) => api.cameras.list()).catch(() => cameras);
+    call((api) => api.cameras.list()).catch(() => state.cameras);
 
   const loadUploadable = () =>
     call((api) => api.sources.list())
@@ -861,10 +937,10 @@ export const settingsPage = (options: SettingsOptions): SettingsPage => {
             all.filter((source) => source.uploads).map((source) => source.id),
           ),
       )
-      .catch(() => uploadable);
+      .catch(() => state.uploadable);
 
-  const save = async () => {
-    const found = problems();
+  const saveSection = async (id: BufferedSection) => {
+    const found = problems(state, id);
 
     if (found.length > 0) {
       say(found.join("; "), "danger");
@@ -872,80 +948,90 @@ export const settingsPage = (options: SettingsOptions): SettingsPage => {
       return;
     }
 
-    if (saveButton !== null) saveButton.loading = true;
+    const sending = merged(state, id);
+
+    if (sending === undefined) return;
+
+    save.loading = true;
+
+    const shown = sourcesPart?.selected();
 
     try {
       const stored = await call((api) =>
-        api.sources.save({ payload: payload() }),
+        api.sources.save({ payload: sending }),
       );
 
-      show(stored);
-      say("Saved. The sources you changed are starting again.", "success");
+      adopt(state, stored);
+      say(
+        id === "sources"
+          ? "Saved. The sources you changed are starting again."
+          : "Saved.",
+      );
       await options.onSaved();
-      [cameras, uploadable] = await Promise.all([
+      [state.cameras, state.uploadable] = await Promise.all([
         loadCameras(),
         loadUploadable(),
       ]);
-      render();
-      dirty.start(payload());
+      unsaved = [];
+      dirty.start("");
+      renderAgain();
+
+      // A source just saved keeps the focus of the page, under its id for a key
+      if (shown !== undefined) sourcesPart?.pick(shown);
+
+      invalidate();
+      paint();
     } catch (error) {
       say(error instanceof Error ? error.message : String(error), "danger");
     } finally {
-      if (saveButton !== null) saveButton.loading = false;
+      save.loading = false;
     }
   };
 
-  if (saveButton !== null) {
-    saveButton.setAttribute("icon", phFloppyDisk);
-    saveButton.disabled = true;
-    saveButton.addEventListener("click", () => void save());
-  }
+  save.addEventListener("click", () => {
+    const shown = shownSection();
 
-  if (orderList !== null) {
-    orderList.addEventListener("change", () => {
-      order = orderList.items.map((item) => item.value);
-    });
-  }
+    if (isBuffered(shown)) void saveSection(shown);
+  });
 
-  // Each field's own listener writes its value first, then this compares
-  for (const type of ["input", "change"]) {
-    list?.closest(".page")?.addEventListener(type, () => {
-      dirty.update(payload());
-    });
-  }
-
-  const start = async () => {
+  const loadSettings = async (): Promise<void> => {
     try {
-      const [loadedKinds, settings, known, sending] = await Promise.all([
+      const [kinds, settings, known, sending] = await Promise.all([
         call((api) => api.sources.kinds()),
         call((api) => api.sources.settings()),
         loadCameras(),
         loadUploadable(),
       ]);
 
-      kinds = loadedKinds;
-      cameras = known;
-      uploadable = sending;
-      show(settings);
-
-      if (addMenu !== null) {
-        addMenu.items = kinds.map((kind): MenuItem => ({
-          value: kind.kind,
-          label: kind.name,
-          description: kind.description,
-        }));
-      }
-
-      render();
-      dirty.start(payload());
+      state.kinds = kinds;
+      state.cameras = known;
+      state.uploadable = sending;
+      adopt(state, settings);
+      loaded = true;
+      failed.hidden = true;
+      dirty.start("");
+      renderAgain();
+      invalidate();
+      paint();
     } catch (error) {
-      say(
-        `The settings can't be loaded yet: ${error instanceof Error ? error.message : String(error)}`,
-        "danger",
-      );
-      setTimeout(() => void start(), 5000);
+      failed.textContent = `The settings can't be loaded yet: ${error instanceof Error ? error.message : String(error)}`;
+      failed.hidden = false;
+      skeleton.hidden = true;
+      setTimeout(() => void loadSettings(), 5000);
     }
   };
 
-  return { start };
+  paint();
+
+  return {
+    start: async () => {
+      void notifications?.start();
+      void devices.start();
+      void backups.start();
+      void about?.start();
+      await loadSettings();
+    },
+    open,
+    plays: (kind) => notifications?.plays(kind) ?? false,
+  };
 };

@@ -1589,46 +1589,382 @@ gw-table gw-sheet {
   touch-action: none;
 }
 
-/* The Sources heading on the Settings page, set apart from the panels above */
-.settings-sources {
-  margin-block-start: var(--gw-space-4);
+/* The Settings page: a list of sections beside the one picked, filling the
+   window under what's above it, as the players do */
+.settings-page {
+  --fill-height: calc(
+    100dvh - var(--gw-fill-top, var(--gw-app-bar-height, 3.5rem)) -
+      var(--gw-space-5)
+  );
+  grid-template-rows: minmax(0, 1fr);
+  height: var(--fill-height);
+  min-height: 20rem;
 }
 
-/* A part of a source's card on the Settings page, such as its cameras */
+/* The page's own swap is left to the section's: only the section slides
+   while one changes, and the list stays put */
+.settings-page[data-moving] {
+  view-transition-name: none;
+}
+
+.settings-split {
+  --list: min(var(--list-width, 32rem), calc(100% - 24rem));
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--list) minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  border: var(--gw-border-width, 1px) solid var(--gw-color-border-quiet);
+  border-radius: var(--gw-radius-md, 8px);
+}
+
+.settings-split[data-view="list"],
+.settings-split[data-view="detail"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.settings-split[data-view="list"] .settings-detail-pane,
+.settings-split[data-view="list"] gw-resize-handle,
+.settings-split[data-view="detail"] .settings-list-pane,
+.settings-split[data-view="detail"] gw-resize-handle {
+  display: none;
+}
+
+.settings-split:has(gw-resize-handle[dragging]) {
+  cursor: col-resize;
+  user-select: none;
+}
+
+gw-resize-handle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(
+    var(--list) - var(--gw-resize-handle-size, 1.5rem) / 2
+  );
+  z-index: 2;
+}
+
+.settings-list-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-inline-end: var(--gw-border-width, 1px) solid
+    var(--gw-color-border-quiet);
+}
+
+.settings-split[data-view="list"] .settings-list-pane {
+  border-inline-end: 0;
+}
+
+.settings-page[data-moving] .settings-detail-pane,
+.settings-page[data-moving]
+  .settings-split:not([data-view="split"])
+  .settings-list-pane {
+  view-transition-name: settings-pane;
+  view-transition-class: gw-page;
+}
+
+.settings-search {
+  flex: none;
+  padding: var(--gw-space-2);
+}
+
+.settings-rows {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  align-content: start;
+  min-height: 0;
+  padding: 0 var(--gw-space-2) var(--gw-space-4);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+/* A section, a search hit or a source or camera to pick: an icon, its name
+   and what it holds under it, and its marks at the end */
+.settings-item,
+.settings-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon title end"
+    "icon hint end";
+  column-gap: var(--gw-space-3);
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: var(--gw-target-min, 2.75rem);
+  padding: var(--gw-space-2) var(--gw-space-3);
+  font: inherit;
+  color: var(--gw-color-text-primary);
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--gw-radius-control, 8px);
+}
+
+.settings-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title end"
+    "hint end";
+}
+
+.settings-item:hover,
+.settings-row:hover {
+  background: var(--gw-color-fill-neutral-hovered);
+}
+
+.settings-item[aria-current="true"],
+.settings-row[aria-current="true"] {
+  background: var(--gw-color-fill-accent-quiet);
+}
+
+.settings-item:focus-visible,
+.settings-row:focus-visible {
+  outline: var(--gw-focus-width, 2px) solid var(--gw-color-focus);
+  outline-offset: calc(-1 * var(--gw-focus-width, 2px));
+}
+
+.settings-item svg {
+  grid-area: icon;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  fill: currentcolor;
+  color: var(--gw-color-text-secondary);
+}
+
+.settings-item[aria-current="true"] svg {
+  color: var(--gw-color-accent);
+}
+
+:is(.settings-item, .settings-row) .title {
+  grid-area: title;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--gw-color-text-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.settings-item, .settings-row)[aria-current="true"] .title {
+  font-weight: var(--gw-font-weight-strong, 600);
+}
+
+:is(.settings-item, .settings-row) .hint {
+  grid-area: hint;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--gw-font-size-xs);
+  color: var(--gw-color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.settings-item, .settings-row) .end {
+  display: flex;
+  grid-area: end;
+  gap: var(--gw-space-2);
+  align-items: center;
+  font-size: var(--gw-font-size-s);
+  font-variant-numeric: tabular-nums;
+  color: var(--gw-color-text-secondary);
+}
+
+.settings-none {
+  padding: var(--gw-space-2) 0;
+  margin: 0;
+  color: var(--gw-color-text-secondary);
+}
+
+.settings-rows .settings-none {
+  padding: var(--gw-space-4) var(--gw-space-3);
+}
+
+.settings-detail-pane {
+  min-width: 0;
+  min-height: 0;
+  padding-inline: var(--gw-space-4);
+  padding-block-end: var(--gw-space-6);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.settings-split:not([data-view="split"]) .settings-detail-pane {
+  padding-inline: var(--gw-space-3);
+}
+
+/* The section's name and its Save stay in view as it scrolls */
+.settings-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gw-space-1) var(--gw-space-2);
+  align-items: center;
+  margin-block-end: var(--gw-space-3);
+  padding-block: var(--gw-space-2);
+  background: var(--gw-color-surface-default);
+  border-block-end: var(--gw-border-width, 1px) solid
+    var(--gw-color-border-quiet);
+}
+
+.settings-head h2 {
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--gw-font-size-l);
+  color: var(--gw-color-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.settings-back {
+  flex: none;
+}
+
+.settings-split[data-view="split"] .settings-back {
+  display: none;
+}
+
+.settings-note {
+  flex: 1 1 100%;
+}
+
+.settings-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gw-space-4);
+  max-inline-size: 56rem;
+  container-type: inline-size;
+}
+
+/* A part of a section, such as a source's cameras or a group of settings */
 .settings-group {
   display: grid;
   gap: var(--gw-space-3);
-  margin-block-start: var(--gw-space-4);
+  padding-block-end: var(--gw-space-3);
 }
 
-/* The Recording and Backups panels' first group sits at the panel's top */
-.settings-recording .settings-group:first-child,
-.settings-backups .settings-group:first-child {
-  margin-block-start: 0;
-}
-
+.settings-group h3,
 .settings-group h4,
 .settings-group p {
   margin: 0;
 }
 
 .settings-group > div > p {
+  font-size: var(--gw-font-size-s);
   color: var(--gw-color-text-secondary);
 }
 
-/* The Detection panel's first camera sits at the panel's top */
-.settings-detection .settings-group:first-child {
-  margin-block-start: 0;
+.settings-group h3 {
+  font-size: var(--gw-font-size-m);
+  color: var(--gw-color-text-strong);
 }
 
-/* A camera's kinds in the Notifications panel, its name just above them */
+/* A camera's name and whether it's shown, in a row of the Cameras section */
+.settings-camera {
+  display: flex;
+  gap: var(--gw-space-3);
+  align-items: center;
+}
+
+.settings-camera > gw-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A source or camera to pick: a list beside its editor where there is room,
+   a menu above it where there isn't */
+.settings-pick {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: var(--gw-space-4);
+  align-items: start;
+}
+
+.settings-picker {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+
+.settings-menu {
+  display: none;
+}
+
+.settings-editor {
+  display: grid;
+  gap: var(--gw-space-4);
+  min-width: 0;
+}
+
+.settings-editor-title {
+  display: flex;
+  gap: var(--gw-space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-editor-title h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@container (inline-size < 36rem) {
+  .settings-pick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-picker {
+    display: none;
+  }
+
+  .settings-menu {
+    display: block;
+  }
+}
+
+/* A camera's kinds in Notifications, its name just above them */
 .notifications-camera {
   gap: var(--gw-space-2);
-  margin-block-start: var(--gw-space-3);
 }
 
-.notifications-camera h5 {
+.notifications-camera h4 {
   margin: 0;
+}
+
+/* What a search jumped to, marked until it fades */
+[data-found] {
+  border-radius: var(--gw-radius-control, 8px);
+  animation: found 1600ms var(--gw-motion-easing, ease-out);
+}
+
+@keyframes found {
+  from {
+    background: var(--gw-color-fill-accent-quiet);
+    outline: var(--gw-focus-width, 2px) solid var(--gw-color-accent);
+  }
+
+  to {
+    background: transparent;
+    outline: var(--gw-focus-width, 2px) solid transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-found] {
+    background: var(--gw-color-fill-accent-quiet);
+    outline: var(--gw-focus-width, 2px) solid var(--gw-color-accent);
+    animation: none;
+  }
+}
+
+.detection-camera {
+  display: grid;
+  gap: var(--gw-space-3);
 }
 
 .detection-body {

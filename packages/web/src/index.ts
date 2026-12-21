@@ -37,9 +37,7 @@ import {
 import { Equal, Schema } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import config from "../pwa.config.ts";
-import { aboutPanel } from "./about.ts";
 import { connectAndroidApp } from "./android-app.ts";
-import { backupsPanel } from "./backups.ts";
 import { call, listenForEvents, onMismatched, onUnpaired } from "./api.ts";
 import { commandBar } from "./command-bar.ts";
 import {
@@ -48,7 +46,6 @@ import {
   loadCameras,
   recordedCameras,
 } from "./cameras.ts";
-import { devicesPanel } from "./devices.ts";
 import { eventsPage } from "./events.ts";
 import { homeAssistantSidebar } from "./home-assistant.ts";
 import { installOffer } from "./install.ts";
@@ -62,7 +59,6 @@ import {
   phVideoCamera,
 } from "./icons.ts";
 import { livePage } from "./live.ts";
-import { notificationsPanel } from "./notifications.ts";
 import { followAlertSounds } from "./alert-sounds.ts";
 import { pairPage } from "./pair.ts";
 import { recordingsPage } from "./recordings.ts";
@@ -242,9 +238,11 @@ for (const bar of document.querySelectorAll("gw-control-bar")) {
 
 // Both players fill the window under whatever shows above them
 fillWindow(
-  ...[find("div", "live-stage"), find("div", "playback-view")].filter(
-    (found) => found !== null,
-  ),
+  ...[
+    find("div", "live-stage"),
+    find("div", "playback-view"),
+    find("section", "settings-page"),
+  ].filter((found) => found !== null),
 );
 
 // Each page is a module of its own
@@ -296,13 +294,8 @@ const reloadCameras = async () => {
   if (showsLive(currentPage)) await live.show(known);
 };
 
-// Settings: started on its own, so a source that can't connect can be fixed
-const settings = settingsPage({ onSaved: reloadCameras });
-
-void settings.start();
-
 // The Android app, when the page runs in it: a tapped alert opens its page
-// here, and Settings shows the address the app opens
+// here, and About shows the address the app opens
 const androidApp = connectAndroidApp({
   onDeepLink: (url) => {
     if (new URL(url, location.href).origin === location.origin) navigate(url);
@@ -311,14 +304,7 @@ const androidApp = connectAndroidApp({
 }).catch(() => undefined);
 
 void androidApp.then((app) => {
-  const card = find("gw-card", "settings-android");
-  const row = find("gw-setting-row", "settings-android-row");
-
-  if (app === undefined || card === null) return;
-
-  card.hidden = false;
-
-  if (row !== null) row.description = app.address;
+  if (app === undefined) return;
 
   // The app icon's long-press shortcuts, the same pages the installed web
   // app's manifest gives, at this server's address
@@ -333,29 +319,21 @@ void androidApp.then((app) => {
       }),
     )
     .catch(() => undefined);
-
-  find("gw-button", "settings-android-change")?.addEventListener(
-    "click",
-    () => {
-      void app.changeAddress();
-    },
-  );
 });
 
-const notifications = notificationsPanel(pwa.worker, androidApp);
+// Settings: started on its own, so a source that can't connect can be fixed.
+// Its address names the section, and the page follows it
+const settings = settingsPage({
+  onSaved: reloadCameras,
+  install,
+  worker: pwa.worker,
+  androidApp,
+});
 
-void notifications.start();
+void settings.start();
 
 // Each pushed alert's sound, while the page is open
-followAlertSounds(notifications.plays);
-
-const devices = devicesPanel();
-
-void devices.start();
-
-void backupsPanel().start();
-
-void aboutPanel().start();
+followAlertSounds(settings.plays);
 
 /** Where the browser was sent to pair from, such as an embed, to go back to. */
 const pairFromKey = "kestrel:pair-from";
@@ -495,6 +473,10 @@ const showPage = (location: Location) => {
   if (location.name === "live") live.open(location.search);
 
   if (location.name === "embed") live.open({ ...location.search, embed: true });
+
+  // Settings follows its section in the address, asking first when the one
+  // shown has edits
+  if (location.name === "settings") settings.open(location.search.section);
 
   commands.update({
     page,

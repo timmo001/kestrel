@@ -13,6 +13,7 @@ import { CameraId, LocalDate, LocalTime } from "@timmo001/kestrel-core";
 import { Option, Schema, SchemaGetter } from "effect";
 import { Atom } from "effect/reactivity";
 import { newAddress } from "./addresses.ts";
+import { sectionIds } from "./settings-sections.ts";
 
 /** What a route's search params encode to: optional strings by name. */
 type SearchEncoded = { readonly [key: string]: string | undefined };
@@ -133,6 +134,15 @@ export const EmbedSearch = Schema.Struct({
 
 export interface EmbedSearch extends Schema.Schema.Type<typeof EmbedSearch> {}
 
+/** Settings: the section to open, such as `?section=backups`. Without one a wide screen shows the first and a narrow one the list. */
+export const SettingsSearch = Schema.Struct({
+  section: Schema.optional(Schema.Literals(sectionIds)),
+});
+
+export interface SettingsSearch extends Schema.Schema.Type<
+  typeof SettingsSearch
+> {}
+
 export const routes = {
   live: route("/", NoParams, LiveSearch),
   /** Live alone, for an iframe or a window of its own. */
@@ -141,7 +151,7 @@ export const routes = {
   events: route("/events", NoParams, NoSearch),
   sources: route("/sources", NoParams, NoSearch),
   activity: route("/activity", NoParams, NoSearch),
-  settings: route("/settings", NoParams, NoSearch),
+  settings: route("/settings", NoParams, SettingsSearch),
   /** Pairs this browser with the server, from a code typed in or in the address's `#code=`. */
   pair: route("/pair", NoParams, NoSearch),
 } as const;

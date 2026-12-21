@@ -30,6 +30,12 @@ import {
   phVideoCamera,
   phWarningCircle,
 } from "./icons.ts";
+import {
+  isSection,
+  sectionIds,
+  sections,
+  type SectionId,
+} from "./settings-sections.ts";
 
 /** The app bar's pages, as the router names them. */
 export type SearchPageName =
@@ -204,6 +210,7 @@ export const currentPage = (page: string): SearchPage =>
 /** An option's `value`, which `command-bar.ts` reads back. */
 export type SearchValue =
   | { readonly kind: "page"; readonly page: SearchPageName }
+  | { readonly kind: "settings"; readonly section: SectionId }
   | { readonly kind: "live"; readonly camera: string; readonly full: boolean }
   | {
       readonly kind: "recordings";
@@ -233,6 +240,12 @@ export const decodeValue = (value: string): SearchValue | undefined => {
       const page = searchPages.find((entry) => entry.name === read("page"));
 
       return page === undefined ? undefined : { kind, page: page.name };
+    }
+
+    case "settings": {
+      const section = read("section");
+
+      return isSection(section) ? { kind, section } : undefined;
     }
 
     case "live": {
@@ -376,6 +389,20 @@ export const searchOptions = (data: SearchData): ReadonlyArray<OptionItem> => {
         kindWeight.pages * (page.name === here.name ? listWeight : 1),
       );
     }),
+
+    ...sectionIds.map((id) =>
+      entry(
+        "pages",
+        {
+          value: encodeValue({ kind: "settings", section: id }),
+          label: `Settings: ${sections[id].title}`,
+          icon: sections[id].icon,
+          description: sections[id].hint,
+          keywords: ["settings", sections[id].title, sections[id].hint],
+        },
+        kindWeight.pages * (here.name === "settings" ? listWeight : 1) * 0.9,
+      ),
+    ),
 
     ...shown.map((camera) => {
       const source = sourceNames.get(camera.source) ?? camera.source;

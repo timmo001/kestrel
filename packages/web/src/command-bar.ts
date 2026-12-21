@@ -140,6 +140,9 @@ export const commandBar = ({ setTheme, setMode }: CommandBarOptions) => {
         case "page":
           navigate(href(value.page));
           break;
+        case "settings":
+          navigate(href("settings", { search: { section: value.section } }));
+          break;
         case "live": {
           const search = decodeLive({ camera: value.camera });
 
