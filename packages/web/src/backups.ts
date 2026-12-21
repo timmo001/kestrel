@@ -1,11 +1,13 @@
 /**
- * The Backups panel in Settings: makes a backup of the settings, the
- * server's own files, such as its paired devices, and the recordings, all of
- * them, some cameras' or none, to download or keep on the server; lists the
- * ones kept there; and restores one of those or a file from this device,
- * after asking what to do with the recordings already here and for a locked
- * one's passphrase. The server restarts once it's read the backup, and the
- * page loads again when it's back.
+ * The Backups section: makes a backup of the settings, the server's own
+ * files, such as its paired devices, and the recordings, all of them, some
+ * cameras' or none, to download or keep on the server; lists the ones kept
+ * there; and restores one of those or a file from this device, after asking
+ * what to do with the recordings already here and for a locked one's
+ * passphrase. Deleting a kept backup asks first. The server restarts once
+ * it's read the backup, and the page loads again when it's back.
+ *
+ * @module
  */
 import { type Camera, version, versionHeader } from "@timmo001/kestrel-core";
 import {
@@ -25,8 +27,22 @@ import {
   phTrash,
   phUploadSimple,
 } from "./icons.ts";
-import { group } from "./settings.ts";
-import { dateTimeFormat, element, find, isoDay } from "./shared.ts";
+import {
+  anchorOf,
+  button,
+  group,
+  marked,
+  type Confirmation,
+  type Describe,
+} from "./settings-parts.ts";
+import { dateTimeFormat, element, isoDay } from "./shared.ts";
+
+export interface BackupsOptions {
+  readonly describe: Describe;
+  readonly confirm: Confirmation;
+  /** After the backups load or change, so the section's row can show how many are kept. */
+  readonly onCount: (count: number) => void;
+}
 
 export interface BackupsPanel {
   /** Loads the cameras and the backups on the server, and shows them. */
@@ -56,20 +72,6 @@ const sizeText = (bytes: number) =>
     : bytes < 1024 ** 3
       ? `${(bytes / 1024 ** 2).toFixed(1)} MB`
       : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-
-const button = (
-  text: string,
-  icon: string,
-  variant: "neutral" | "danger" = "neutral",
-) => {
-  const created = element("gw-button", text);
-
-  created.setAttribute("icon", icon);
-  created.setAttribute("appearance", "outlined");
-  created.setAttribute("variant", variant);
-
-  return created;
-};
 
 /** Saves what's at `path` on the server as a file, without leaving the page. */
 const save = (path: string) => {
@@ -132,8 +134,11 @@ const upload = (
     request.send(file);
   });
 
-export const backupsPanel = (): BackupsPanel => {
-  const panel = find("gw-expansion", "settings-backups");
+export const backupsPanel = (
+  container: HTMLElement,
+  options: BackupsOptions,
+): BackupsPanel => {
+  const { describe, confirm } = options;
   const notice = element("gw-alert");
   const table = element("gw-table");
   const dialog = element("gw-dialog");
@@ -167,6 +172,7 @@ export const backupsPanel = (): BackupsPanel => {
       bytes: sizeText(backup.bytes),
       locked: backup.locked ? "Passphrase" : "None",
     }));
+    options.onCount(backups.length);
   };
 
   /** Waits for the backup job to end, then lists it. */
@@ -207,20 +213,22 @@ export const backupsPanel = (): BackupsPanel => {
   const download = button("Download", phDownloadSimple);
   const keep = button("Keep on the server", phArchive);
 
-  recordingsChoice.label = "Recordings";
+  recordingsChoice.label = describe("backup-recordings").label;
   recordingsChoice.options = [
     { value: "all", label: "Every camera" },
     { value: "some", label: "Some cameras" },
     { value: "none", label: "None" },
   ];
   recordingsChoice.value = recordings;
+  marked(recordingsChoice, "backup-recordings");
 
-  daysChoice.label = "Days";
+  daysChoice.label = describe("backup-days").label;
   daysChoice.options = [
     { value: "all", label: "Every day" },
     { value: "some", label: "Some days" },
   ];
   daysChoice.value = days;
+  marked(daysChoice, "backup-days");
 
   picks.style.setProperty("--gw-grid-min", "12rem");
   dayRange.style.setProperty("--gw-grid-min", "12rem");
@@ -228,13 +236,13 @@ export const backupsPanel = (): BackupsPanel => {
   to.label = "To";
   dayRange.append(from, to);
 
-  passphrase.label = "Passphrase";
+  passphrase.label = describe("backup-passphrase").label;
   passphrase.type = "password";
   passphrase.reveal = true;
   passphrase.optional = true;
   passphrase.autocomplete = "new-password";
-  passphrase.hint =
-    "Locks the backup, which holds the sources' logins. Restoring it needs this, and it can't be got back.";
+  passphrase.hint = describe("backup-passphrase").help;
+  marked(passphrase, "backup-passphrase");
 
   const showChoices = () => {
     picks.hidden = recordings !== "some";
@@ -368,7 +376,6 @@ export const backupsPanel = (): BackupsPanel => {
   const restorePassphrase = element("gw-input");
   const progress = element("p");
   const restoreButton = button("Restore", phArrowCounterClockwise, "danger");
-  const cancel = element("gw-button", "Cancel");
   let chosen: Chosen | undefined;
   let restoring = false;
 
@@ -396,10 +403,6 @@ export const backupsPanel = (): BackupsPanel => {
   restorePassphrase.reveal = true;
   restorePassphrase.autocomplete = "off";
 
-  cancel.setAttribute("appearance", "plain");
-  cancel.setAttribute("variant", "neutral");
-  cancel.addEventListener("click", () => dialog.close());
-  cancel.slot = "actions";
   restoreButton.slot = "actions";
   restoreButton.setAttribute("appearance", "filled");
 
@@ -415,7 +418,6 @@ export const backupsPanel = (): BackupsPanel => {
     ),
     restorePassphrase,
     progress,
-    cancel,
     restoreButton,
   );
 
@@ -568,16 +570,26 @@ export const backupsPanel = (): BackupsPanel => {
         restore.addEventListener("click", () =>
           ask({ name, locked: row["locked"] !== "None" }),
         );
-        remove.addEventListener("click", () => {
-          void call((api) => api.backups.remove({ params: { name } })).then(
-            load,
-            (error) =>
-              say(
-                error instanceof Error ? error.message : String(error),
-                "danger",
-              ),
-          );
-        });
+        remove.addEventListener("click", (event) =>
+          confirm.ask(
+            {
+              heading: `Delete ${String(row["made"])}?`,
+              text: "The backup is deleted from the server's backups folder, and can't be got back.",
+              label: "Delete",
+              run: () => {
+                void call((api) =>
+                  api.backups.remove({ params: { name } }),
+                ).then(load, (error) =>
+                  say(
+                    error instanceof Error ? error.message : String(error),
+                    "danger",
+                  ),
+                );
+              },
+            },
+            anchorOf(event),
+          ),
+        );
         cells.append(get, restore, remove);
 
         return cells;
@@ -589,27 +601,29 @@ export const backupsPanel = (): BackupsPanel => {
 
   restoreActions.append(fromFile, fileInput);
 
-  panel?.replaceChildren(
-    group(
-      "Make a backup",
-      "The settings, the sources' logins, the server's id, its paired devices and its activity always go in. Choose which recordings do.",
-      recordingsChoice,
-      picks,
-      daysChoice,
-      dayRange,
-      passphrase,
-      actions,
+  const makeAbout = describe("backup-make");
+  const keptAbout = describe("backup-kept");
+  const restoreAbout = describe("backup-restore");
+
+  container.replaceChildren(
+    marked(
+      group(
+        makeAbout.label,
+        makeAbout.help,
+        recordingsChoice,
+        picks,
+        daysChoice,
+        dayRange,
+        passphrase,
+        actions,
+      ),
+      "backup-make",
     ),
     notice,
-    group(
-      "Kept on the server",
-      "In the backups folder, in the server's state folder. Copy them somewhere else too, so they outlast the machine.",
-      table,
-    ),
-    group(
-      "Restore",
-      "From a backup kept on the server, with its Restore button, or from a file on this device.",
-      restoreActions,
+    marked(group(keptAbout.label, keptAbout.help, table), "backup-kept"),
+    marked(
+      group(restoreAbout.label, restoreAbout.help, restoreActions),
+      "backup-restore",
     ),
     dialog,
   );

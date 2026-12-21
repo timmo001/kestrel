@@ -1,12 +1,14 @@
 /**
- * The Notifications panel in Settings, for this device alone: whether its
- * browser gets alerts pushed to it, with Notify me and Stop notifying; then
- * what it's alerted to, which
- * is what needs you, such as a lost connection, and each camera's kinds of
- * event, and which of those play a sound. Changes save as they're made, by
- * the push client id this browser keeps, so each device has its own. In the
- * Android app, alerts come through the app's own push instead, and the
- * picked sounds play even while the app is closed.
+ * The Notifications section, for this device alone: whether its browser gets
+ * alerts pushed to it, with Notify me and Stop notifying; then what it's
+ * alerted to, which is what needs you, such as a lost connection, and each
+ * camera's kinds of event, and which of those play a sound. Changes apply as
+ * they're made, by the push client id this browser keeps, so each device has
+ * its own and there's no Save. In the Android app, alerts come through the
+ * app's own push instead, and the picked sounds play even while the app is
+ * closed.
+ *
+ * @module
  */
 import {
   AlertKind,
@@ -29,14 +31,25 @@ import { playSound } from "./alert-sounds.ts";
 import type { AndroidApp } from "./android-app.ts";
 import { call } from "./api.ts";
 import { phBell, phBellRinging, phBellSlash, phPlay } from "./icons.ts";
-import { group } from "./settings.ts";
-import { element, find } from "./shared.ts";
+import { button, group, marked, type Describe } from "./settings-parts.ts";
+import type { NotificationsScope } from "./settings-sections.ts";
+import { element } from "./shared.ts";
+
+export interface NotificationsOptions {
+  readonly worker: Promise<ServiceWorkerRegistration | undefined>;
+  readonly androidApp: Promise<AndroidApp | undefined>;
+  readonly describe: Describe;
+  /** After what's shown changes, so a search finds what's on the page. */
+  readonly onChange: () => void;
+}
 
 export interface NotificationsPanel {
   /** Reads where this browser's push stands and its rules, and shows them. */
   readonly start: () => Promise<void>;
   /** Whether this device's rules play a kind's sound. */
   readonly plays: (kind: AnyAlertKind) => boolean;
+  /** What's shown now, for the settings a search can find. */
+  readonly scope: () => NotificationsScope;
 }
 
 const clientKey = "kestrel:push-client";
@@ -136,21 +149,18 @@ const pushText = (state: PushState, android: AndroidApp | undefined) => {
   }
 };
 
-const button = (text: string, icon: string) => {
-  const created = element("gw-button", text);
-
-  created.setAttribute("icon", icon);
-  created.setAttribute("appearance", "outlined");
-  created.setAttribute("variant", "neutral");
-
-  return created;
-};
-
 export const notificationsPanel = (
-  worker: Promise<ServiceWorkerRegistration | undefined>,
-  androidApp: Promise<AndroidApp | undefined>,
+  container: HTMLElement,
+  options: NotificationsOptions,
 ): NotificationsPanel => {
-  const panel = find("gw-expansion", "settings-notifications");
+  const { worker, androidApp, describe } = options;
+
+  let shown: NotificationsScope = {
+    alerts: false,
+    sounds: false,
+    test: false,
+    cameras: [],
+  };
 
   /** Where this device's push stands: the app's own in the Android app, else the browser's. */
   const currentPushState = async (): Promise<PushState> => {
@@ -199,7 +209,8 @@ export const notificationsPanel = (
     const row = element("section");
 
     row.className = "settings-group notifications-camera";
-    row.append(element("h5", camera.name));
+    marked(row, `alerts:${camera.camera}`);
+    row.append(element("h4", camera.name));
 
     const kinds = element("gw-row");
 
@@ -233,7 +244,7 @@ export const notificationsPanel = (
 
     kinds.append(
       ...camera.kinds.map((kind) => {
-        const box = element("gw-checkbox");
+        const box = element("gw-switch");
 
         box.label = kindNames[kind];
         box.checked = current().includes(kind);
@@ -293,10 +304,10 @@ export const notificationsPanel = (
     return row;
   };
 
-  /** A kind's sound: a box to turn it on or off, and a button to hear it. */
+  /** A kind's sound: a switch to turn it on or off, and a button to hear it. */
   const soundRow = (kind: AnyAlertKind) => {
     const row = element("gw-row");
-    const box = element("gw-checkbox");
+    const box = element("gw-switch");
     const hear = element("gw-button");
 
     box.label = soundNames[kind];
@@ -330,7 +341,21 @@ export const notificationsPanel = (
     settings: AlertSettings | undefined,
     android: AndroidApp | undefined,
   ) => {
-    if (panel === null) return;
+    const rows = settings === undefined ? [] : settings.cameras;
+
+    const alerts =
+      settings !== undefined && (state === "subscribed" || state === "default");
+
+    shown = {
+      alerts,
+      sounds: alerts && state === "subscribed",
+      test: alerts && state === "subscribed" && rows.length > 0,
+      cameras: alerts
+        ? rows
+            .filter((camera) => camera.kinds.length > 0)
+            .map((camera) => ({ id: camera.camera, name: camera.name }))
+        : [],
+    };
 
     const actions = element("gw-row");
 
@@ -352,18 +377,21 @@ export const notificationsPanel = (
       actions.append(stop);
     }
 
-    const parts = [group("This device", pushText(state, android), actions)];
+    const parts = [
+      marked(
+        group(describe("device-push").label, pushText(state, android), actions),
+        "device-push",
+      ),
+    ];
 
     // Rules only mean something where alerts can arrive
-    if (
-      settings !== undefined &&
-      (state === "subscribed" || state === "default")
-    ) {
+    if (settings !== undefined && alerts) {
       const attention = element("gw-switch");
+      const attentionAbout = describe("attention");
 
-      attention.label = "Problems with the server";
-      attention.hint =
-        "Such as a source losing its connection or a disk failing";
+      attention.label = attentionAbout.label;
+      attention.hint = attentionAbout.help;
+      marked(attention, "attention");
       attention.checked = rules.attention;
       attention.addEventListener("change", () => {
         rules = {
@@ -380,12 +408,12 @@ export const notificationsPanel = (
         .filter((camera) => camera.kinds.length === 0)
         .map((camera) => camera.name);
 
-      const rows = settings.cameras
+      const cameraRows = settings.cameras
         .filter((camera) => camera.kinds.length > 0)
         .map(cameraRow);
 
       if (quiet.length > 0) {
-        rows.push(
+        cameraRows.push(
           element(
             "p",
             `${listFormat.format(quiet)} ${quiet.length === 1 ? "hasn't" : "haven't"} reported anything to alert about yet.`,
@@ -396,21 +424,24 @@ export const notificationsPanel = (
       parts.push(
         group(
           "What to alert about",
-          "For this device only. Changes save as you make them, and a camera alerts each kind at most once every five minutes.",
+          "For this device only. Changes apply as you make them, and a camera alerts each kind at most once every five minutes.",
           attention,
-          ...rows,
+          ...cameraRows,
         ),
       );
 
       // Sounds come with the alerts, so only once they arrive here
       if (state === "subscribed") {
         parts.push(
-          group(
-            "Sounds",
-            android !== undefined
-              ? "Which alerts play their own sound on this phone, even while Kestrel is closed. The rest make the phone's usual notification sound."
-              : "Which alerts play a sound while Kestrel is open on this device. Your phone or computer still makes its own notification sound.",
-            ...soundKinds.map(soundRow),
+          marked(
+            group(
+              describe("sounds").label,
+              android !== undefined
+                ? "Which alerts play their own sound on this phone, even while Kestrel is closed. The rest make the phone's usual notification sound."
+                : "Which alerts play a sound while Kestrel is open on this device. Your phone or computer still makes its own notification sound.",
+              ...soundKinds.map(soundRow),
+            ),
+            "sounds",
           ),
         );
 
@@ -420,7 +451,8 @@ export const notificationsPanel = (
       }
     }
 
-    panel.replaceChildren(...parts);
+    container.replaceChildren(...parts);
+    options.onChange();
   };
 
   /**
@@ -494,12 +526,15 @@ export const notificationsPanel = (
 
     actions.append(send);
 
-    return group(
-      "Test alert",
-      "Sends this device an alert from a real camera now, with its picture, sound and buttons, as one would arrive. A person, vehicle, animal or motion stays live for 20 seconds, then ends. Only this device gets it.",
-      row,
-      actions,
-      result,
+    return marked(
+      group(
+        describe("test-alert").label,
+        describe("test-alert").help,
+        row,
+        actions,
+        result,
+      ),
+      "test-alert",
     );
   };
 
@@ -524,5 +559,9 @@ export const notificationsPanel = (
     show(state, settings, android);
   };
 
-  return { start: load, plays: (kind) => rules.sounds.includes(kind) };
+  return {
+    start: load,
+    plays: (kind) => rules.sounds.includes(kind),
+    scope: () => shown,
+  };
 };

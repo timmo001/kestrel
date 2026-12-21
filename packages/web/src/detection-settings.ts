@@ -1,11 +1,15 @@
 /**
- * The Detection panel on the Settings page: for each camera with live
- * video, whether Kestrel looks for people, vehicles, animals and parcels on it, which
- * of its streams it reads, and the masks and zones drawn over a picture from
- * that stream. A mask is left out of what's watched for motion, such as a
- * road or a tree, and a zone names where something was found, such as Drive.
- * Shapes are drawn a point at a time with taps on the picture, and kept as
- * fractions of it, so they stay put whichever stream is read.
+ * The Detection section: a list of the cameras with live video, one picked
+ * and edited at a time. For the picked camera, whether Kestrel looks for
+ * people, vehicles, animals and parcels, which of its streams it reads, and
+ * the masks and zones drawn over a picture from that stream. A mask is left
+ * out of what's watched for motion, such as a road or a tree, and a zone
+ * names where something was found, such as Drive. Shapes are drawn a point at
+ * a time with taps on the picture, and kept as fractions of it, so they stay
+ * put whichever stream is read. Drawing is a mode of its own: it's named
+ * while it's on, with Keep and Cancel beside the picture, and Esc leaves it.
+ *
+ * @module
  */
 import {
   detectionLabels,
@@ -17,10 +21,23 @@ import {
 } from "@timmo001/kestrel-core";
 import { go2rtcPath } from "@timmo001/kestrel-server/api";
 import { serverUrl } from "./api.ts";
+import { ownLabel } from "./cameras.ts";
 import { phArrowCounterClockwise, phPlus, phTrash, phX } from "./icons.ts";
+import { shownName } from "./settings-cameras.ts";
+import {
+  button,
+  group,
+  marked,
+  none,
+  type Describe,
+} from "./settings-parts.ts";
+import { picker } from "./settings-picker.ts";
+import {
+  detectionChanged,
+  type EditState,
+  type Mutable,
+} from "./settings-state.ts";
 import { element } from "./shared.ts";
-
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 /** One camera's detection, as the page edits it. */
 export type DetectionDraft = Mutable<CameraDetection>;
@@ -66,349 +83,469 @@ const middle = (area: ReadonlyArray<DetectionPoint>): DetectionPoint => [
 const round = (value: number) =>
   Math.round(Math.min(1, Math.max(0, value)) * 1000) / 1000;
 
-const button = (text: string, icon?: string) => {
-  const created = element("gw-button", text);
-
-  if (icon !== undefined) created.setAttribute("icon", icon);
-  created.setAttribute("appearance", "outlined");
-  created.setAttribute("variant", "neutral");
-
-  return created;
-};
-
 /** What's being drawn: a mask or a zone, and its points so far. */
 interface Drawing {
   readonly kind: "mask" | "zone";
   readonly points: Array<DetectionPoint>;
 }
 
-/**
- * One camera's part of the panel. `turnOn` makes its detection the first
- * time it's switched on, and `changed` runs after every edit, so the page can
- * tell it has something to save.
- */
-export const cameraDetection = (
-  camera: Camera,
-  name: string,
-  draft: DetectionDraft | undefined,
-  options: {
-    readonly turnOn: () => DetectionDraft;
-    readonly changed: () => void;
-  },
-) => {
-  const section = element("section");
-  const heading = element("div");
-  const power = element("gw-switch");
-  const body = element("div");
+export interface DetectionOptions {
+  readonly state: EditState;
+  readonly describe: Describe;
+  /** After every edit, so the page can tell it has something to save. */
+  readonly changed: () => void;
+}
 
-  section.className = "settings-group detection-camera";
-  heading.className = "detection-heading";
-  body.className = "detection-body";
+export interface DetectionSection {
+  /** Draws the cameras again, such as after a save or a discard. */
+  readonly render: () => void;
+  /** Picks a camera by its id, to show its detection. */
+  readonly pick: (camera: string) => void;
+}
 
-  power.label = name;
-  power.checked = draft?.enabled ?? false;
-  power.hint = "Looks for these while something moves outside the masks";
-  heading.append(power);
-  section.append(heading, body);
+export const detectionSection = (
+  container: HTMLElement,
+  options: DetectionOptions,
+): DetectionSection => {
+  const { state, describe } = options;
 
-  let entry = draft;
+  const list = picker("Cameras", (camera) => pick(camera));
 
-  /** What's being drawn, if anything; it's dropped when the panel's built again. */
-  let drawing: Drawing | undefined;
+  let picked: string | undefined;
 
-  const fill = () => {
-    if (entry === undefined || !entry.enabled || camera.live === null) {
-      body.replaceChildren();
+  /** Ends the drawing of the camera that's shown, so its Esc key stops listening. */
+  let leaveDrawing: (() => void) | undefined;
 
-      return;
-    }
+  const live = () => state.cameras.filter((camera) => camera.live !== null);
 
-    const current = entry;
-    const live = camera.live;
+  const pickedCamera = () =>
+    live().find((camera) => camera.id === picked) ?? live()[0];
 
-    const stream = element("gw-segmented");
+  /** The list's rows, with whether each camera detects and has edits. */
+  const refresh = () => {
+    list.update(
+      live().map((camera) => ({
+        value: camera.id,
+        label: shownName(state, camera.id, ownLabel(camera)),
+        hint: state.detection.find((each) => each.camera === camera.id)?.enabled
+          ? "Detecting"
+          : "Off",
+        changed: detectionChanged(state, camera.id),
+      })),
+      pickedCamera()?.id,
+    );
+  };
 
-    stream.label = "Stream";
-    stream.options = [
-      { value: "sub", label: "Small" },
-      { value: "main", label: "Main" },
-    ];
-    stream.value = current.stream;
-    stream.addEventListener("change", () => {
-      current.stream = stream.value === "main" ? "main" : "sub";
-      options.changed();
+  /** After every edit: the page checks for changes, and the list shows which cameras have them. */
+  const changed = () => {
+    options.changed();
+    refresh();
+  };
+
+  /** One camera's part of the section. */
+  const cameraEditor = (camera: Camera) => {
+    const own = (part: string) => `detection:${camera.id}${part}`;
+    const name = shownName(state, camera.id, ownLabel(camera));
+    const power = element("gw-checkbox");
+    const body = element("div");
+    const section = element("div");
+
+    section.className = "detection-camera";
+    body.className = "detection-body";
+
+    power.label = `Detect on ${name}`;
+    power.hint = describe(own("")).help;
+    marked(power, own(""));
+    power.checked =
+      state.detection.find((each) => each.camera === camera.id)?.enabled ??
+      false;
+    section.append(power, body);
+
+    /** What's being drawn, if anything. */
+    let drawing: Drawing | undefined;
+
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || drawing === undefined) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      stopDrawing();
       fill();
-    });
-
-    const labels = element("gw-row");
-
-    labels.append(
-      ...detectionLabels.map((label) => {
-        const box = element("gw-checkbox");
-
-        box.label = labelNames[label];
-        box.checked = current.labels.includes(label);
-        box.addEventListener("change", () => {
-          current.labels = detectionLabels.filter((each) =>
-            each === label ? box.checked : current.labels.includes(each),
-          );
-          options.changed();
-        });
-
-        return box;
-      }),
-    );
-
-    // The picture, with the shapes over it in fractions of its size
-    const picture = element("div");
-    const image = element("img");
-    const overlay = svg("svg");
-
-    picture.className = "detection-picture";
-    image.alt = `A picture from ${name}`;
-    image.src = frameUrl(
-      current.stream === "sub" && live.sub !== null ? live.sub : live.main,
-    );
-    image.draggable = false;
-
-    // A small stream stretched to the main one's shape shows that way here too
-    if (current.stream === "sub" && live.subRatio !== null) {
-      picture.style.aspectRatio = String(live.subRatio);
-    }
-
-    overlay.setAttribute("viewBox", "0 0 1 1");
-    overlay.setAttribute("preserveAspectRatio", "none");
-    picture.append(image, overlay);
-
-    const drawAreas = () => {
-      overlay.replaceChildren(
-        ...current.masks.map((mask) => {
-          const polygon = svg("polygon");
-
-          polygon.setAttribute("class", "detection-mask");
-          polygon.setAttribute("points", pointsText(mask));
-
-          return polygon;
-        }),
-        ...current.zones.map((zone) => {
-          const polygon = svg("polygon");
-
-          polygon.setAttribute("class", "detection-zone");
-          polygon.setAttribute("points", pointsText(zone.area));
-
-          return polygon;
-        }),
-        ...(drawing === undefined
-          ? []
-          : [
-              (() => {
-                const line = svg("polyline");
-
-                line.setAttribute(
-                  "class",
-                  `detection-drawing detection-${drawing.kind}`,
-                );
-                line.setAttribute(
-                  "points",
-                  pointsText([
-                    ...drawing.points,
-                    ...drawing.points.slice(0, 1),
-                  ]),
-                );
-
-                return line;
-              })(),
-            ]),
-      );
-
-      // Zone names sit over the picture as text, so they don't stretch with it
-      for (const old of picture.querySelectorAll(".detection-name")) {
-        old.remove();
-      }
-
-      for (const zone of current.zones) {
-        const [x, y] = middle(zone.area);
-        const label = element("span", zone.name);
-
-        label.className = "detection-name";
-        label.style.left = `${x * 100}%`;
-        label.style.top = `${y * 100}%`;
-        picture.append(label);
-      }
-
-      for (const [x, y] of drawing?.points ?? []) {
-        const dot = element("span");
-
-        dot.className = "detection-name detection-dot";
-        dot.style.left = `${x * 100}%`;
-        dot.style.top = `${y * 100}%`;
-        picture.append(dot);
-      }
     };
 
-    picture.addEventListener("click", (event) => {
-      if (drawing === undefined) return;
+    const stopDrawing = () => {
+      drawing = undefined;
+      window.removeEventListener("keydown", onEscape, { capture: true });
+    };
 
-      const box = overlay.getBoundingClientRect();
+    const startDrawing = (next: Drawing) => {
+      drawing = next;
+      window.addEventListener("keydown", onEscape, { capture: true });
+    };
 
-      drawing.points.push([
-        round((event.clientX - box.left) / box.width),
-        round((event.clientY - box.top) / box.height),
-      ]);
-      picture.classList.toggle("drawing", true);
-      drawAreas();
-      tools();
-    });
+    leaveDrawing = stopDrawing;
 
-    // Adding a shape, or the steps of the one being drawn
-    const toolRow = element("gw-row");
+    const fill = () => {
+      const entry = state.detection.find((each) => each.camera === camera.id);
 
-    const tools = () => {
-      picture.classList.toggle("drawing", drawing !== undefined);
-
-      if (drawing === undefined) {
-        const mask = button("Add mask", phPlus);
-        const zone = button("Add zone", phPlus);
-
-        mask.addEventListener("click", () => {
-          drawing = { kind: "mask", points: [] };
-          drawAreas();
-          tools();
-        });
-        zone.addEventListener("click", () => {
-          drawing = { kind: "zone", points: [] };
-          drawAreas();
-          tools();
-        });
-        toolRow.replaceChildren(mask, zone);
+      if (entry === undefined || !entry.enabled || camera.live === null) {
+        body.replaceChildren();
 
         return;
       }
 
-      const drawn = drawing;
-      const finish = button(drawn.kind === "mask" ? "Keep mask" : "Keep zone");
-      const undo = button("Undo point", phArrowCounterClockwise);
-      const cancel = button("Cancel", phX);
+      const current = entry;
+      const sources = camera.live;
 
-      const hint = element(
-        "p",
-        drawn.points.length < 3
-          ? `Tap the picture at each corner, ${3 - drawn.points.length} more at least`
-          : "Tap for another corner, or keep it",
+      const stream = element("gw-segmented");
+
+      stream.label = describe(own(":stream")).label;
+      marked(stream, own(":stream"));
+      stream.options = [
+        { value: "sub", label: "Small" },
+        { value: "main", label: "Main" },
+      ];
+      stream.value = current.stream;
+      stream.addEventListener("change", () => {
+        current.stream = stream.value === "main" ? "main" : "sub";
+        changed();
+        fill();
+      });
+
+      const labelsAbout = describe(own(":labels"));
+      const labels = element("gw-row");
+
+      labels.setAttribute("role", "group");
+      labels.setAttribute("aria-label", labelsAbout.label);
+      labels.append(
+        ...detectionLabels.map((label) => {
+          const box = element("gw-checkbox");
+
+          box.label = labelNames[label];
+          box.checked = current.labels.includes(label);
+          box.addEventListener("change", () => {
+            current.labels = detectionLabels.filter((each) =>
+              each === label ? box.checked : current.labels.includes(each),
+            );
+            changed();
+          });
+
+          return box;
+        }),
       );
 
-      finish.setAttribute("variant", "brand");
-      finish.setAttribute("appearance", "filled");
-      finish.disabled = drawn.points.length < 3;
-      undo.disabled = drawn.points.length === 0;
+      // The picture, with the shapes over it in fractions of its size
+      const picture = element("div");
+      const image = element("img");
+      const overlay = svg("svg");
 
-      finish.addEventListener("click", () => {
-        if (drawn.kind === "mask") {
-          current.masks = [...current.masks, drawn.points];
-        } else {
-          current.zones = [
-            ...current.zones,
-            { name: `Zone ${current.zones.length + 1}`, area: drawn.points },
-          ];
+      picture.className = "detection-picture";
+      image.alt = `A picture from ${name}`;
+      image.src = frameUrl(
+        current.stream === "sub" && sources.sub !== null
+          ? sources.sub
+          : sources.main,
+      );
+      image.draggable = false;
+
+      // A small stream stretched to the main one's shape shows that way here too
+      if (current.stream === "sub" && sources.subRatio !== null) {
+        picture.style.aspectRatio = String(sources.subRatio);
+      }
+
+      overlay.setAttribute("viewBox", "0 0 1 1");
+      overlay.setAttribute("preserveAspectRatio", "none");
+      picture.append(image, overlay);
+
+      const drawAreas = () => {
+        overlay.replaceChildren(
+          ...current.masks.map((mask) => {
+            const polygon = svg("polygon");
+
+            polygon.setAttribute("class", "detection-mask");
+            polygon.setAttribute("points", pointsText(mask));
+
+            return polygon;
+          }),
+          ...current.zones.map((zone) => {
+            const polygon = svg("polygon");
+
+            polygon.setAttribute("class", "detection-zone");
+            polygon.setAttribute("points", pointsText(zone.area));
+
+            return polygon;
+          }),
+          ...(drawing === undefined
+            ? []
+            : [
+                (() => {
+                  const line = svg("polyline");
+
+                  line.setAttribute(
+                    "class",
+                    `detection-drawing detection-${drawing.kind}`,
+                  );
+                  line.setAttribute(
+                    "points",
+                    pointsText([
+                      ...drawing.points,
+                      ...drawing.points.slice(0, 1),
+                    ]),
+                  );
+
+                  return line;
+                })(),
+              ]),
+        );
+
+        // Zone names sit over the picture as text, so they don't stretch with it
+        for (const old of picture.querySelectorAll(".detection-name")) {
+          old.remove();
         }
 
-        drawing = undefined;
-        options.changed();
-        fill();
-      });
-      undo.addEventListener("click", () => {
-        drawn.points.pop();
+        for (const zone of current.zones) {
+          const [x, y] = middle(zone.area);
+          const label = element("span", zone.name);
+
+          label.className = "detection-name";
+          label.style.left = `${x * 100}%`;
+          label.style.top = `${y * 100}%`;
+          picture.append(label);
+        }
+
+        for (const [x, y] of drawing?.points ?? []) {
+          const dot = element("span");
+
+          dot.className = "detection-name detection-dot";
+          dot.style.left = `${x * 100}%`;
+          dot.style.top = `${y * 100}%`;
+          picture.append(dot);
+        }
+      };
+
+      picture.addEventListener("click", (event) => {
+        if (drawing === undefined) return;
+
+        const box = overlay.getBoundingClientRect();
+
+        drawing.points.push([
+          round((event.clientX - box.left) / box.width),
+          round((event.clientY - box.top) / box.height),
+        ]);
         drawAreas();
         tools();
       });
-      cancel.addEventListener("click", () => {
-        drawing = undefined;
-        drawAreas();
-        tools();
-      });
-      toolRow.replaceChildren(finish, undo, cancel, hint);
-    };
 
-    // Each mask and zone kept, to name a zone or remove one
-    const list = element("div");
+      // Adding a shape, or the steps of the one being drawn
+      const mode = element("gw-alert");
+      const toolRow = element("gw-row");
 
-    list.className = "detection-list";
+      const tools = () => {
+        picture.classList.toggle("drawing", drawing !== undefined);
+        mode.hidden = drawing === undefined;
 
-    const removeButton = (what: string, remove: () => void) => {
-      const created = button(`Remove ${what}`, phTrash);
+        if (drawing === undefined) {
+          const mask = button("Add mask", phPlus);
+          const zone = button("Add zone", phPlus);
 
-      created.setAttribute("appearance", "plain");
-      created.setAttribute("labels", "hide");
-      created.addEventListener("click", () => {
-        remove();
-        options.changed();
-        fill();
-      });
+          mask.addEventListener("click", () => {
+            startDrawing({ kind: "mask", points: [] });
+            drawAreas();
+            tools();
+          });
+          zone.addEventListener("click", () => {
+            startDrawing({ kind: "zone", points: [] });
+            drawAreas();
+            tools();
+          });
+          toolRow.replaceChildren(mask, zone);
 
-      return created;
-    };
+          return;
+        }
 
-    list.append(
-      ...current.masks.map((_mask, at) => {
-        const row = element("gw-row");
+        const drawn = drawing;
 
-        row.setAttribute("nowrap", "");
-        row.setAttribute("align", "center");
-        row.append(
-          element("span", `Mask ${at + 1}`),
-          removeButton(`mask ${at + 1}`, () => {
-            current.masks = current.masks.filter(
-              (_each, index) => index !== at,
-            );
-          }),
+        const finish = button(
+          drawn.kind === "mask" ? "Keep mask" : "Keep zone",
         );
 
-        return row;
-      }),
-      ...current.zones.map((zone: DetectionZone, at) => {
-        const row = element("gw-row");
-        const input = element("gw-input");
+        const undo = button("Undo point", phArrowCounterClockwise);
+        const cancel = button("Cancel", phX);
 
-        row.setAttribute("nowrap", "");
-        row.setAttribute("align", "end");
-        input.label = `Zone ${at + 1}`;
-        input.value = zone.name;
-        input.style.flex = "1";
-        input.addEventListener("input", () => {
-          current.zones = current.zones.map((each, index) =>
-            index === at ? { name: input.value, area: each.area } : each,
-          );
-          drawAreas();
+        mode.setAttribute("tone", "info");
+        mode.textContent =
+          drawn.points.length < 3
+            ? `Drawing a ${drawn.kind}: tap the picture at each corner, ${3 - drawn.points.length} more at least. Esc cancels.`
+            : `Drawing a ${drawn.kind}: tap for another corner, or keep it. Esc cancels.`;
+
+        finish.setAttribute("variant", "brand");
+        finish.setAttribute("appearance", "filled");
+        finish.disabled = drawn.points.length < 3;
+        undo.disabled = drawn.points.length === 0;
+
+        finish.addEventListener("click", () => {
+          if (drawn.kind === "mask") {
+            current.masks = [...current.masks, drawn.points];
+          } else {
+            current.zones = [
+              ...current.zones,
+              { name: `Zone ${current.zones.length + 1}`, area: drawn.points },
+            ];
+          }
+
+          stopDrawing();
+          changed();
+          fill();
         });
-        row.append(
-          input,
-          removeButton(`zone ${zone.name}`, () => {
-            current.zones = current.zones.filter(
-              (_each, index) => index !== at,
+        undo.addEventListener("click", () => {
+          drawn.points.pop();
+          drawAreas();
+          tools();
+        });
+        cancel.addEventListener("click", () => {
+          stopDrawing();
+          drawAreas();
+          tools();
+        });
+        toolRow.replaceChildren(finish, undo, cancel);
+      };
+
+      // Each mask and zone kept, to name a zone or remove one
+      const kept = element("div");
+
+      kept.className = "detection-list";
+
+      const removeButton = (what: string, remove: () => void) => {
+        const created = button(`Remove ${what}`, phTrash);
+
+        created.setAttribute("appearance", "plain");
+        created.setAttribute("labels", "hide");
+        created.addEventListener("click", () => {
+          remove();
+          changed();
+          fill();
+        });
+
+        return created;
+      };
+
+      kept.append(
+        ...current.masks.map((_mask, at) => {
+          const row = element("gw-row");
+
+          row.setAttribute("nowrap", "");
+          row.setAttribute("align", "center");
+          row.append(
+            element("span", `Mask ${at + 1}`),
+            removeButton(`mask ${at + 1}`, () => {
+              current.masks = current.masks.filter(
+                (_each, index) => index !== at,
+              );
+            }),
+          );
+
+          return row;
+        }),
+        ...current.zones.map((zone: DetectionZone, at) => {
+          const row = element("gw-row");
+          const input = element("gw-input");
+
+          row.setAttribute("nowrap", "");
+          row.setAttribute("align", "end");
+          input.label = `Zone ${at + 1}`;
+          input.value = zone.name;
+          input.style.flex = "1";
+          input.addEventListener("input", () => {
+            current.zones = current.zones.map((each, index) =>
+              index === at ? { name: input.value, area: each.area } : each,
             );
-          }),
-        );
+            drawAreas();
+          });
+          row.append(
+            input,
+            removeButton(`zone ${zone.name}`, () => {
+              current.zones = current.zones.filter(
+                (_each, index) => index !== at,
+              );
+            }),
+          );
 
-        return row;
-      }),
-    );
+          return row;
+        }),
+      );
 
-    drawAreas();
-    tools();
-    body.replaceChildren(stream, labels, picture, toolRow, list);
+      const areasAbout = describe(own(":areas"));
+
+      drawAreas();
+      tools();
+      body.replaceChildren(
+        stream,
+        marked(
+          group(labelsAbout.label, labelsAbout.help, labels),
+          own(":labels"),
+        ),
+        marked(
+          group(
+            areasAbout.label,
+            areasAbout.help,
+            mode,
+            picture,
+            toolRow,
+            kept,
+          ),
+          own(":areas"),
+        ),
+      );
+    };
+
+    power.addEventListener("change", () => {
+      const existing = state.detection.find(
+        (each) => each.camera === camera.id,
+      );
+
+      if (power.checked && existing === undefined) {
+        state.detection.push(newDetection(camera.id));
+      } else if (existing !== undefined) {
+        existing.enabled = power.checked;
+      }
+
+      stopDrawing();
+      changed();
+      fill();
+    });
+
+    fill();
+
+    return section;
   };
 
-  power.addEventListener("change", () => {
-    if (power.checked && entry === undefined) entry = options.turnOn();
+  const draw = () => {
+    leaveDrawing?.();
+    leaveDrawing = undefined;
 
-    if (entry !== undefined) entry.enabled = power.checked;
+    const camera = pickedCamera();
 
-    drawing = undefined;
-    options.changed();
-    fill();
-  });
+    picked = camera?.id;
 
-  fill();
+    if (camera === undefined) {
+      container.replaceChildren(
+        none("The cameras show here once their sources connect."),
+      );
 
-  return section;
+      return;
+    }
+
+    container.replaceChildren(list.frame);
+    refresh();
+    list.editor.replaceChildren(cameraEditor(camera));
+  };
+
+  const pick = (camera: string) => {
+    if (camera === picked) return;
+
+    picked = camera;
+    draw();
+  };
+
+  return { render: draw, pick };
 };
