@@ -145,7 +145,7 @@ export const backupsPanel = (
 
   // The make form's choices
   let cameras: ReadonlyArray<Camera> = [];
-  let recordings: RecordingsChoice = "all";
+  let recordings: RecordingsChoice = "none";
   let days: "all" | "some" = "all";
   const picked = new Set<string>();
 
@@ -212,6 +212,9 @@ export const backupsPanel = (
   const passphrase = element("gw-input");
   const download = button("Download", phDownloadSimple);
   const keep = button("Keep on the server", phArchive);
+  const estimate = element("span");
+
+  estimate.className = "backup-size";
 
   recordingsChoice.label = describe("backup-recordings").label;
   recordingsChoice.options = [
@@ -258,6 +261,8 @@ export const backupsPanel = (
         box.addEventListener("change", () => {
           if (box.checked) picked.add(camera.id);
           else picked.delete(camera.id);
+
+          void showSize();
         });
 
         return box;
@@ -271,6 +276,7 @@ export const backupsPanel = (
     }
 
     showChoices();
+    void showSize();
   });
 
   daysChoice.addEventListener("change", () => {
@@ -287,7 +293,11 @@ export const backupsPanel = (
     }
 
     showChoices();
+    void showSize();
   });
+
+  from.addEventListener("change", () => void showSize());
+  to.addEventListener("change", () => void showSize());
 
   /** What's missing from the form, if anything. */
   const problem = () => {
@@ -313,6 +323,26 @@ export const backupsPanel = (
       to: dated ? to.value : undefined,
       passphrase: passphrase.value === "" ? undefined : passphrase.value,
     };
+  };
+
+  // Only the newest choices' size is shown
+  let measured = 0;
+
+  /** Shows about how big the backup the form asks for comes out. */
+  const showSize = async () => {
+    const turn = ++measured;
+
+    estimate.textContent = "";
+
+    if (problem() !== undefined) return;
+
+    const size = await call((api) =>
+      api.backups.size({ payload: request() }),
+    ).catch(() => undefined);
+
+    if (turn === measured && size !== undefined) {
+      estimate.textContent = `About ${sizeText(size.bytes)}`;
+    }
   };
 
   download.addEventListener("click", () => {
@@ -367,7 +397,7 @@ export const backupsPanel = (
 
   const actions = element("gw-row");
 
-  actions.append(download, keep);
+  actions.append(download, keep, estimate);
 
   // Restoring, from the list or a file, after asking how
   const fromFile = button("Restore from a file", phUploadSimple);
@@ -634,6 +664,7 @@ export const backupsPanel = (
     start: async () => {
       cameras = await call((api) => api.cameras.list()).catch(() => cameras);
       showChoices();
+      void showSize();
       await load();
     },
   };

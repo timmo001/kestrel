@@ -1089,25 +1089,27 @@ const backupsMake = Command.make(
       ),
       Flag.withDefault(false),
     ),
-    noRecordings: Flag.Boolean("no-recordings").pipe(
-      Flag.withDescription("Leave the recordings out"),
+    recordings: Flag.Boolean("recordings").pipe(
+      Flag.withDescription(
+        "Put the recordings in too; they're left out otherwise",
+      ),
       Flag.withDefault(false),
     ),
     cameras: Flag.String("camera").pipe(
       Flag.withDescription(
-        "Only this camera's recordings, such as swann/3; give it again for more. Every camera's by default",
+        "With --recordings, only this camera's, such as swann/3; give it again for more. Every camera's by default",
       ),
       Flag.atLeast(0),
     ),
     from: Flag.String("from").pipe(
       Flag.withDescription(
-        "Only recordings from this day on, such as 2026-11-01",
+        "With --recordings, only from this day on, such as 2026-11-01",
       ),
       Flag.optional,
     ),
     to: Flag.String("to").pipe(
       Flag.withDescription(
-        "Only recordings up to and including this day, such as 2026-11-15",
+        "With --recordings, only up to and including this day, such as 2026-11-15",
       ),
       Flag.optional,
     ),
@@ -1145,6 +1147,16 @@ const backupsMake = Command.make(
       });
     }
 
+    if (
+      !options.recordings &&
+      (options.cameras.length > 0 || from !== undefined || to !== undefined)
+    ) {
+      return yield* new ClientError({
+        message:
+          "--camera, --from and --to choose among recordings: add --recordings",
+      });
+    }
+
     const cameras = yield* Effect.forEach(options.cameras, resolveCamera);
 
     const passphrase = options.lock
@@ -1152,7 +1164,7 @@ const backupsMake = Command.make(
       : undefined;
 
     const request: BackupRequest = {
-      recordings: options.noRecordings ? false : undefined,
+      recordings: options.recordings,
       cameras: cameras.length > 0 ? cameras : undefined,
       from,
       to,
@@ -1191,7 +1203,7 @@ const backupsMake = Command.make(
   }),
 ).pipe(
   Command.withDescription(
-    "Back up the settings, the sources' logins, the server's id, its paired devices and the recordings, all or some, and download it or keep it on the server",
+    "Back up the settings, the sources' logins, the server's id and its paired devices, and with --recordings the recordings, and download it or keep it on the server",
   ),
 );
 

@@ -1782,6 +1782,14 @@ gw-resize-handle {
   padding: var(--gw-space-4) var(--gw-space-3);
 }
 
+/* About how big the backup the form asks for is, beside its buttons */
+.backup-size {
+  align-self: center;
+  font-size: var(--gw-font-size-s);
+  font-variant-numeric: tabular-nums;
+  color: var(--gw-color-text-secondary);
+}
+
 .settings-detail-pane {
   min-width: 0;
   min-height: 0;

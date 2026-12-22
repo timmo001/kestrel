@@ -434,13 +434,13 @@ export const settingsOf = (scope: SettingsScope): ReadonlyArray<Setting> => [
     "backup-make",
     "backups",
     "Make a backup",
-    "The settings, the sources' logins, the server's id, its paired devices and its activity always go in. Choose which recordings do.",
+    "The settings, the sources' logins, the server's id, its paired devices and its activity always go in. Recordings only do if you pick them.",
   ),
   entry(
     "backup-recordings",
     "backups",
     "Recordings",
-    "Every camera's, some cameras' or none go into the backup.",
+    "None go into the backup unless you pick every camera's or some cameras'.",
   ),
   entry(
     "backup-days",

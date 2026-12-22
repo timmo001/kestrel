@@ -473,12 +473,12 @@ If it doesn't come up without a saved login, `op run` may be waiting for
 A backup holds everything a server needs to come back as it was: the
 sources and their logins (`sources.json`, and `recorder.env` where there's
 one), the server's id, its paired devices and owner token, push
-subscriptions and alert rules, the uploads it's been sent, the activity log, and the
-recordings. Make one in Settings, Backups, or with
-`kestrel backups make` (see [Agents](/agents)). It takes every camera's
-recordings by default; leave them out, or keep to some cameras or days.
-This machine's own CLI connections, and files the server
-makes again, such as go2rtc's config, stay out.
+subscriptions and alert rules, the uploads it's been sent and the activity log.
+Make one in Settings, Backups, or with `kestrel backups make` (see
+[Agents](/agents)). Recordings are left out unless you pick them: every
+camera's or some cameras', for every day or some days. This machine's own CLI
+connections, and files the server makes again, such as go2rtc's config, stay
+out.
 
 A backup is a `.kestrel-backup` file: a tar archive with
 `kestrel-backup.json`, saying what's in it, first. It's made as it's read,
@@ -492,6 +492,13 @@ Download it, or keep it in `backups` in the server's state folder, where
 the Backups section lists it to download, restore or delete. Copy the ones
 you keep somewhere else too, so they outlast the machine. Kestrel doesn't
 make backups by itself.
+
+A backup is only kept on the server where it fits in the room that
+[clearing out](#keeping-recordings) leaves: the disk's free space above the 5% it
+always keeps free, and on btrfs no more than can be written before its
+unallocated space runs low. One that won't fit is refused before anything is
+written, with its size and the room there is. Download it instead, or leave
+recordings out.
 
 Restore one kept on the server, or upload a file, in Settings, Backups or
 with `kestrel backups restore`. The settings, the server's id and its paired

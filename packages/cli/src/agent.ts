@@ -329,7 +329,7 @@ export const agentTools: ReadonlyArray<AgentTool> = [
     name: "backup_make",
     command: ["backups", "make"],
     description:
-      "Back up the settings, the sources' logins, the server's id, its paired devices and the recordings, all or some: kept on the server, or downloaded to the session's folder. A locked one takes its passphrase from KESTREL_BACKUP_PASSPHRASE. Only when the person asks for it",
+      "Back up the settings, the sources' logins, the server's id and its paired devices, and recordings only when asked for: kept on the server, which refuses one that won't fit its disk, or downloaded to the session's folder. A locked one takes its passphrase from KESTREL_BACKUP_PASSPHRASE. Only when the person asks for it",
     access: "write",
     alwaysAsk: true,
     timeout: "1 hour",
@@ -342,23 +342,25 @@ export const agentTools: ReadonlyArray<AgentTool> = [
       ),
       recordings: Schema.optionalKey(
         Schema.Boolean.annotate({
-          description: "Whether recordings go in; they do by default",
+          description:
+            "Whether recordings go in; they're left out unless this is true",
         }),
       ),
       cameras: Schema.optionalKey(
         Schema.Array(Camera).annotate({
           description:
-            "Only these cameras' recordings; every camera's by default",
+            "With recordings, only these cameras'; every camera's by default",
         }),
       ),
       from: Schema.optionalKey(
         Schema.String.annotate({
-          description: "Only recordings from this day on, such as 2026-11-01",
+          description:
+            "With recordings, only from this day on, such as 2026-11-01",
         }),
       ),
       to: Schema.optionalKey(
         Schema.String.annotate({
-          description: "Only recordings up to and including this day",
+          description: "With recordings, only up to and including this day",
         }),
       ),
       lock: Schema.optionalKey(
@@ -376,7 +378,7 @@ export const agentTools: ReadonlyArray<AgentTool> = [
     }),
     args: (input) => [
       ...toggle("keep", input.keep),
-      ...toggle("no-recordings", input.recordings === false),
+      ...toggle("recordings", input.recordings),
       ...(input.cameras ?? []).flatMap((each) => ["--camera", each]),
       ...flag("from", input.from),
       ...flag("to", input.to),

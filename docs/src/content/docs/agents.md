@@ -62,10 +62,11 @@ drops it, so a script needn't. It isn't a Code Mode tool or on MCP, since
 they answer once rather than stream.
 
 `backups make` downloads the backup to this folder, or with `--keep` makes
-it in the server's backups folder. Recordings go in unless
-`--no-recordings` leaves them out; `--camera`, given once for each, keeps
-to some cameras, and `--from` and `--to` to some days. `--lock` locks it
-with a passphrase. `backups restore` takes a backup file here, or the name
+it in the server's backups folder, which refuses one that won't fit its
+disk. Recordings are left out unless `--recordings` puts them in; then
+`--camera`, given once for each, keeps to some cameras, and `--from` and
+`--to` to some days. `--lock` locks it with a passphrase. `backups restore`
+takes a backup file here, or the name
 of one kept on the server, and keeps the server's recordings beside the
 backup's unless `--replace` deletes them first. A passphrase never goes on
 the command line: it comes from `KESTREL_BACKUP_PASSPHRASE`, or is typed
