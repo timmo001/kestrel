@@ -260,6 +260,21 @@ export const plan = Effect.fnUntraced(function* (
   return [...settings, ...recordings.flat()];
 });
 
+/**
+ * About how big a backup of `planned` comes out: the files, and up to 1 KB
+ * of the archive's header and padding for each.
+ */
+export const sizeFor = (planned: ReadonlyArray<Planned>) =>
+  planned.reduce((sum, each) => sum + each.bytes + 1024, 0);
+
+/** Whether a backup of `planned` can be kept on a disk with `space`. */
+export const fit = (planned: ReadonlyArray<Planned>, space: Nvr.Disk) => {
+  const bytes = sizeFor(planned);
+  const room = Math.max(0, Nvr.headroom(space));
+
+  return { bytes, room, fits: bytes <= room };
+};
+
 /** The manifest for `planned`. */
 export const manifestFor = (options: {
   readonly server: string;

@@ -78,6 +78,17 @@ export const disk = (folder: string) =>
   );
 
 /**
+ * How many more bytes can go on a disk and still leave what clearing out
+ * keeps free: some of the disk, and on btrfs some unallocated. Below zero
+ * once that's already eaten into.
+ */
+export const headroom = (space: Disk) =>
+  Math.min(
+    space.free - space.total * freeFloor,
+    space.spare ?? Number.POSITIVE_INFINITY,
+  );
+
+/**
  * How many bytes recordings may use in all, when they use `used` now: the
  * share of the disk, or less where that would leave too little of it free,
  * or on btrfs too little of it unallocated.
@@ -89,14 +100,7 @@ export const budget = (
 ) =>
   Math.max(
     0,
-    Math.min(
-      (space.total * options.diskShare) / 100,
-      used +
-        Math.min(
-          space.free - space.total * freeFloor,
-          space.spare ?? Number.POSITIVE_INFINITY,
-        ),
-    ),
+    Math.min((space.total * options.diskShare) / 100, used + headroom(space)),
   );
 
 /** One recorded file, as clearing out sees it. */

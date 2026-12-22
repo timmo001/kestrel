@@ -901,7 +901,16 @@ export class BackupsGroup extends HttpApiGroup.make("backups")
   .add(
     /** The backups in the backups folder, newest first. */
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(BackupFile) }),
-    /** Starts making a backup in the backups folder, as the `backup` job, and says its name. */
+    /** About how big a backup made as this asks comes out, in bytes. */
+    HttpApiEndpoint.post("size", "/size", {
+      payload: BackupRequest,
+      success: Schema.Struct({ bytes: Schema.Number }),
+      error: BackupError,
+    }),
+    /**
+     * Starts making a backup in the backups folder, as the `backup` job, and
+     * says its name; refused where it won't fit on the disk.
+     */
     HttpApiEndpoint.post("create", "/", {
       payload: BackupRequest,
       success: Schema.Struct(backupName),

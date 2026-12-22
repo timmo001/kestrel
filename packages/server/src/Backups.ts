@@ -2,13 +2,16 @@
  * Backups: made in the backups folder, in the state folder, or streamed
  * straight to a download as they're made, and restored from either or from
  * an upload. One backup or restore runs at a time, as the `backup` or
- * `restore` job. A restore stages the backup, then restarts the server,
- * which puts it in place before anything reads its files.
+ * `restore` job. One kept in the backups folder is refused before anything is
+ * written where it won't fit what clearing out leaves of the disk. A restore
+ * stages the backup, then restarts the server, which puts it in place before
+ * anything reads its files.
  *
  * @module
  */
 import { randomBytes } from "node:crypto";
 import * as Tar from "@timmo001/kestrel-format-tar";
+import * as Nvr from "@timmo001/kestrel-nvr";
 import {
   Cause,
   Clock,
@@ -70,6 +73,10 @@ export class Backups extends Context.Service<
   {
     /** The backups in the backups folder, newest first. */
     readonly list: Effect.Effect<Array<BackupFile>>;
+    /** About how big a backup made as `request` asks comes out, in bytes. */
+    readonly size: (
+      request: BackupRequest,
+    ) => Effect.Effect<number, BackupError>;
     /** Starts making a backup in the backups folder, and says its name. */
     readonly create: (
       request: BackupRequest,
@@ -153,28 +160,34 @@ export class Backups extends Context.Service<
         jobs.update(kind, (job) => change(job ?? jobFor(kind)));
 
       /**
-       * Marks a backup or restore as running, failing while another is;
-       * the work it starts lets go with `release`.
+       * Holds off other backups and restores, failing while one runs; the
+       * holder lets go with `release`.
        */
-      const claim = (kind: "backup" | "restore", detail: string) =>
-        Ref.getAndSet(busy, true).pipe(
-          Effect.flatMap((running) =>
-            running
-              ? Effect.fail(
-                  new BackupError({
-                    message: "A backup or restore is already running",
-                  }),
-                )
-              : report(kind, (job) => ({
-                  ...job,
-                  state: "running",
-                  detail,
-                  progress: undefined,
-                })),
-          ),
-        );
+      const hold = Ref.getAndSet(busy, true).pipe(
+        Effect.flatMap((held) =>
+          held
+            ? Effect.fail(
+                new BackupError({
+                  message: "A backup or restore is already running",
+                }),
+              )
+            : Effect.void,
+        ),
+      );
 
       const release = Ref.set(busy, false);
+
+      const running = (kind: "backup" | "restore", detail: string) =>
+        report(kind, (job) => ({
+          ...job,
+          state: "running",
+          detail,
+          progress: undefined,
+        }));
+
+      /** Marks a backup or restore as running, failing while another is. */
+      const claim = (kind: "backup" | "restore", detail: string) =>
+        hold.pipe(Effect.andThen(running(kind, detail)));
 
       const finished = (kind: "backup" | "restore", summary: string) =>
         Effect.gen(function* () {
@@ -287,12 +300,35 @@ export class Backups extends Context.Service<
         ),
       });
 
+      /** The files a backup made as `request` asks takes now. */
+      const plannedFor = (request: BackupRequest) =>
+        Effect.gen(function* () {
+          const settings = yield* sources.settings;
+
+          return yield* Contents.plan(
+            {
+              config,
+              state,
+              recordings: settings.recording.folder ?? ownRecordings,
+            },
+            request,
+          );
+        });
+
+      const notMade = (error: { readonly message: string }) =>
+        error instanceof BackupError
+          ? error
+          : new BackupError({
+              message: `The backup couldn't be made: ${error.message}`,
+            });
+
       /**
-       * A backup made as `request` asks, as a stream, telling `progress`
-       * after each file opens.
+       * A backup of `files` made as `request` asks, as a stream, telling
+       * `progress` after each file opens.
        */
-      const archive = (
+      const archive = <E extends { readonly message: string }, R>(
         request: BackupRequest,
+        files: Effect.Effect<ReadonlyArray<Contents.Planned>, E, R>,
         progress: (
           files: number,
           total: number,
@@ -301,16 +337,7 @@ export class Backups extends Context.Service<
       ) =>
         Stream.unwrap(
           Effect.gen(function* () {
-            const settings = yield* sources.settings;
-
-            const planned = yield* Contents.plan(
-              {
-                config,
-                state,
-                recordings: settings.recording.folder ?? ownRecordings,
-              },
-              request,
-            );
+            const planned = yield* files;
 
             const manifest = Contents.manifestFor({
               server: identity.name,
@@ -319,7 +346,7 @@ export class Backups extends Context.Service<
               planned,
             });
 
-            let files = 0;
+            let done = 0;
             let bytes = 0;
 
             const entries = [
@@ -331,10 +358,10 @@ export class Backups extends Context.Service<
                 entryFor(
                   each,
                   Effect.suspend(() => {
-                    files += 1;
+                    done += 1;
                     bytes += each.bytes;
 
-                    return progress(files, planned.length, bytes);
+                    return progress(done, planned.length, bytes);
                   }),
                 ),
               ),
@@ -346,16 +373,7 @@ export class Backups extends Context.Service<
               ? tar
               : Lock.lock(tar, request.passphrase);
           }),
-        ).pipe(
-          Stream.mapError((error) =>
-            error instanceof BackupError
-              ? error
-              : new BackupError({
-                  message: `The backup couldn't be made: ${error.message}`,
-                }),
-          ),
-          Stream.provideContext(context),
-        );
+        ).pipe(Stream.mapError(notMade), Stream.provideContext(context));
 
       const nameFor = Effect.gen(function* () {
         const stamp = (yield* at).replace(/\.\d+Z$/, "").replaceAll(":", "-");
@@ -383,7 +401,7 @@ export class Backups extends Context.Service<
           return file;
         });
 
-      const size = (bytes: number) =>
+      const sizeText = (bytes: number) =>
         bytes < 1024 * 1024
           ? `${Math.ceil(bytes / 1024)} KB`
           : bytes < 1024 ** 3
@@ -432,16 +450,53 @@ export class Backups extends Context.Service<
           .toSorted((a, b) => b.modified.localeCompare(a.modified));
       });
 
+      const size = (request: BackupRequest) =>
+        plannedFor(request).pipe(
+          Effect.map(Contents.sizeFor),
+          Effect.mapError(notMade),
+          Effect.provideContext(context),
+        );
+
+      /** The files for a backup to keep in the backups folder, refused where it won't fit. */
+      const plannedToKeep = (request: BackupRequest) =>
+        Effect.gen(function* () {
+          const planned = yield* plannedFor(request);
+
+          yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 });
+
+          const { bytes, room, fits } = Contents.fit(
+            planned,
+            yield* Nvr.disk(folder),
+          );
+
+          if (!fits) {
+            return yield* new BackupError({
+              message: `This backup is about ${sizeText(bytes)}, but there's only ${sizeText(room)} of room to keep it on the server. Download it instead${request.recordings === false ? "" : ", or leave recordings out"}`,
+            });
+          }
+
+          return planned;
+        }).pipe(Effect.mapError(notMade), Effect.provideContext(context));
+
       const create = (request: BackupRequest) =>
         Effect.gen(function* () {
           const name = yield* nameFor;
           const file = path.join(folder, name);
           const partial = `${file}.partial`;
 
+          const removePartial = fs
+            .remove(partial, { force: true })
+            .pipe(Effect.ignore);
+
+          yield* hold;
+
+          const planned = yield* plannedToKeep(request).pipe(
+            Effect.onError(() => release),
+          );
+
           const work = Effect.gen(function* () {
-            yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 });
             yield* Stream.run(
-              archive(request, (files, total, bytes) =>
+              archive(request, Effect.succeed(planned), (files, total, bytes) =>
                 report("backup", (job) => ({
                   ...job,
                   detail: `Writing ${name}`,
@@ -456,25 +511,21 @@ export class Backups extends Context.Service<
 
             yield* finished(
               "backup",
-              `Made ${name}, ${size(Number(info.size))}`,
+              `Made ${name}, ${sizeText(Number(info.size))}`,
             );
           }).pipe(
             Effect.catch((error) =>
-              fs
-                .remove(partial, { force: true })
-                .pipe(
-                  Effect.ignore,
-                  Effect.andThen(
-                    failed("backup", `The backup failed: ${error.message}`),
-                  ),
+              removePartial.pipe(
+                Effect.andThen(
+                  failed("backup", `The backup failed: ${error.message}`),
                 ),
+              ),
             ),
-            Effect.onInterrupt(() =>
-              fs.remove(partial, { force: true }).pipe(Effect.ignore),
-            ),
+            // Also where it stops any other way, such as the server stopping
+            Effect.onError(() => removePartial),
           );
 
-          yield* claim("backup", `Writing ${name}`);
+          yield* running("backup", `Writing ${name}`);
           yield* work.pipe(Effect.ensuring(release), Effect.forkIn(scope));
 
           return name;
@@ -518,7 +569,7 @@ export class Backups extends Context.Service<
 
           return {
             name: yield* nameFor,
-            data: archive(found.request),
+            data: archive(found.request, plannedFor(found.request)),
           };
         });
 
@@ -602,6 +653,7 @@ export class Backups extends Context.Service<
 
       return Backups.of({
         list,
+        size,
         create,
         link,
         download,

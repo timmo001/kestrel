@@ -427,6 +427,9 @@ const BackupsHandlers = HttpApiBuilder.group(
 
     return handlers
       .handle("list", () => backups.list)
+      .handle("size", ({ payload }) =>
+        backups.size(payload).pipe(Effect.map((bytes) => ({ bytes }))),
+      )
       .handle("create", ({ payload }) =>
         backups.create(payload).pipe(Effect.map((name) => ({ name }))),
       )

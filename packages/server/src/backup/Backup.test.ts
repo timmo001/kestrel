@@ -20,7 +20,7 @@ import {
   Stream,
 } from "effect";
 import { BackupError } from "../Api.ts";
-import { manifestJson, manifestPath, place, plan } from "./Contents.ts";
+import { fit, manifestJson, manifestPath, place, plan } from "./Contents.ts";
 import * as Lock from "./Lock.ts";
 import * as Restore from "./Restore.ts";
 
@@ -91,6 +91,21 @@ test("a locked backup opens with its passphrase, across parts, and not otherwise
   );
 
   expect(Buffer.compare(open, plain)).toBe(0);
+});
+
+test("a kept backup fits only above the disk's free floor, and btrfs's spare", () => {
+  const GB = 1024 ** 3;
+  const planned = [{ path: "state/server.json", file: "", bytes: 40 * GB }];
+  // 5% of the disk stays free, so 45 GB of the free 50 GB can be written
+  const space = { total: 100 * GB, free: 50 * GB };
+
+  expect(fit(planned, space).fits).toBe(true);
+  expect(fit(planned, { ...space, free: 44 * GB }).fits).toBe(false);
+  expect(fit(planned, { ...space, spare: 10 * GB })).toMatchObject({
+    fits: false,
+    room: 10 * GB,
+  });
+  expect(fit(planned, { ...space, free: 1 * GB }).room).toBe(0);
 });
 
 test("only the files a backup holds are put back, inside their folders", () => {

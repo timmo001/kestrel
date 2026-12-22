@@ -366,6 +366,7 @@ in the state folder, so it outlasts a restart.
 | Endpoint                                 | Does                                                                          |
 | ---------------------------------------- | ----------------------------------------------------------------------------- |
 | `GET /api/backups/`                      | The backups kept on the server, newest first                                  |
+| `POST /api/backups/size`                 | About how big a new backup comes out, in `bytes`                              |
 | `POST /api/backups/`                     | Starts making one in the backups folder, and returns its `name`               |
 | `POST /api/backups/download`             | A one-time `path` that downloads a new backup as it's made, for 5 minutes     |
 | `GET /api/backups/download/:code`        | The backup, streamed as it's made                                             |
@@ -377,7 +378,9 @@ in the state folder, so it outlasts a restart.
 Each kept backup has its `name`, its size in `bytes`, when it was
 `modified` and whether it's `locked`. Making one takes `recordings`, `false`
 to leave them out, `cameras` to keep to some, by id, `from` and `to` to
-keep to some days, and a `passphrase` to lock it. Restoring takes
+keep to some days, and a `passphrase` to lock it. Keeping one that
+[won't fit the disk](/running#backups) fails with 400 before anything is
+written, saying its size and the room there is. Restoring takes
 `recordings`, `merge` (the default) to keep the recordings here beside the
 backup's or `replace` to delete them first, and a locked backup's
 `passphrase`. An uploaded backup sends its passphrase in the
