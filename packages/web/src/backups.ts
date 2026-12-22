@@ -334,6 +334,9 @@ export const backupsPanel = (
 
     estimate.textContent = "";
 
+    // A refusal was for the choices before these
+    if (notice.getAttribute("tone") === "danger") say("", "neutral");
+
     if (problem() !== undefined) return;
 
     const size = await call((api) =>
