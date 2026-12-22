@@ -24,11 +24,8 @@ the version in code.
 1. Pick the next version, with no `v`, from the latest release.
 2. Make sure `main` holds everything for the release and is pushed, with
    `mise run check` and `mise run test` passing.
-3. Write the release notes in full from `git log <last tag>..HEAD`: a short
-   opening on what's new, then a section per area and a `## Fixes` section,
-   each entry saying what changed for someone running Kestrel. Never ship
-   generated or one-line notes. The build workflow copies them into the
-   Home Assistant app's `CHANGELOG.md`.
+3. Write the release notes as [Notes](#notes) says. The build workflow
+   copies them into the Home Assistant app's `CHANGELOG.md`.
 4. Create the release with `gh.release_create`, tag and title the bare
    version, `target` the full SHA of the commit to release.
 5. Watch the Build and package application run for the release in a
@@ -39,6 +36,28 @@ the version in code.
    it attaches the archives, packages and their attestation, then
    publishes the Arch package and the AUR package. It also commits the app's
    changelog. Wait for the whole run to pass before installing.
+
+## Notes
+
+Write the notes with the `groundwork-release-notes` skill, from
+`git log <last tag>..<commit to release>`. For Kestrel:
+
+- Anything someone has to act on goes under `### Breaking` with how to update:
+  a setting, file or folder in the config folder that moves or changes
+  shape, an API change that breaks the Home Assistant integration or
+  scripts, a `kestrel` command or flag renamed or removed, a minimum version
+  of Home Assistant or the Android app raised, or a package or platform
+  dropped.
+- In `### Other changes`, group what the sections above don't already
+  explain by part: `**Server**:` (recording, sources, detection and alerts),
+  `**Web app**:`, `**Android app**:`, `**CLI**:`, `**Home Assistant**:` (the
+  integration and its connector) and `**Docs**:`. Dependency updates go in
+  the part they change, in one line. Leave out a part with nothing left to
+  say.
+- Link new features to their page on
+  [kestrel.timmo.dev](https://kestrel.timmo.dev), such as
+  [Home Assistant](https://kestrel.timmo.dev/home-assistant) or
+  [Running](https://kestrel.timmo.dev/running).
 
 ## Install
 
