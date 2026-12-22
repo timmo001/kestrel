@@ -1,11 +1,21 @@
-Vehicle alerts no longer stop for good once a car has sat in front of a camera for a while.
+Backups leave recordings out unless you pick them, and Kestrel won't keep one on the server that doesn't fit the disk.
 
 ### Highlights
 
-- **Fixed:** Vehicle alerts no longer stop after a car parks
+- **Changed:** Backups leave recordings out unless you pick them
+- **Fixed:** A kept backup can no longer fill the recordings disk
+- **New:** The backup form shows how big the backup will be
 
-### Vehicle alerts stopping
+### Breaking
 
-Kestrel remembers places where something sat still, such as a parked car, so it doesn't alert on it again every time the picture changes. Those places only ever grew, and once one covered most of the picture, every vehicle arriving or leaving inside it counted as parked, so that camera stopped sending vehicle alerts at all.
+- `kestrel backups make` leaves recordings out by default and `--no-recordings` is gone. Add `--recordings` to include them; `--camera`, `--from` and `--to` now need `--recordings` too. The agent tool takes `recordings: true` the same way.
 
-A place is now forgotten 12 hours after anything was last seen sitting in it, and nothing larger than 40% of the picture is remembered as a place. Cameras that see a road may alert on passing traffic again where no zone limits their vehicle alerts.
+### Backups that fit
+
+A backup with every recording kept on the server could fill the disk Kestrel records to. Once the disk was full, the clear-out deleted older recordings to win the room back.
+
+Now, before anything is written, Kestrel adds up how big a backup kept on the server will be and checks it against the room the clear-out leaves. If it won't fit, it says how big it is and how much room there is, and suggests downloading it instead or leaving recordings out. In Settings, Backups starts with no recordings and shows about how big the backup is beside Download and Keep on the server. A backup that fails part way no longer leaves a half-written file behind. See [the CLI and agents](https://kestrel.timmo.dev/agents).
+
+### Other changes
+
+- **Server**: `POST /api/backups/size` says about how big a backup will be.
