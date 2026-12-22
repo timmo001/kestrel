@@ -8,9 +8,9 @@ compatibility: Needs mise, Bun and the gh and kestrel Code Mode tools and SSH to
 # Releasing Kestrel
 
 Only released versions are packaged, so anything Kestrel ships needs a
-release to reach anyone: the server, the web app, the Android app, the CLI
-and the sources. Docs, CI, skills and the OpenCode plugin, which loads from
-`main`, need none.
+release to reach anyone: the server, the web app, the Android app, the CLI,
+the sources, and the Home Assistant app, integration and connector. Docs,
+CI, skills and the OpenCode plugin, which loads from `main`, need none.
 
 Releases are part of this repository's rollout and need no go-ahead.
 
@@ -43,21 +43,21 @@ Write the notes with the `groundwork-release-notes` skill, from
 `git log <last tag>..<commit to release>`. For Kestrel:
 
 - Anything someone has to act on goes under `### Breaking` with how to update:
-  a setting, file or folder in the config folder that moves or changes
-  shape, an API change that breaks the Home Assistant integration or
+  a setting, environment variable, Home Assistant app option, or file or
+  folder in the config or state folder that moves or changes shape, an API
+  or Home Assistant entity change that breaks the integration, automations or
   scripts, a `kestrel` command or flag renamed or removed, a minimum version
-  of Home Assistant or the Android app raised, or a package or platform
-  dropped.
+  of Home Assistant or Android raised, or a package or platform dropped.
 - In `### Other changes`, group what the sections above don't already
-  explain by part: `**Server**:` (recording, sources, detection and alerts),
-  `**Web app**:`, `**Android app**:`, `**CLI**:`, `**Home Assistant**:` (the
-  integration and its connector) and `**Docs**:`. Dependency updates go in
-  the part they change, in one line. Leave out a part with nothing left to
-  say.
+  explain by part: `**Server**:` (recording, sources, detection, alerts and
+  backups), `**Web app**:`, `**Android app**:`, `**CLI**:`,
+  `**Home Assistant**:` (the app, integration and connector) and `**Docs**:`.
+  Dependency updates go in the part they change, in one line. Leave out a
+  part with nothing left to say.
 - Link new features to their page on
   [kestrel.timmo.dev](https://kestrel.timmo.dev), such as
   [Home Assistant](https://kestrel.timmo.dev/home-assistant) or
-  [Running](https://kestrel.timmo.dev/running).
+  [Running it](https://kestrel.timmo.dev/running).
 
 ## Install
 
