@@ -364,7 +364,7 @@ export const agentTools: ReadonlyArray<AgentTool> = [
         }),
       ),
       hours: Schema.optionalKey(
-        Schema.Int.annotate({
+        Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).annotate({
           description:
             "With recordings, only those with footage from the last this many hours, such as 24; not with from or to",
         }),
