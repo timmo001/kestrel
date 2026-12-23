@@ -2300,6 +2300,24 @@ gw-resize-handle {
   width: 8rem;
 }
 
+/* Under 360px wide the layouts fold into their More first, then the page's
+   pick narrows, cutting a camera's name short, so that Previous and Next
+   stay in the bar */
+@media (width < 22.5rem) {
+  .live-layout {
+    flex-shrink: 999;
+  }
+
+  .live-pages,
+  .live-page {
+    min-width: 0;
+  }
+
+  .live-pages gw-button {
+    flex-shrink: 0;
+  }
+}
+
 /* Full screen: the card takes the screen edge to edge, the picture with the
    controls and the day's timeline under it */
 .playback-view:fullscreen {
