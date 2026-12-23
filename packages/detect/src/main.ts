@@ -9,7 +9,9 @@
  * a JSON line each on stdout (see `Protocol.ts`). On a camera that looks
  * for parcels, SigLIP takes a second look at each person who comes close,
  * on the CPU, and someone who carried something up and left without it is
- * reported as a parcel as they go (see `Parcels.ts`).
+ * reported as a parcel as they go (see `Parcels.ts`). A stream that ends, or
+ * sends no picture for 20 seconds, is reported and opened again, waiting
+ * longer each time.
  *
  *     node main.ts --runtime <OpenVINO's folder> --model yolox_tiny.onnx \
  *       --ffmpeg ffmpeg [--device GPU] [--parcels vision_model_fp16.onnx]
@@ -84,6 +86,9 @@ const lookFor = 10_000;
 const firstWait = 5_000;
 const longestWait = 60_000;
 
+/** How long a stream may send no picture before it's opened again, in ms. */
+const silentFor = 20_000;
+
 const load: (file: string) => NodeAddon = createRequire(import.meta.url);
 
 const ov = load(resolve(options.runtime, "ov_node_addon.node"));
@@ -148,6 +153,7 @@ interface Watching {
   stopped: boolean;
   wait: number;
   timer: NodeJS.Timeout | null;
+  silence: NodeJS.Timeout | null;
   lookUntil: number;
   latest: Picture | null;
 }
@@ -377,11 +383,26 @@ const open = (camera: Watching) => {
 
   const read = pictureReader();
   let said = "";
+  let silent = false;
+
+  // A stream can stay connected and send nothing, such as when go2rtc is
+  // retrying the camera for a reader it already has, while a new reader
+  // would be given its next source. Killed, as ffmpeg ignores being asked to
+  // end while it still reads the stream's sound and no picture
+  const silence = setTimeout(() => {
+    silent = true;
+    ffmpeg.kill("SIGKILL");
+  }, silentFor);
+
+  camera.silence = silence;
 
   ffmpeg.stdout.on("data", (chunk: Buffer) => {
     camera.wait = firstWait;
 
-    for (const picture of read(chunk)) take(camera, picture);
+    for (const picture of read(chunk)) {
+      silence.refresh();
+      take(camera, picture);
+    }
   });
 
   ffmpeg.stderr.on("data", (chunk: Buffer) => {
@@ -393,16 +414,23 @@ const open = (camera: Watching) => {
   });
 
   ffmpeg.on("close", (code) => {
+    clearTimeout(silence);
     camera.ffmpeg = null;
 
     if (camera.stopped) return;
 
     clear(camera);
 
+    const why = silent
+      ? `no picture for ${silentFor / 1000} seconds`
+      : said === ""
+        ? `ffmpeg exited with ${code}`
+        : said;
+
     send({
       type: "problem",
       camera: camera.config.camera,
-      message: `Its stream stopped (${said === "" ? `ffmpeg exited with ${code}` : said}); opening it again in ${camera.wait / 1000} seconds`,
+      message: `Its stream stopped (${why}); opening it again in ${camera.wait / 1000} seconds`,
     });
 
     camera.timer = setTimeout(() => open(camera), camera.wait);
@@ -416,7 +444,10 @@ const stop = (camera: Watching) => {
 
   if (camera.timer !== null) clearTimeout(camera.timer);
 
-  camera.ffmpeg?.kill("SIGTERM");
+  if (camera.silence !== null) clearTimeout(camera.silence);
+
+  // It only writes pictures to a pipe, so has nothing to finish
+  camera.ffmpeg?.kill("SIGKILL");
 
   clear(camera);
 };
@@ -457,6 +488,7 @@ const watch = (cameras: ReadonlyArray<WatchedCamera>) => {
       stopped: false,
       wait: firstWait,
       timer: null,
+      silence: null,
       lookUntil: 0,
       latest: null,
     };
