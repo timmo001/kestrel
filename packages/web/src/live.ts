@@ -793,7 +793,7 @@ export const livePage = (): LivePage => {
   pipButton?.toggleAttribute("toggle", true);
   pictureButton?.setAttribute("aria-keyshortcuts", "p");
   pictureButton?.toggleAttribute("toggle", true);
-  volume?.setAttribute("aria-keyshortcuts", "u");
+  volume?.setAttribute("aria-keyshortcuts", "u Shift+ArrowUp Shift+ArrowDown");
   helpButton?.setAttribute("aria-keyshortcuts", "?");
   fullscreenButton?.setAttribute("aria-keyshortcuts", "f");
   playButton?.setAttribute("aria-keyshortcuts", "Space k");
@@ -930,6 +930,25 @@ export const livePage = (): LivePage => {
         ? { ...sound, on: false }
         : { on: true, volume: sound.volume > 0 ? sound.volume : 50 },
     );
+  };
+
+  /**
+   * The picked camera's volume one of the slider's steps up or down. Up turns
+   * the sound on where it's off; down leaves it off.
+   */
+  const stepVolume = (step: -1 | 1) => {
+    const tile = soundTile();
+
+    if (tile === undefined) return;
+
+    const sound = soundOf(tile.stream);
+
+    if (step === 1) soundHeld = false;
+
+    setSound(tile.stream, {
+      on: sound.on || step === 1,
+      volume: Math.min(Math.max(sound.volume + step * 5, 0), 100),
+    });
   };
 
   // Sound held back until the page had a click or a key plays after the
@@ -2005,6 +2024,8 @@ export const livePage = (): LivePage => {
     ["m", toggleMove],
     ["p", () => picture.toggle()],
     ["u", toggleSound],
+    ["Shift+ArrowUp", () => stepVolume(1)],
+    ["Shift+ArrowDown", () => stepVolume(-1)],
     ["l", nextLens],
     ["z", zoom.toggleFill],
     ["f", () => fullscreenButton?.click()],
@@ -2043,6 +2064,8 @@ export const livePage = (): LivePage => {
     ["m", "move"],
     ["p", "picture"],
     ["u", "sound"],
+    ["Shift+ArrowUp", "sound"],
+    ["Shift+ArrowDown", "sound"],
     ["l", "lens"],
     ["f", "fullscreen"],
     ["?", "help"],
