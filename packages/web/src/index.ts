@@ -513,7 +513,7 @@ const showPage = (location: Location) => {
     // Arriving at a player, the keyboard controls work straight away
     if (page === "recordings") requestAnimationFrame(recordings.focus);
 
-    if (showsLive(page)) requestAnimationFrame(live.focus);
+    if (page === "live") requestAnimationFrame(live.focus);
 
     if (showsLive(page) && cameras !== undefined) void live.show(cameras);
 

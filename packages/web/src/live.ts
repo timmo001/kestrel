@@ -2082,11 +2082,13 @@ export const livePage = (): LivePage => {
     key === "ArrowDown";
 
   // The keys work the cameras while the focus is among them or their
-  // controls, so typing elsewhere never sets one off
+  // controls, so typing elsewhere never sets one off. An embed has nothing
+  // else, so its keys work with nothing focused, and it never takes the
+  // focus from a page it's in
   document.addEventListener("keydown", (event) => {
     if (!shown() || stage === null) return;
 
-    const key = shortcutKey(event, { within: stage });
+    const key = shortcutKey(event, embedded ? {} : { within: stage });
 
     if (steer.on() && isArrow(key)) {
       event.preventDefault();
@@ -2119,7 +2121,7 @@ export const livePage = (): LivePage => {
     if (isArrow(event.key)) steer.key(event.key, false);
   });
 
-  focusOnPress(stage, stage);
+  const focus = focusOnPress(stage, stage);
 
   // A click on the space around the cameras clears the pick, as Esc does.
   // Where the press began counts, so a drag off a tile keeps it
