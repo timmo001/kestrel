@@ -29,6 +29,7 @@ import {
 } from "effect/http-api";
 import { ActivityLog } from "./ActivityLog.ts";
 import { AlertPictures } from "./AlertPictures.ts";
+import { Pictures } from "./Pictures.ts";
 import { Alerts } from "./Alerts.ts";
 import { Api, passphraseHeader, sessionCookie } from "./Api.ts";
 import { Attention } from "./Attention.ts";
@@ -157,7 +158,7 @@ const CamerasHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const sources = yield* Sources;
     const library = yield* Library;
-    const pictures = yield* AlertPictures;
+    const pictures = yield* Pictures;
 
     return handlers
       .handle("list", () =>
@@ -236,11 +237,12 @@ const CamerasHandlers = HttpApiBuilder.group(
           ),
         ),
       )
-      .handle("frame", ({ params }) =>
-        pictures.frame(cameraId(params.source, params.camera)).pipe(
-          Effect.map((data) =>
-            HttpServerResponse.uint8Array(data, {
-              contentType: "image/jpeg",
+      .handle("frame", ({ params, query }) =>
+        pictures.frame(cameraId(params.source, params.camera), query).pipe(
+          // A still keeps its own type, which needn't be JPEG
+          Effect.map((picture) =>
+            HttpServerResponse.uint8Array(picture.data, {
+              contentType: picture.contentType,
               headers: { "cache-control": "no-store" },
             }),
           ),

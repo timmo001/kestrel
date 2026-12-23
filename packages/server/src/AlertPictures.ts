@@ -3,8 +3,7 @@
  * off: a frame from go2rtc, at most 1024 wide, kept in the state folder for
  * a day. The alert goes out before its picture is in, so asking for one
  * still on its way waits for it. Each id is random, and the picture sits
- * behind the API's sign-in like the rest of the API. A fresh frame, kept
- * nowhere, keeps a live alert's picture up to date.
+ * behind the API's sign-in like the rest of the API.
  *
  * @module
  */
@@ -23,20 +22,13 @@ import {
 } from "effect";
 import { NoPicture } from "./Api.ts";
 import { stateFolder } from "./Folders.ts";
-import { Go2rtc, mainStream } from "./go2rtc/Go2rtc.ts";
-import { basePath } from "./go2rtc/Proxy.ts";
+import { Pictures } from "./Pictures.ts";
 
 /** How long a picture is kept. */
 const keepFor = Duration.days(1);
 
 /** How often pictures older than that are cleared out. */
 const pruneEvery = Duration.hours(1);
-
-/** How long go2rtc gets to send a frame. */
-const grabFor = Duration.seconds(10);
-
-/** How wide a picture is at most, enough for a notification. */
-const width = 1024;
 
 /** An id `take` makes: when it was taken, in base 36, then a random UUID. */
 const isId = (id: string) => /^[0-9a-z]+-[0-9a-f-]{36}$/.test(id);
@@ -54,8 +46,6 @@ export class AlertPictures extends Context.Service<
     readonly take: (camera: CameraId) => Effect.Effect<string>;
     /** A picture by its id, as a JPEG, waiting for one still being taken. */
     readonly read: (id: string) => Effect.Effect<Uint8Array, NoPicture>;
-    /** A fresh frame from a camera now, as a JPEG, kept nowhere, such as for a live alert's picture. */
-    readonly frame: (camera: CameraId) => Effect.Effect<Uint8Array, NoPicture>;
   }
 >()("@timmo001/kestrel-server/AlertPictures") {
   static readonly layer = Layer.effect(
@@ -63,7 +53,7 @@ export class AlertPictures extends Context.Service<
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const go2rtc = yield* Go2rtc;
+      const pictures = yield* Pictures;
       const scope = yield* Effect.scope;
 
       const folder = path.join(yield* stateFolder, "alert-pictures");
@@ -74,20 +64,6 @@ export class AlertPictures extends Context.Service<
       const taking = yield* Ref.make<
         ReadonlyMap<string, Deferred.Deferred<void>>
       >(new Map());
-
-      const grab = (camera: CameraId) =>
-        Effect.tryPromise(async (signal) => {
-          const response = await fetch(
-            `http://127.0.0.1:${go2rtc.port}${basePath}/api/frame.jpeg?src=${encodeURIComponent(mainStream(camera))}&w=${width}`,
-            { signal },
-          );
-
-          if (!response.ok) {
-            throw new Error(`go2rtc answered ${response.status}`);
-          }
-
-          return new Uint8Array(await response.arrayBuffer());
-        }).pipe(Effect.timeout(grabFor));
 
       const take = Effect.fn("AlertPictures.take")(function* (
         camera: CameraId,
@@ -111,7 +87,7 @@ export class AlertPictures extends Context.Service<
         );
 
         yield* Effect.gen(function* () {
-          const bytes = yield* grab(camera);
+          const bytes = yield* pictures.fresh(camera);
 
           yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 });
           yield* fs.writeFile(fileOf(id), bytes, { mode: 0o600 });
@@ -166,20 +142,7 @@ export class AlertPictures extends Context.Service<
         Effect.forkScoped,
       );
 
-      const frame = (camera: CameraId) =>
-        grab(camera).pipe(
-          Effect.tapError((error) =>
-            Effect.logDebug(`No frame from ${camera}: ${String(error)}`),
-          ),
-          Effect.mapError(
-            () =>
-              new NoPicture({
-                message: `There's no frame from ${camera} right now`,
-              }),
-          ),
-        );
-
-      return AlertPictures.of({ take, read, frame });
+      return AlertPictures.of({ take, read });
     }),
   );
 }

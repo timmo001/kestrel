@@ -194,12 +194,27 @@ export class CamerasGroup extends HttpApiGroup.make("cameras")
       error: cameraErrors,
     }),
     /**
-     * A fresh frame from a camera's live stream now, as a JPEG at most 1024
-     * wide, such as for a live alert's picture. Unlike `still`, it works for
-     * every camera that plays live.
+     * A frame from a camera's live stream now, as a JPEG, such as for a live
+     * alert's picture. Unlike `still`, it works for every camera that plays
+     * live, and one that only has stills answers with its still.
      */
     HttpApiEndpoint.get("frame", "/:source/:camera/frame", {
       params: cameraParams,
+      query: {
+        /**
+         * How wide the picture is, 1024 when left out. A still comes at its
+         * own size.
+         */
+        width: Schema.optional(
+          Schema.NumberFromString.check(
+            Schema.isInt(),
+            Schema.isGreaterThanOrEqualTo(160),
+            Schema.isLessThanOrEqualTo(1920),
+          ),
+        ),
+        /** The key of one of the camera's `views`, its main one when left out. */
+        view: Schema.optional(Schema.String),
+      },
       success: Schema.Uint8Array.pipe(
         HttpApiSchema.asUint8Array({ contentType: "image/jpeg" }),
       ),

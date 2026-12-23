@@ -26,7 +26,7 @@ recorder's channel 3, and its routes take the two as path segments.
 | `GET /api/cameras/:source/:camera/recordings?date=…` | A camera's recordings on one day, such as `2026-11-11`                                                  |
 | `GET /api/cameras/:source/:camera/video?…`           | Recorded video as MP4; see below                                                                        |
 | `GET /api/cameras/:source/:camera/still`             | A camera's still picture now, for one with `still`                                                      |
-| `GET /api/cameras/:source/:camera/frame`             | A fresh frame from a camera's live stream now, as a JPEG at most 1024 wide                              |
+| `GET /api/cameras/:source/:camera/frame`             | A picture from a camera now, as a JPEG 1024 wide; see [Frames](#frames)                                 |
 | `GET /api/cameras/:source/:camera/ptz`               | Where a camera that moves has its lens zoomed, its presets, home and tracking                           |
 | `POST /api/cameras/:source/:camera/ptz`              | Moves it, zooms it, or changes its presets, home or tracking; see below                                 |
 | `GET /api/cameras/:source/:camera/picture`           | Its hue, brightness, contrast, saturation and sharpness, each from 0 to 1                               |
@@ -206,6 +206,25 @@ The page plays it through Media Source Extensions. It sets the length from
 the range, asks for video from a new `begin` when you seek past what has
 loaded, and keeps only a few minutes around the playhead, as a full recording
 is about 250 MB.
+
+## Frames
+
+`GET /api/cameras/:source/:camera/frame` is a picture from the camera now.
+Unlike `still`, it works for every camera that plays live.
+
+- `width`, from 160 to 1920, is how wide it is: 1024 when left out.
+- `view` is the key of one of the camera's `views`, such as `telephoto`: its
+  main view when left out.
+
+A camera Kestrel is recording gives its main view from the recording stream,
+so the camera is asked for nothing more. A camera with only still pictures,
+such as a printer's, answers with its still at the size and type it comes in.
+A camera that's turned off, unknown or has neither, and a view the camera
+doesn't have, answer 404 with `NoPicture`.
+
+With `width` or `view`, the same picture asked for again within 3 seconds is
+given again. At most two pictures are taken at once from one source, and the
+rest wait their turn.
 
 ## Live video
 
