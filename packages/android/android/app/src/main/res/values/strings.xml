@@ -16,4 +16,15 @@
   <string name="channel_pir">PIR</string>
   <string name="channel_attention">Problems with the server</string>
   <string name="channel_sound_description">With Kestrel\'s own sound for this kind, when it\'s picked under Notifications in Kestrel\'s Settings</string>
+  <string name="widget_camera">Camera</string>
+  <string name="widget_camera_description">One camera\'s picture</string>
+  <string name="widget_cameras">Cameras</string>
+  <string name="widget_cameras_description">All your cameras, or the ones you pick</string>
+  <!-- Made-up cameras, for the widget picker -->
+  <string-array name="widget_samples">
+    <item>Front door</item>
+    <item>Garden</item>
+    <item>Drive</item>
+    <item>Shed</item>
+  </string-array>
 </resources>

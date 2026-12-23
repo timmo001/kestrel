@@ -59,5 +59,46 @@
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="Shows a fresh camera frame in a live alert while what set it off is in view" />
     </service>
+
+    <receiver
+      android:name=".CameraWidget"
+      android:exported="false"
+      android:label="@string/widget_camera">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_camera" />
+    </receiver>
+    <receiver
+      android:name=".CamerasWidget"
+      android:exported="false"
+      android:label="@string/widget_cameras">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_cameras" />
+    </receiver>
+    <activity
+      android:name=".CameraSetup"
+      android:excludeFromRecents="true"
+      android:exported="true"
+      android:taskAffinity="">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+      </intent-filter>
+    </activity>
+    <activity
+      android:name=".CamerasSetup"
+      android:excludeFromRecents="true"
+      android:exported="true"
+      android:taskAffinity="">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+      </intent-filter>
+    </activity>
   </application>
 </manifest>

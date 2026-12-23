@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A drawn yard, 16:9 as most cameras are, for the picker's still previews. -->
+<vector
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="160dp"
+  android:height="90dp"
+  android:viewportWidth="160"
+  android:viewportHeight="90">
+  <path
+    android:fillColor="#3D6B8C"
+    android:pathData="M0,0h160v90H0z" />
+  <path
+    android:fillColor="#4A7A52"
+    android:pathData="M0,55Q60,35 160,60V90H0z" />
+  <path
+    android:fillColor="#C49A45"
+    android:pathData="M30,42h34v30H30z" />
+</vector>

@@ -171,8 +171,15 @@ class MainActivity : ShellActivity() {
       val params = request.paramsObject
       val url = params.getString("url")
 
-      if (url != Address.get(this)) WidgetSignIn.forget(this)
+      // The widgets' sign-in is for the address before
+      val changed = url != Address.get(this)
+
+      if (changed) {
+        WidgetSignIn.forget(this)
+        if (hasWidgets(this)) WidgetSignIn.want(this)
+      }
       Address.set(this, url)
+      if (changed) refreshWidgets(this)
       reply.ok(true)
       refreshOrigins(params.optString("page").ifEmpty { url })
     }
@@ -203,7 +210,19 @@ class MainActivity : ShellActivity() {
 
   /** Signs the widgets in, when one is waiting and a page of Kestrel's is up. */
   private fun pairWidgets() {
-    WidgetSignIn.appOpened(this) {}
+    WidgetSignIn.appOpened(this, ::refreshWidgets)
+  }
+
+  /**
+   * An app already up loads no page on the way back to it, so a widget that was
+   * unpaired meanwhile signs in again here.
+   */
+  override fun onResume() {
+    super.onResume()
+
+    val address = Address.get(this) ?: return
+
+    if (webView.url?.let(Address::originOf) == Address.originOf(address)) pairWidgets()
   }
 
   /**
