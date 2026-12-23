@@ -342,15 +342,13 @@ class PushService : ShellPushService() {
         }
         .getOrNull()
 
-    /** Opens the app at a link the server sent, resolved against Kestrel's address. */
+    /** Opens the app at a link the server sent, which the shell resolves against Kestrel's address. */
     private fun open(context: Context, link: String?, key: String): PendingIntent {
       val intent =
         (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent()).apply {
           flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-          Address.resolve(context, link)?.let {
-            action = Intent.ACTION_VIEW
-            data = Uri.parse(it)
-          }
+          action = Intent.ACTION_VIEW
+          data = Uri.parse(link ?: "./")
         }
 
       return PendingIntent.getActivity(

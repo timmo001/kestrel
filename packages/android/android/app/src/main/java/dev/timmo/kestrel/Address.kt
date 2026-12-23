@@ -32,7 +32,7 @@ object Address {
       "${uri.scheme}://${uri.host}$port"
     }
 
-  /** A link the server sent, such as `./?camera=swann/1`, at the address. */
+  /** A picture's address as the server sent it, such as `api/...`, at Kestrel's address. */
   fun resolve(context: Context, link: String?): String? {
     val root = get(context) ?: return null
 
