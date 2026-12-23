@@ -23,8 +23,9 @@
  * apart from the camera in the picture in picture window, which plays on.
  * The address can show some cameras alone, without moving where Live was
  * left, and an embed can leave out any of the controls, keeping nothing. A
- * player whose frames stop while it should be playing is replaced by a new
- * one, waiting longer each time that doesn't help.
+ * player whose frames stop while it should be playing, with the browser
+ * drawing the page, is replaced by a new one, waiting longer each time that
+ * doesn't help.
  */
 import type {
   Camera,
@@ -259,12 +260,14 @@ const flowBreak = 3000;
 
 /** The frames a player draws, as the watch for a stalled one sees them. */
 interface Drawing {
+  /** The stream they're of, or `null` before it connects. */
+  stream: string | null;
   /** When it last drew one, or its wait for one began. */
   since: number;
   /** When its frames last began to flow, or `null` before it draws one. */
   flowing: number | null;
-  /** Whether a player it took the place of had drawn one. */
-  readonly drewBefore: boolean;
+  /** Whether a player it took the place of had drawn one of the same stream. */
+  drewBefore: boolean;
   /** How long it goes without one before it's replaced. */
   wait: number;
 }
@@ -1255,6 +1258,16 @@ export const livePage = (): LivePage => {
     );
 
     const { name } = streamNow(live);
+    const drawing = drawings.get(player);
+
+    // What another stream drew says nothing of this one, which the browser
+    // may not be able to play
+    if (drawing !== undefined && drawing.stream !== name) {
+      drawing.stream = name;
+      drawing.flowing = null;
+      drawing.drewBefore = false;
+      drawing.wait = stalledAfter;
+    }
 
     player.dataset["stream"] = name;
     player.src = streamAddress(name);
@@ -1423,6 +1436,7 @@ export const livePage = (): LivePage => {
     video.muted = true;
 
     const drawing: Drawing = {
+      stream: last?.stream ?? null,
       since: performance.now(),
       flowing: null,
       drewBefore:
@@ -1976,14 +1990,24 @@ export const livePage = (): LivePage => {
   };
 
   let checked = performance.now();
+  // The frame asked for at a check, until it runs
+  let asked: number | null = null;
 
   setInterval(() => {
     const now = performance.now();
     // A tick long overdue means the page slept, so no player was drawing
     const slept = now - checked > 5000;
+    // A frame still not run means the browser isn't drawing the page, though
+    // it isn't hidden, such as a dashboard's frame scrolled out of sight
+    const undrawn = asked !== null;
 
     checked = now;
-    replaceStalled(!slept && !paused && shown() && !document.hidden);
+    asked ??= requestAnimationFrame(() => {
+      asked = null;
+    });
+    replaceStalled(
+      !slept && !undrawn && !paused && shown() && !document.hidden,
+    );
   }, 1000);
 
   /**
