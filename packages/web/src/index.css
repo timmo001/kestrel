@@ -33,6 +33,11 @@ html {
   white-space: nowrap;
 }
 
+/* The version stays whole on a phone: the palette's button gives way first */
+gw-app-bar::part(brand) {
+  flex-shrink: 0;
+}
+
 .brand img {
   border-radius: var(--gw-radius-sm, 4px);
 }
