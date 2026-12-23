@@ -22,6 +22,11 @@
       "effect": "allow"
     },
     {
+      "action": "external_directory",
+      "resource": "/var/lib/kestrel/*",
+      "effect": "allow"
+    },
+    {
       "action": "gh.write *",
       "resource": "gh_* timmo001/kestrel*",
       "effect": "allow"
