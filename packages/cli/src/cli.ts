@@ -723,7 +723,7 @@ const pair = Command.make(
     json,
     code: Argument.String("code").pipe(
       Argument.withDescription(
-        "The code from the server, such as ABCD-EFGH; without one, shows a code for another device",
+        "The code from the server, such as ABCDEFGH; without one, shows a code for another device",
       ),
       Argument.optional,
     ),

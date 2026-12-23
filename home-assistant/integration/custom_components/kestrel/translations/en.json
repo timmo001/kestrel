@@ -19,7 +19,7 @@
           "code": "Pairing code"
         },
         "data_description": {
-          "code": "Such as ABCD-EFGH."
+          "code": "Such as ABCDEFGH."
         }
       },
       "hassio_confirm": {
@@ -33,7 +33,7 @@
           "code": "Pairing code"
         },
         "data_description": {
-          "code": "Such as ABCD-EFGH."
+          "code": "Such as ABCDEFGH."
         }
       },
       "reconfigure": {

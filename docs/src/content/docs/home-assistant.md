@@ -41,10 +41,10 @@ repair when the server is older than it needs.
 
 Adding a server by hand asks for:
 
-| Field        | What it is                                                                                                                 |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Address      | The server's host name or IP address, such as `kestrel.local` or `192.168.1.20:7380`. Without a port, it's 7380.           |
-| Pairing code | The code Kestrel shows under **Settings > Devices > Pair a device**, such as `ABCD-EFGH`. It works once, for five minutes. |
+| Field        | What it is                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Address      | The server's host name or IP address, such as `kestrel.local` or `192.168.1.20:7380`. Without a port, it's 7380.          |
+| Pairing code | The code Kestrel shows under **Settings > Devices > Pair a device**, such as `ABCDEFGH`. It works once, for five minutes. |
 
 When the server moves, select **Reconfigure** on it in **Settings >
 Devices & services > Kestrel** and enter its new address. It stays paired,

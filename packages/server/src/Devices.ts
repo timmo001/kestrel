@@ -56,10 +56,6 @@ export const ownerId = "owner";
 const newCode = () =>
   Array.from(randomBytes(8), (byte) => codeAlphabet[byte % 32]).join("");
 
-/** A code as it's shown, such as `ABCD-EFGH`. */
-export const showCode = (code: string) =>
-  `${code.slice(0, 4)}-${code.slice(4)}`;
-
 /** A code as typed, read the way Crockford's base32 reads: any case, O as 0, I and L as 1, no dashes or spaces. */
 export const readCode = (typed: string) =>
   typed
@@ -278,13 +274,10 @@ export class Devices extends Context.Service<
         // Groundwork's pairing link, the code in the fragment so it never
         // reaches a request log
         const linkAt = (url: string) =>
-          pairingUrl(
-            { service: `${url}/pair`, code: showCode(made) },
-            "fragment",
-          );
+          pairingUrl({ service: `${url}/pair`, code: made }, "fragment");
 
         return {
-          code: showCode(made),
+          code: made,
           expires: new Date(expires).toISOString(),
           link: Option.getOrUndefined(Option.map(identity.url, linkAt)),
           remoteLink: Option.getOrUndefined(

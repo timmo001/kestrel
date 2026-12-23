@@ -479,7 +479,7 @@ export const agentTools: ReadonlyArray<AgentTool> = [
       code: Schema.optionalKey(
         Schema.String.annotate({
           description:
-            "The code from the server, such as ABCD-EFGH; without one, makes a code for another device",
+            "The code from the server, such as ABCDEFGH; without one, makes a code for another device",
         }),
       ),
       server: Schema.optionalKey(

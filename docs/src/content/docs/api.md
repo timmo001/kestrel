@@ -125,7 +125,7 @@ in without pairing; once it listens on the network, this machine needs a
 token too.
 
 A device pairs once with a code from `POST /api/devices/code`, such as
-`ABCD-EFGH`, which works once, for five minutes. Ten wrong codes in five
+`ABCDEFGH`, which works once, for five minutes. Ten wrong codes in five
 minutes cancel every open one. `POST /api/devices/pair` takes
 `{ code, name, kind }`, where `kind` is `browser`, `cli`, `android` or
 `home-assistant`. A browser gets an `HttpOnly` cookie, `kestrel_session`; every

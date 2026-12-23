@@ -16,7 +16,7 @@ from kestrelconnector import KestrelClient
 
 async with ClientSession() as session:
     client = KestrelClient("http://192.0.2.10:7380", session)
-    paired = await client.pair("ABCD-EFGH", "Home Assistant")
+    paired = await client.pair("ABCDEFGH", "Home Assistant")
 
     client = KestrelClient("http://192.0.2.10:7380", session, paired.token)
     for camera in await client.cameras():

@@ -549,7 +549,7 @@ export interface ServerInfo extends Schema.Schema.Type<typeof ServerInfo> {}
 
 /** A one-time code to pair a device with. */
 export const PairingCode = Schema.Struct({
-  /** Such as `ABCD-EFGH`. */
+  /** Such as `ABCDEFGH`. */
   code: Schema.String,
   /** When it stops working, as an ISO time. */
   expires: Schema.String,
