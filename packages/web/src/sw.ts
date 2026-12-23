@@ -45,29 +45,16 @@ declare const registration: {
 
 const resolve = (path: string) => new URL(path, self.location.href).href;
 
-// The server's own routes are live, so they always go to the network rather
-// than being answered from the cache
+// The server's own routes are live, so the browser fetches them itself,
+// never from the cache. A worker that fetched them would hold a closed
+// page's event stream open, and after six the next page waits for a
+// connection
 const live = ["api/", "go2rtc/", "push/"].map(resolve);
 
 // The page's script and styles come from the network first, like the page,
 // so a page from a new release never starts with the last one's bundle. The
 // cached copies only start the app offline
 const bundle = ["index.js", "index.css"].map(resolve);
-
-serveShell(self, config, {
-  routes: [
-    ({ request }) =>
-      live.some((prefix) => request.url.startsWith(prefix))
-        ? fetch(request)
-        : undefined,
-    ({ request }, cache) =>
-      request.method === "GET" && bundle.includes(request.url)
-        ? networkFirst(cache, request)
-        : undefined,
-  ],
-});
-
-servePush(self, config);
 
 /**
  * Closes the alerts whose `data.expires` has passed, but for the one with
@@ -92,6 +79,8 @@ const closeExpired = (keep?: string) =>
 /** When the app's pages last closed expired alerts, so it's once a minute at most. */
 let lastClosed = 0;
 
+// Fetch listeners run in the order they're added: this one sees every
+// request, so it comes before the one that stops at the live routes
 self.addEventListener("fetch", (event) => {
   const now = Date.now();
 
@@ -100,6 +89,24 @@ self.addEventListener("fetch", (event) => {
   lastClosed = now;
   event.waitUntil(closeExpired());
 });
+
+// Stops `serveShell`'s listener, which would answer from the shell's cache.
+// With no listener answering, the browser makes the request itself
+self.addEventListener("fetch", (event) => {
+  if (live.some((prefix) => event.request.url.startsWith(prefix)))
+    event.stopImmediatePropagation();
+});
+
+serveShell(self, config, {
+  routes: [
+    ({ request }, cache) =>
+      request.method === "GET" && bundle.includes(request.url)
+        ? networkFirst(cache, request)
+        : undefined,
+  ],
+});
+
+servePush(self, config);
 
 self.addEventListener("push", (event) => {
   const payload = decodePushPayload(event.data?.text() ?? "");
