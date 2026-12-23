@@ -65,7 +65,8 @@ they answer once rather than stream.
 it in the server's backups folder, which refuses one that won't fit its
 disk. Recordings are left out unless `--recordings` puts them in; then
 `--camera`, given once for each, keeps to some cameras, and `--from` and
-`--to` to some days. `--lock` locks it with a passphrase. `backups restore`
+`--to` to some days, or `--hours`, such as `--hours 24`, to those with footage
+from the last that many hours. `--lock` locks it with a passphrase. `backups restore`
 takes a backup file here, or the name
 of one kept on the server, and keeps the server's recordings beside the
 backup's unless `--replace` deletes them first. A passphrase never goes on

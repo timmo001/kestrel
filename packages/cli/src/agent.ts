@@ -363,6 +363,12 @@ export const agentTools: ReadonlyArray<AgentTool> = [
           description: "With recordings, only up to and including this day",
         }),
       ),
+      hours: Schema.optionalKey(
+        Schema.Int.annotate({
+          description:
+            "With recordings, only those with footage from the last this many hours, such as 24; not with from or to",
+        }),
+      ),
       lock: Schema.optionalKey(
         Schema.Boolean.annotate({
           description:
@@ -382,6 +388,7 @@ export const agentTools: ReadonlyArray<AgentTool> = [
       ...(input.cameras ?? []).flatMap((each) => ["--camera", each]),
       ...flag("from", input.from),
       ...flag("to", input.to),
+      ...flag("hours", input.hours?.toString()),
       ...toggle("lock", input.lock),
       ...flag("output", input.output),
     ],

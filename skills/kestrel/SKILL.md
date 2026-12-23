@@ -86,7 +86,8 @@ for the recorder's channel 3.
 8. `backups` lists the backups kept on the server, each with its size, when
    it was made and whether it's locked. Only when the person asks:
    `backup_make` makes one, without recordings unless the person asks for
-   them (`recordings`), and downloads it (`output` names the file) or keeps
+   them (`recordings`, with `hours`, such as 24, for only the last ones), and
+   downloads it (`output` names the file) or keeps
    it on the server (`keep`), which is refused with its size where it won't
    fit the server's disk; `backup_get` downloads a kept one; `backup_remove`
    deletes one; `backup_restore` restores a kept one by name or a file

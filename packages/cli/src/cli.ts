@@ -1113,6 +1113,12 @@ const backupsMake = Command.make(
       ),
       Flag.optional,
     ),
+    hours: Flag.Int("hours").pipe(
+      Flag.withDescription(
+        "With --recordings, only those with footage from the last this many hours, such as 24; not with --from or --to",
+      ),
+      Flag.optional,
+    ),
     lock: Flag.Boolean("lock").pipe(
       Flag.withDescription(
         "Lock it with a passphrase, from KESTREL_BACKUP_PASSPHRASE or typed in, which restoring it then needs",
@@ -1147,13 +1153,30 @@ const backupsMake = Command.make(
       });
     }
 
+    const hours = Option.getOrUndefined(options.hours);
+
     if (
       !options.recordings &&
-      (options.cameras.length > 0 || from !== undefined || to !== undefined)
+      (options.cameras.length > 0 ||
+        from !== undefined ||
+        to !== undefined ||
+        hours !== undefined)
     ) {
       return yield* new ClientError({
         message:
-          "--camera, --from and --to choose among recordings: add --recordings",
+          "--camera, --from, --to and --hours choose among recordings: add --recordings",
+      });
+    }
+
+    if (hours !== undefined && hours < 1) {
+      return yield* new ClientError({
+        message: `--hours "${hours}" isn't a number of hours: use 24`,
+      });
+    }
+
+    if (hours !== undefined && (from !== undefined || to !== undefined)) {
+      return yield* new ClientError({
+        message: "--hours can't go with --from or --to",
       });
     }
 
@@ -1168,6 +1191,7 @@ const backupsMake = Command.make(
       cameras: cameras.length > 0 ? cameras : undefined,
       from,
       to,
+      hours,
       passphrase,
     };
 
