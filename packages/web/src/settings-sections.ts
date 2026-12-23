@@ -446,13 +446,13 @@ export const settingsOf = (scope: SettingsScope): ReadonlyArray<Setting> => [
     "backup-recordings",
     "backups",
     "Recordings",
-    "With Choose recordings: every camera's, or only some cameras'.",
+    "With Choose: every camera's, or only some cameras'.",
   ),
   entry(
     "backup-days",
     "backups",
     "Days",
-    "With Choose recordings: every day of them, or the days between two.",
+    "With Choose: every day of recordings, or the days between two.",
   ),
   entry(
     "backup-passphrase",

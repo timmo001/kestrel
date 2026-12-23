@@ -477,7 +477,7 @@ subscriptions and alert rules, the uploads it's been sent and the activity log.
 Make one in Settings, Backups, or with `kestrel backups make` (see
 [Agents](/agents)). Recordings are left out by default: take Last 24 hours
 for the settings with every camera's last 24 hours of recordings, or Choose
-recordings for every camera's or some cameras', for every day or some days.
+for every camera's or some cameras' recordings, from every day or some days.
 The last 24 hours go by when each file started and how long it ran, so one
 that runs into them goes in whole. This machine's own CLI connections, and
 files the server makes again, such as go2rtc's config, stay out.

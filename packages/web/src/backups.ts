@@ -232,7 +232,7 @@ export const backupsPanel = (
   contentsChoice.options = [
     { value: "settings", label: "Settings only" },
     { value: "day", label: "Last 24 hours" },
-    { value: "choose", label: "Choose recordings" },
+    { value: "choose", label: "Choose" },
   ];
   contentsChoice.value = contents;
   marked(contentsChoice, "backup-contents");
