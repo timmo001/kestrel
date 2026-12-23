@@ -30,6 +30,7 @@ import {
   BackupError,
   type BackupFile,
   type BackupRequest,
+  type BackupSize,
   type Job,
   type RestoreMode,
   UnknownBackup,
@@ -73,10 +74,10 @@ export class Backups extends Context.Service<
   {
     /** The backups in the backups folder, newest first. */
     readonly list: Effect.Effect<Array<BackupFile>>;
-    /** About how big a backup made as `request` asks comes out, in bytes. */
+    /** About how big a backup made as `request` asks comes out, and whether it'd fit kept. */
     readonly size: (
       request: BackupRequest,
-    ) => Effect.Effect<number, BackupError>;
+    ) => Effect.Effect<BackupSize, BackupError>;
     /** Starts making a backup in the backups folder, and says its name. */
     readonly create: (
       request: BackupRequest,
@@ -450,9 +451,17 @@ export class Backups extends Context.Service<
           .toSorted((a, b) => b.modified.localeCompare(a.modified));
       });
 
+      /** Whether a backup of `planned` can be kept in the backups folder. */
+      const fitFor = (planned: ReadonlyArray<Contents.Planned>) =>
+        Effect.gen(function* () {
+          yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 });
+
+          return Contents.fit(planned, yield* Nvr.disk(folder));
+        });
+
       const size = (request: BackupRequest) =>
         plannedFor(request).pipe(
-          Effect.map(Contents.sizeFor),
+          Effect.flatMap(fitFor),
           Effect.mapError(notMade),
           Effect.provideContext(context),
         );
@@ -461,13 +470,7 @@ export class Backups extends Context.Service<
       const plannedToKeep = (request: BackupRequest) =>
         Effect.gen(function* () {
           const planned = yield* plannedFor(request);
-
-          yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 });
-
-          const { bytes, room, fits } = Contents.fit(
-            planned,
-            yield* Nvr.disk(folder),
-          );
+          const { bytes, room, fits } = yield* fitFor(planned);
 
           if (!fits) {
             return yield* new BackupError({

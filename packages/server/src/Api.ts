@@ -825,13 +825,37 @@ export const BackupRequest = Schema.Struct({
   from: Schema.optional(LocalDate),
   /** Only recordings up to and including this day. */
   to: Schema.optional(LocalDate),
+  /**
+   * Only recordings with footage from the last this many hours, each in
+   * whole; not with `from` or `to`.
+   */
+  hours: Schema.optional(
+    Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
+  ),
   /** Locks the backup with this passphrase, which restoring it then needs. */
   passphrase: Schema.optional(Schema.String.check(Schema.isMinLength(1))),
-});
+}).check(
+  Schema.makeFilter((request) =>
+    request.hours === undefined ||
+    (request.from === undefined && request.to === undefined)
+      ? undefined
+      : "hours can't go with from or to",
+  ),
+);
 
 export interface BackupRequest extends Schema.Schema.Type<
   typeof BackupRequest
 > {}
+
+/** About how big a backup comes out, and whether one fits on the server. */
+export const BackupSize = Schema.Struct({
+  bytes: Schema.Number,
+  /** The bytes a backup kept in the backups folder has room for. */
+  room: Schema.Number,
+  fits: Schema.Boolean,
+});
+
+export interface BackupSize extends Schema.Schema.Type<typeof BackupSize> {}
 
 /** A backup in the server's backups folder. */
 export const BackupFile = Schema.Struct({
@@ -901,10 +925,13 @@ export class BackupsGroup extends HttpApiGroup.make("backups")
   .add(
     /** The backups in the backups folder, newest first. */
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(BackupFile) }),
-    /** About how big a backup made as this asks comes out, in bytes. */
+    /**
+     * About how big a backup made as this asks comes out, in bytes, and
+     * whether there's room to keep it on the server.
+     */
     HttpApiEndpoint.post("size", "/size", {
       payload: BackupRequest,
-      success: Schema.Struct({ bytes: Schema.Number }),
+      success: BackupSize,
       error: BackupError,
     }),
     /**

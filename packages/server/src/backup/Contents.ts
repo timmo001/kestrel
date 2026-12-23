@@ -11,7 +11,7 @@
  */
 import { version } from "@timmo001/kestrel-core";
 import * as Nvr from "@timmo001/kestrel-nvr";
-import { Effect, FileSystem, Option, Path, Schema } from "effect";
+import { Clock, Effect, FileSystem, Option, Path, Schema } from "effect";
 import type { BackupRequest } from "../Api.ts";
 
 /** The manifest's path, always the first in a backup. */
@@ -51,6 +51,7 @@ export const Manifest = Schema.Struct({
     cameras: Schema.optional(Schema.Array(Schema.String)),
     from: Schema.optional(Schema.String),
     to: Schema.optional(Schema.String),
+    hours: Schema.optional(Schema.Number),
   }),
   /** The files after the manifest, and their bytes. */
   files: Schema.Number,
@@ -164,7 +165,7 @@ export const plan = Effect.fnUntraced(function* (
 ) {
   const path = yield* Path.Path;
 
-  const from = (
+  const own = (
     area: "config" | "state",
     folder: string,
     names: ReadonlyArray<string>,
@@ -189,8 +190,8 @@ export const plan = Effect.fnUntraced(function* (
     .map((name) => `${eventsFolder}/${name}`);
 
   const settings = [
-    ...(yield* from("config", folders.config, configFiles)),
-    ...(yield* from("state", folders.state, [...stateFiles, ...eventDays])),
+    ...(yield* own("config", folders.config, configFiles)),
+    ...(yield* own("state", folders.state, [...stateFiles, ...eventDays])),
   ].flatMap(Option.toArray);
 
   if (request.recordings === false) return settings;
@@ -198,9 +199,42 @@ export const plan = Effect.fnUntraced(function* (
   const wanted = (key: string) =>
     request.cameras === undefined || request.cameras.includes(key);
 
+  const since =
+    request.hours === undefined
+      ? undefined
+      : (yield* Clock.currentTimeMillis) - request.hours * 3_600_000;
+
+  // A file that starts the day before the window can run into it
+  const from =
+    since === undefined
+      ? request.from
+      : Nvr.localDate(Math.max(0, since - 86_400_000));
+
   const inRange = (date: string) =>
-    (request.from === undefined || date >= request.from) &&
+    (from === undefined || date >= from) &&
     (request.to === undefined || date <= request.to);
+
+  // The files to take from a camera's day
+  const taken = (key: string, date: string) =>
+    Effect.gen(function* () {
+      if (since === undefined) {
+        const names = yield* namesIn(
+          path.join(folders.recordings, ...key.split("/"), date),
+        );
+
+        return names.filter(
+          (name) => Nvr.filePattern.test(name) || name === Nvr.lengthsFile,
+        );
+      }
+
+      const recorded = yield* Nvr.Library.files(folders.recordings, key, date);
+
+      const names = recorded
+        .filter((file) => file.start + file.duration * 1000 > since)
+        .map((file) => path.basename(file.path));
+
+      return names.length === 0 ? names : [...names, Nvr.lengthsFile];
+    });
 
   const keys = (yield* Nvr.Library.cameras(folders.recordings)).filter(wanted);
 
@@ -217,18 +251,12 @@ export const plan = Effect.fnUntraced(function* (
         const files = yield* Effect.forEach(
           dates,
           (date) =>
-            namesIn(path.join(camera, date)).pipe(
+            taken(key, date).pipe(
               Effect.map((names) =>
-                names
-                  .filter(
-                    (name) =>
-                      Nvr.filePattern.test(name) || name === Nvr.lengthsFile,
-                  )
-                  .toSorted()
-                  .map((name) => ({
-                    path: `recordings/${key}/${date}/${name}`,
-                    file: path.join(camera, date, name),
-                  })),
+                names.toSorted().map((name) => ({
+                  path: `recordings/${key}/${date}/${name}`,
+                  file: path.join(camera, date, name),
+                })),
               ),
             ),
           { concurrency: 4 },
@@ -291,6 +319,7 @@ export const manifestFor = (options: {
     cameras: options.request.cameras,
     from: options.request.from,
     to: options.request.to,
+    hours: options.request.hours,
   },
   files: options.planned.length,
   bytes: options.planned.reduce((sum, each) => sum + each.bytes, 0),

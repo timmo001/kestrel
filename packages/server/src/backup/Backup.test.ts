@@ -1,7 +1,8 @@
 /**
  * Checks the ways a backup could go quietly wrong: a locked one that opens
  * with the wrong passphrase or with parts cut off, a path in one that
- * reaches outside Kestrel's folders, and a restore that loses or mixes up
+ * reaches outside Kestrel's folders, a backup of the last hours that misses a
+ * file running into them, and a restore that loses or mixes up
  * recordings when merging or replacing, or puts them in a folder that isn't
  * on this machine.
  */
@@ -19,6 +20,7 @@ import {
   Schema,
   Stream,
 } from "effect";
+import { TestClock } from "effect/testing";
 import { BackupError } from "../Api.ts";
 import { fit, manifestJson, manifestPath, place, plan } from "./Contents.ts";
 import * as Lock from "./Lock.ts";
@@ -249,6 +251,60 @@ test("a backup takes each day of events, and nothing else in their folder", asyn
   );
 
   expect(paths).toEqual(["state/events/2026-11-13.jsonl"]);
+});
+
+test("a backup of the last hours takes each file that runs into them, whole, over midnight", async () => {
+  const paths = await runPromise(
+    inFolders((folders) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const camera = path.join(folders.recordings, "swann", "3");
+
+        // Tagged, so their kept lengths aren't stretched to when they're written here
+        const record = (date: string, lengths: Record<string, number>) =>
+          Effect.gen(function* () {
+            for (const name of Object.keys(lengths)) {
+              yield* write(path.join(camera, date, name), "x");
+            }
+
+            yield* write(
+              path.join(camera, date, Nvr.lengthsFile),
+              JSON.stringify(
+                Object.fromEntries(
+                  Object.entries(lengths).map(([name, duration]) => [
+                    name,
+                    { bytes: 1, duration, mixed: false },
+                  ]),
+                ),
+              ),
+            );
+          });
+
+        yield* write(path.join(camera, Nvr.marker), "");
+        yield* record("2026-11-12", { "23-55-00.motion.mp4": 600 });
+        yield* record("2026-11-13", {
+          "23-00-00.motion.mp4": 600,
+          "23-55-00.motion.mp4": 600,
+        });
+        yield* record("2026-11-14", { "00-20-00.motion.mp4": 60 });
+
+        // The hour from midnight, which the file from 23:55 runs into
+        yield* TestClock.setTime(new Date(2026, 10, 14, 1).getTime());
+
+        const planned = yield* plan(folders, { hours: 1 });
+
+        return planned.map((each) => each.path);
+      }).pipe(Effect.provide(TestClock.layer())),
+    ),
+  );
+
+  expect(paths).toEqual([
+    `recordings/swann/3/${Nvr.marker}`,
+    `recordings/${day}/${Nvr.lengthsFile}`,
+    `recordings/${day}/23-55-00.motion.mp4`,
+    "recordings/swann/3/2026-11-14/.kestrel-lengths.json",
+    "recordings/swann/3/2026-11-14/00-20-00.motion.mp4",
+  ]);
 });
 
 test("a restore merges recordings beside the ones here, or replaces them", async () => {
