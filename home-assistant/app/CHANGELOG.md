@@ -1,21 +1,20 @@
-Backups leave recordings out unless you pick them, and Kestrel won't keep one on the server that doesn't fit the disk.
+Backups gain a small last-24-hours option, and one that won't fit on the server can't be started.
 
 ### Highlights
 
-- **Changed:** Backups leave recordings out unless you pick them
-- **Fixed:** A kept backup can no longer fill the recordings disk
-- **New:** The backup form shows how big the backup will be
+- **New:** Back up the last 24 hours of recordings
+- **Changed:** Keep on the server turns off when a backup won't fit
 
-### Breaking
+### Back up the last 24 hours
 
-- `kestrel backups make` leaves recordings out by default and `--no-recordings` is gone. Add `--recordings` to include them; `--camera`, `--from` and `--to` now need `--recordings` too. The agent tool takes `recordings: true` the same way.
+A backup was either the settings alone, or recordings picked by camera and day. The form in Settings, Backups now opens on three choices: **Settings only**, **Last 24 hours**, which adds every camera's recordings from the last 24 hours, and **Choose**, for the camera and day pickers.
 
-### Backups that fit
+A recording that runs into the 24 hours goes in whole. In the CLI, `kestrel backups make --recordings --hours 24` does the same, for any number of hours, and the `backup_make` agent tool takes `hours`. See [Running it](https://kestrel.timmo.dev/running#backups).
 
-A backup with every recording kept on the server could fill the disk Kestrel records to. Once the disk was full, the clear-out deleted older recordings to win the room back.
+### Know whether a backup fits before you start it
 
-Now, before anything is written, Kestrel adds up how big a backup kept on the server will be and checks it against the room the clear-out leaves. If it won't fit, it says how big it is and how much room there is, and suggests downloading it instead or leaving recordings out. In Settings, Backups starts with no recordings and shows about how big the backup is beside Download and Keep on the server. A backup that fails part way no longer leaves a half-written file behind. See [the CLI and agents](https://kestrel.timmo.dev/agents).
+A backup too big for the server's disk was refused only after you pressed Keep on the server. That button now turns off when there's no room, with the backup's size and the room beside it. Download still works, as it writes nothing on the server.
 
 ### Other changes
 
-- **Server**: `POST /api/backups/size` says about how big a backup will be.
+- **Server**: `POST /api/backups/size` also returns the `room` for a kept backup and whether it `fits`.
