@@ -1805,12 +1805,13 @@ export const livePage = (): LivePage => {
     );
   };
 
-  /** Whether any camera showing has a sub stream, so the choices differ. */
+  /** Whether any picture showing has a sub stream, so the choices differ. */
   const hasSmall = () =>
-    tiles.some(
-      (tile) =>
-        tile.player !== null &&
-        (liveOfPlayer(tile, tile.player)?.sub ?? null) !== null,
+    tiles.some((tile) =>
+      [tile.player, tile.inset].some(
+        (player) =>
+          player !== null && (liveOfPlayer(tile, player)?.sub ?? null) !== null,
+      ),
     );
 
   /** The Quality menu, marked while it's not on Automatic. */
