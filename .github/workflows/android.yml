@@ -1,7 +1,7 @@
 ---
 # Builds the Android app, so it and the synced Groundwork shell keep building
 # with the pinned SDK, JDK and Gradle. On a stable release that changes the
-# app since the last published APK, as .scripts/release/android-changed.ts
+# app since the last published APK, as the shared android-app-changes workflow
 # decides, the shared publish-android-release workflow signs the APK with the
 # shared Groundwork key, attaches it to the release, and adds it to the shared
 # F-Droid repository on R2. Without the signing or R2 secrets, it says so and
@@ -16,7 +16,6 @@ on:
   pull_request:
     paths:
       - .github/workflows/android.yml
-      - .scripts/release/android-changed.ts
       - bun.lock
       - packages/android/**
       # The alert sounds, the theme and the logo the app takes from the web
@@ -27,7 +26,6 @@ on:
       - main
     paths:
       - .github/workflows/android.yml
-      - .scripts/release/android-changed.ts
       - bun.lock
       - packages/android/**
       - packages/web/src/**
@@ -62,26 +60,15 @@ jobs:
   changes:
     name: App changes
     if: github.event_name != 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    outputs:
-      publish: ${{ steps.decide.outputs.publish }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-        with:
-          install_args: bun
-
-      - name: Compare with the last published APK
-        id: decide
-        env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: bun .scripts/release/android-changed.ts
+    uses: timmo001/workflows/.github/workflows/android-app-changes.yml@637dc264365ccb89a21275deb5c95f12d08e4ccf # 20261223.1
+    with:
+      app-id: dev.timmo.kestrel
+      # What the build takes: the app, and these from the web client
+      paths: |
+        packages/android
+        packages/web/src/sounds
+        packages/web/src/kestrel.theme.json
+        packages/web/src/logo.svg
 
   # Stable releases that change the app, or a release tag given by hand to
   # publish one again, such as one whose release job failed. !cancelled() lets
