@@ -1,21 +1,19 @@
-Live gains keys for a camera's volume, and its keys work as soon as it opens.
+This is a security update: Kestrel's sign-in could be skipped, so update your server as soon as you can.
 
 ### Highlights
 
-- **New:** Change a camera's volume from the keyboard
-- **Fixed:** Live's keys did nothing until you clicked the page or pressed Tab
-- **Changed:** Pairing codes have no hyphen
+- **Security:** The sign-in could be skipped without a paired device
 
-### Change the volume from the keyboard
+### The sign-in could be skipped
 
-`Shift` with the up or down arrow makes a camera with a microphone louder or quieter, 5% at a time, on the same camera `U` turns the sound on and off for. Louder also turns the sound on when it's off; quieter leaves it off. The `?` panel lists both keys.
+Someone who could reach your server could use it without pairing a device, by writing an address in a way the sign-in didn't recognize. That let them see your cameras and recordings, change settings, pair a device of their own and read the logins Kestrel uses for your cameras. Every way of writing an address now needs a paired device, apart from the few that pairing itself uses.
 
-### Keys work as soon as Live opens
+Once you've updated:
 
-Opening Live left its keys, such as `U` and `Space`, doing nothing until you clicked the page or pressed Tab. They now work straight away, and so do the keys in a camera embed opened in a window of its own. An embed inside another page, such as a dashboard, still takes keys only once you've clicked it.
+- Look through Settings, Devices, and unpair anything you don't recognize.
+- If people you don't trust could reach your server, such as from the internet, change your cameras' passwords too.
 
 ### Other changes
 
-- **Server**: Pairing codes and links are given out plain, such as `ABCDEFGH`. A code typed with a hyphen or spaces still works.
-- **Web app**: The code in Settings, Devices is still shown with a hyphen in the middle, and works with or without it.
-- **CLI**: `kestrel pair` shows the plain code.
+- **Android app**: An app update is now published only when the app itself has changed.
+- **Docs**: The keyboard shortcuts now list the volume keys.
