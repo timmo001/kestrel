@@ -1,9 +1,11 @@
 ---
 # Builds the Android app, so it and the synced Groundwork shell keep building
-# with the pinned SDK, JDK and Gradle. On a stable release the shared
-# publish-android-release workflow signs the APK with the shared Groundwork
-# key, attaches it to the release, and adds it to the shared F-Droid
-# repository on R2. Without the signing or R2 secrets, it says so and skips.
+# with the pinned SDK, JDK and Gradle. On a stable release that changes the
+# app since the last published APK, as .scripts/release/android-changed.ts
+# decides, the shared publish-android-release workflow signs the APK with the
+# shared Groundwork key, attaches it to the release, and adds it to the shared
+# F-Droid repository on R2. Without the signing or R2 secrets, it says so and
+# skips. A release tag given by hand always publishes.
 name: Android
 
 # yamllint disable-line rule:truthy
@@ -14,6 +16,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/android.yml
+      - .scripts/release/android-changed.ts
       - bun.lock
       - packages/android/**
       # The alert sounds, the theme and the logo the app takes from the web
@@ -24,6 +27,7 @@ on:
       - main
     paths:
       - .github/workflows/android.yml
+      - .scripts/release/android-changed.ts
       - bun.lock
       - packages/android/**
       - packages/web/src/**
@@ -54,13 +58,42 @@ jobs:
       apk-directory: packages/android/android/app/build/outputs/apk/
       artifact-name: kestrel-android
 
-  # Stable releases only, or a release tag given by hand to publish one
-  # again, such as one whose release job failed
+  # Whether the app changed since the last published APK
+  changes:
+    name: App changes
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.decide.outputs.publish }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: bun
+
+      - name: Compare with the last published APK
+        id: decide
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: bun .scripts/release/android-changed.ts
+
+  # Stable releases that change the app, or a release tag given by hand to
+  # publish one again, such as one whose release job failed. !cancelled() lets
+  # the latter run with the changes job skipped
   release:
     name: Release
+    needs: changes
     if: >-
-      (github.event_name == 'release' && !github.event.release.prerelease) ||
-      (github.event_name == 'workflow_dispatch' && inputs.release-tag != '')
+      !cancelled() &&
+      ((github.event_name == 'release' && !github.event.release.prerelease &&
+      needs.changes.outputs.publish == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.release-tag != ''))
     permissions:
       contents: write
     uses: timmo001/workflows/.github/workflows/publish-android-release.yml@ec83ce0c29daba5e0b7beac14cf27ec2f2b814ec # 20261215.0

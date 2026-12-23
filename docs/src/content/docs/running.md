@@ -94,8 +94,9 @@ menu, such as Safari's Add to Home Screen.
 
 The Android app opens the server's own pages, so it has everything the web
 app has, with alerts that arrive and play their sounds while the app is
-closed. It needs Android 14 or later. Each release attaches the APK, and
-adds it to the F-Droid repository at `https://android.timmo.dev/repo`: add
+closed. It needs Android 14 or later. A release that changes the app attaches
+the APK, and adds it to the F-Droid repository at
+`https://android.timmo.dev/repo`; other releases leave the app as it is. Add
 that repository in an F-Droid client such as F-Droid or Droid-ify, or add
 `timmo001/kestrel` to Obtainium, for updates.
 

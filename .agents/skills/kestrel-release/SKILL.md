@@ -37,6 +37,10 @@ the version in code.
    publishes the Arch package and the AUR package. It also commits the app's
    changelog. Wait for the whole run to pass before installing.
 
+The Android workflow publishes an APK only when the app changed since the last
+one in the F-Droid index, as its App changes job's summary says. To publish
+one anyway, or again after a failed run, dispatch it with `release-tag`.
+
 ## Notes
 
 Write the notes with the `groundwork-release-notes` skill, from
