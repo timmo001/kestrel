@@ -22,7 +22,9 @@
  * players only run while the page shows, so a hidden page streams nothing,
  * apart from the camera in the picture in picture window, which plays on.
  * The address can show some cameras alone, without moving where Live was
- * left, and an embed can leave out any of the controls, keeping nothing.
+ * left, and an embed can leave out any of the controls, keeping nothing. A
+ * player whose frames stop while it should be playing is replaced by a new
+ * one, waiting longer each time that doesn't help.
  */
 import type {
   Camera,
@@ -244,6 +246,28 @@ const slowStarts = 2;
 
 /** How long a slow stream has to start before the next goes ahead anyway. */
 const slowStartWait = 30_000;
+
+/**
+ * How long a player goes without drawing a frame before another takes its
+ * place, at first and at most, as each that doesn't help waits longer.
+ */
+const stalledAfter = 10_000;
+const longestStall = 60_000;
+
+/** The longest break between frames that still counts as them flowing. */
+const flowBreak = 3000;
+
+/** The frames a player draws, as the watch for a stalled one sees them. */
+interface Drawing {
+  /** When it last drew one, or its wait for one began. */
+  since: number;
+  /** When its frames last began to flow, or `null` before it draws one. */
+  flowing: number | null;
+  /** Whether a player it took the place of had drawn one. */
+  readonly drewBefore: boolean;
+  /** How long it goes without one before it's replaced. */
+  wait: number;
+}
 
 /** A camera's still picture now; the time makes each one new to the browser. */
 const stillAddress = (camera: Camera) =>
@@ -1143,16 +1167,19 @@ export const livePage = (): LivePage => {
     }
 
     for (const player of [tile.player, tile.inset]) {
-      if (player === null) continue;
-
-      if (liveOfPlayer(tile, player)?.slowStart === true) {
-        waiting.push({ tile, player });
-      } else {
-        connectPlayer(tile, player);
-      }
+      if (player !== null) startInTurn(tile, player);
     }
 
     startWaiting();
+  };
+
+  /** Connects a player, or queues it for `startWaiting` where it's slow to start. */
+  const startInTurn = (tile: Tile, player: LivePlayer) => {
+    if (liveOfPlayer(tile, player)?.slowStart === true) {
+      waiting.push({ tile, player });
+    } else {
+      connectPlayer(tile, player);
+    }
   };
 
   /** Slow players still to start, in the cameras' order. */
@@ -1379,17 +1406,49 @@ export const livePage = (): LivePage => {
     }
   };
 
+  /** Each player's drawing, by player. */
+  const drawings = new WeakMap<LivePlayer, Drawing>();
+
   /**
    * On the page a player makes its video: the page's controls stand in for
-   * the video's own, and it starts quiet until its sound is picked.
+   * the video's own, and it starts quiet until its sound is picked. Its
+   * frames are watched, carrying on from `last`, the player it took over from.
    */
-  const prepare = (player: LivePlayer) => {
+  const prepare = (player: LivePlayer, last?: Drawing) => {
     const video = player.querySelector("video");
 
     if (video === null) return;
 
     video.controls = false;
     video.muted = true;
+
+    const drawing: Drawing = {
+      since: performance.now(),
+      flowing: null,
+      drewBefore:
+        last !== undefined && (last.drewBefore || last.flowing !== null),
+      wait: last?.wait ?? stalledAfter,
+    };
+
+    drawings.set(player, drawing);
+
+    // A frame shown, not one only decoded: after a break a stream's clock can
+    // run on past its picture, with every frame it decodes dropped
+    const drawn = () => {
+      const now = performance.now();
+
+      if (drawing.flowing === null || now - drawing.since > flowBreak) {
+        drawing.flowing = now;
+      }
+
+      // Only frames that keep coming count as the new player having helped
+      if (now - drawing.flowing >= stalledAfter) drawing.wait = stalledAfter;
+
+      drawing.since = now;
+      video.requestVideoFrameCallback(drawn);
+    };
+
+    video.requestVideoFrameCallback(drawn);
 
     // The browser mutes sound that started without a click or a key, so
     // it's held back until the next one, still on for that camera
@@ -1824,11 +1883,15 @@ export const livePage = (): LivePage => {
     qualityMenu.items = qualityItems(quality, qualityDescriptions);
   };
 
-  /** Plays a camera's view in a new player, its last frame up until that plays. */
+  /**
+   * Plays a camera's view in a new player, its last frame up until that plays,
+   * started by `start`.
+   */
   const reconnect = (
     tile: Tile,
     old: LivePlayer,
     frame: HTMLCanvasElement | undefined,
+    start = connectPlayer,
   ) => {
     const fresh = livePlayer(
       tile.stream,
@@ -1843,14 +1906,85 @@ export const livePage = (): LivePage => {
 
     listenPlayer(tile, fresh);
     placeViews(tile);
-    prepare(fresh);
+    prepare(fresh, drawings.get(old));
 
     if (frame !== undefined) held.set(fresh, frame);
 
     if (tile.player === fresh) showHeld(tile);
 
-    connectPlayer(tile, fresh);
+    start(tile, fresh);
   };
+
+  /**
+   * Replaces each player that has drawn no frame for its wait while it should
+   * be playing: one can stay connected with a frozen picture, such as after
+   * its camera drops and comes back, and only a new one draws again.
+   */
+  const replaceStalled = (playing: boolean) => {
+    const now = performance.now();
+    let replaced = false;
+
+    for (const tile of tiles) {
+      for (const player of [tile.player, tile.inset]) {
+        if (player === null) continue;
+
+        const drawing = drawings.get(player);
+
+        if (drawing === undefined) continue;
+
+        // Its wait doesn't count while it's waiting its turn or starting, or
+        // in the browser's own picture in picture, where a new one can't go
+        if (
+          !playing ||
+          starting.has(player) ||
+          waiting.some((next) => next.player === player) ||
+          document.pictureInPictureElement === player.querySelector("video")
+        ) {
+          drawing.since = now;
+
+          continue;
+        }
+
+        const first = drawing.flowing === null;
+
+        // One that has never drawn may only be slow to start
+        if (first && !drawing.drewBefore) continue;
+
+        const wait =
+          first && liveOfPlayer(tile, player)?.slowStart === true
+            ? Math.max(drawing.wait, slowStartWait)
+            : drawing.wait;
+
+        if (now - drawing.since < wait) continue;
+
+        drawing.wait = Math.min(longestStall, drawing.wait * 2);
+        reconnect(
+          tile,
+          player,
+          frameOf(tile, player) ?? held.get(player),
+          startInTurn,
+        );
+        replaced = true;
+      }
+    }
+
+    if (!replaced) return;
+
+    startWaiting();
+    showZoom();
+    showSound();
+  };
+
+  let checked = performance.now();
+
+  setInterval(() => {
+    const now = performance.now();
+    // A tick long overdue means the page slept, so no player was drawing
+    const slept = now - checked > 5000;
+
+    checked = now;
+    replaceStalled(!slept && !paused && shown() && !document.hidden);
+  }, 1000);
 
   /**
    * Plays in another quality. Only the players whose stream it changes load
@@ -1986,7 +2120,7 @@ export const livePage = (): LivePage => {
 
     tile.player = fresh;
     placeViews(tile);
-    prepare(fresh);
+    prepare(fresh, drawings.get(old));
 
     if (frame !== undefined) {
       held.set(fresh, frame);
