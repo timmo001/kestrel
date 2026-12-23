@@ -11,6 +11,7 @@
     // The Python connector's environment and caches
     "**/.venv/**",
     "**/.pytest_cache/**",
+    "docs/.blume-verify/**",
     // Copied from the release notes, which have no heading
     "home-assistant/app/CHANGELOG.md",
   ],
