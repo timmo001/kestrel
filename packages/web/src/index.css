@@ -1509,8 +1509,8 @@ gw-table gw-sheet {
   grid-area: 1 / 7;
 }
 
-/* Then Live's pager across, or Recordings' cameras and speed with the rest
-   of its transport: a frame on and the next event */
+/* Then Live's pager across, or Recordings' cameras, speed and quality with the
+   next event */
 .player-controls:is(:state(compact), [data-over]:state(split)) .live-pager {
   grid-area: 2 / 1 / auto / -1;
   max-width: 100%;
@@ -1534,7 +1534,8 @@ gw-table gw-sheet {
   grid-area: 2 / 4 / auto / 6;
 }
 
-.player-controls:is(:state(compact), [data-over]:state(split)) .control-frame {
+.player-controls:is(:state(compact), [data-over]:state(split))
+  .control-quality {
   grid-area: 2 / 6;
 }
 
@@ -1543,9 +1544,31 @@ gw-table gw-sheet {
   grid-area: 2 / 7;
 }
 
-/* Stop beside the zoom, the row above being full */
-.player-controls:is(:state(compact), [data-over]:state(split)) .control-stop {
+/* A frame on beside the zoom, the row above being full; Stop is in More */
+.player-controls:is(:state(compact), [data-over]:state(split)) .control-frame {
   grid-area: 3 / 6;
+}
+
+/* Stop goes into More for the rows; a bar that's only tight keeps it */
+.player-controls:state(tight) > .control-stop {
+  display: inline-block;
+}
+
+/* Upright, a column has room for Quality's icon alone */
+@media (orientation: portrait) and (width < 40rem) {
+  .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-quality::part(trigger) {
+    min-width: 2.5rem;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-quality::part(trigger-label),
+  .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-quality::part(chevron) {
+    display: none;
+  }
 }
 
 /* Then the zoom's pill, and More, holding the seldom used, such as Capture */
@@ -1558,29 +1581,64 @@ gw-table gw-sheet {
   grid-area: 3 / 7;
 }
 
-/* Live has no Stop, so its zoom takes that column too */
+/* Live has no frame step, so its zoom takes that column too */
 @media (width >= 22rem) {
   .player-controls:is(:state(compact), [data-over]:state(split)):not(
-      :has(> .control-stop)
+      :has(> .control-frame)
     )
     .zoom-pill {
     grid-area: 3 / 1 / auto / 7;
   }
 }
 
-/* On the narrowest phones the zoom needs the whole row, and Stop and More
-   take a row of their own under it rather than clipping its last step */
+/* On the narrowest phones the zoom needs the whole row, and the frame step and
+   More take a row of their own under it rather than clipping its last step */
 @media (width < 22rem) {
   .player-controls:is(:state(compact), [data-over]:state(split)) .zoom-pill {
     grid-area: 3 / 1 / auto / -1;
   }
 
-  .player-controls:is(:state(compact), [data-over]:state(split)) .control-stop {
+  .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-frame {
     grid-area: 4 / 1;
   }
 
   .player-controls:is(:state(compact), [data-over]:state(split))::part(more) {
     grid-area: 4 / 7;
+  }
+
+  /* Play is larger than a column here, so the buttons' columns are their own
+     width, the time goes without its padding and the speed without its
+     chevron */
+  .player-controls:is(:state(compact), [data-over]:state(split)) {
+    padding-inline: var(--gw-space-1);
+  }
+
+  .player-controls:is(:state(compact), [data-over]:state(split)):has(
+      > .control-frame
+    )::part(bar) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 2.5rem 3rem repeat(
+        3,
+        2.5rem
+      );
+  }
+
+  .player-controls:is(:state(compact), [data-over]:state(split)):not(
+      :has(> .control-frame)
+    )::part(bar) {
+    grid-template-columns: repeat(2, 2.5rem) minmax(0, 1fr) 3rem repeat(
+        3,
+        2.5rem
+      );
+  }
+
+  .player-controls:is(:state(compact), [data-over]:state(split)) .player-clock {
+    padding-inline: 0;
+  }
+
+  .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-speed::part(chevron) {
+    display: none;
   }
 }
 
@@ -2611,6 +2669,7 @@ gw-resize-handle {
 [data-overlay]
   > .player-controls:is(:state(compact), [data-over]:state(split)) {
   padding-block: var(--gw-space-1) var(--gw-safe-bottom);
+  padding-inline: var(--gw-safe-inline);
 }
 
 [data-overlay]
@@ -2630,45 +2689,114 @@ gw-resize-handle {
     .live-pager,
     gw-select.camera,
     .control-frame,
-    .control-stop,
     .control-next-event,
     .zoom-pill
   ) {
   display: none;
 }
 
-/* Recordings' speed stays in the first row, beside the time, as its text
-   alone: it's changed while watching, full screen most of all */
-[data-overlay]
-  > .player-controls:is(:state(compact), [data-over]:state(split)):has(
-    > .control-speed
-  )::part(bar) {
-  grid-template-columns: auto auto repeat(5, minmax(0, 1fr));
-  column-gap: var(--gw-space-1);
+/* With the room for them, Recordings' speed and quality stay in the first row,
+   beside the time: they're changed while watching, full screen most of all */
+@media (width >= 36rem) {
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split)):has(
+      > .control-speed
+    )::part(bar) {
+    grid-template-columns: auto auto auto repeat(5, minmax(0, 1fr));
+    column-gap: var(--gw-space-1);
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    .player-clock {
+    grid-area: 1 / 1;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-speed {
+    grid-area: 1 / 2;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-quality {
+    grid-area: 1 / 3;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-previous {
+    grid-area: 1 / 4;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-play {
+    grid-area: 1 / 5;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-next {
+    grid-area: 1 / 6;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-view {
+    grid-area: 1 / 7;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-fullscreen {
+    grid-area: 1 / 8;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    gw-select.camera {
+    grid-area: 2 / 1 / auto / 7;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-next-event {
+    grid-area: 2 / 8;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-frame {
+    grid-area: 2 / 7;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split)):has(
+      > .control-speed
+    )
+    .zoom-pill {
+    grid-area: 3 / 1 / auto / 8;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split)):has(
+      > .control-speed
+    )::part(more) {
+    grid-area: 3 / 8;
+  }
 }
 
-[data-overlay]
-  > .player-controls:is(:state(compact), [data-over]:state(split))
-  .player-clock {
-  grid-area: 1 / 1;
-}
-
-[data-overlay]
-  > .player-controls:is(:state(compact), [data-over]:state(split))
-  .control-speed {
-  grid-area: 1 / 2;
-}
-
-[data-overlay]
-  > .player-controls:is(:state(compact), [data-over]:state(split))
-  .control-speed::part(trigger-icon) {
-  display: none;
-}
-
-[data-overlay]
-  > .player-controls:is(:state(compact), [data-over]:state(split))
-  gw-select.camera {
-  grid-area: 2 / 1 / auto / 6;
+/* Narrower, the first row has no room for them, so they open with the rest */
+@media (width < 36rem) {
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split)):not(
+      [expanded]
+    )
+    :is(.control-speed, .control-quality) {
+    display: none;
+  }
 }
 
 /* A phone on its side has the height for the picture or the rest, not both:
