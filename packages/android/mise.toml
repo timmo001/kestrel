@@ -17,10 +17,10 @@ ANDROID_AVD = "kestrel"
 ANDROID_API = "android-37.2"
 
 [tasks."app:build"]
-description = "Build the address page, then the debug and release APKs"
+description = "Build the address page, run the app's tests, then build the debug and release APKs"
 run = '''
 bun run build
-gradle --no-daemon -q --console=plain -p android :app:assembleDebug :app:assembleRelease
+gradle --no-daemon -q --console=plain -p android :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
 '''
 
 [tasks."app:install"]

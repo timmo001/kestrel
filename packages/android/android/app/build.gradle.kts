@@ -111,4 +111,7 @@ dependencies {
   // The shell's push service, which the app's own extends, at the shell's
   // version
   implementation("org.unifiedpush.android:connector:3.3.6")
+  testImplementation("junit:junit:4.13.2")
+  // Android's own JSON is a stub in tests on the computer
+  testImplementation("org.json:json:20260814")
 }

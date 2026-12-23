@@ -140,7 +140,10 @@ class MainActivity : ShellActivity() {
 
             val address = Address.get(this@MainActivity) ?: return
 
-            if (url != null && Address.originOf(url) == Address.originOf(address)) refreshPush()
+            if (url == null || Address.originOf(url) != Address.originOf(address)) return
+
+            refreshPush()
+            pairWidgets()
           }
 
           override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceErrorCompat) {
@@ -168,6 +171,7 @@ class MainActivity : ShellActivity() {
       val params = request.paramsObject
       val url = params.getString("url")
 
+      if (url != Address.get(this)) WidgetSignIn.forget(this)
       Address.set(this, url)
       reply.ok(true)
       refreshOrigins(params.optString("page").ifEmpty { url })
@@ -195,6 +199,11 @@ class MainActivity : ShellActivity() {
       Address.setPush(this, null)
       Push.unsubscribe(this, signedIn(request.paramsObject)) { reply.ok(true) }
     }
+  }
+
+  /** Signs the widgets in, when one is waiting and a page of Kestrel's is up. */
+  private fun pairWidgets() {
+    WidgetSignIn.appOpened(this) {}
   }
 
   /**
