@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/gw_widget_picture"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent">
+
+  <ImageView
+    android:id="@+id/gw_widget_image"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="centerCrop" />
+
+  <ImageView
+    android:id="@+id/gw_widget_whole"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitCenter"
+    android:visibility="gone" />
+
+  <TextView
+    android:id="@+id/gw_widget_badge"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_margin="8dp"
+    android:background="@drawable/gw_widget_badge"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:textColor="#FFFFFF"
+    android:textSize="12sp"
+    android:visibility="gone" />
+
+  <TextView
+    android:id="@+id/gw_widget_caption"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|start"
+    android:layout_marginStart="8dp"
+    android:layout_marginEnd="60dp"
+    android:layout_marginBottom="8dp"
+    android:background="@drawable/gw_widget_band"
+    android:ellipsize="end"
+    android:fontFeatureSettings="tnum"
+    android:maxLines="1"
+    android:textColor="#FFFFFF"
+    android:textSize="12sp" />
+
+  <FrameLayout
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:layout_gravity="bottom|end"
+    android:layout_margin="4dp"
+    android:background="@drawable/gw_widget_circle">
+
+    <ImageButton
+      android:id="@+id/gw_widget_refresh"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:background="?android:attr/selectableItemBackgroundBorderless"
+      android:contentDescription="@string/gw_widget_refresh"
+      android:padding="14dp"
+      android:scaleType="fitCenter"
+      android:src="@drawable/gw_widget_refresh" />
+
+    <ProgressBar
+      android:id="@+id/gw_widget_spinner"
+      style="?android:attr/progressBarStyleSmall"
+      android:layout_width="20dp"
+      android:layout_height="20dp"
+      android:layout_gravity="center"
+      android:contentDescription="@string/gw_widget_loading"
+      android:indeterminateTint="#FFFFFF"
+      android:visibility="gone" />
+  </FrameLayout>
+</FrameLayout>

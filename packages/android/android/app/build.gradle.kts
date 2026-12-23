@@ -102,6 +102,7 @@ androidComponents {
 
 dependencies {
   implementation(project(":shell"))
+  implementation(project(":widgets"))
   // The shell's WebView client, which MainActivity extends to keep sign-in
   // pages in the app, at the shell's version
   implementation("androidx.webkit:webkit:1.18.0")

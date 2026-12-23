@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What an app's widget provider info names as its initialLayout. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/gw_widget_background"
+  android:backgroundTint="@color/gw_widget_system_surface"
+  android:clipToOutline="true">
+
+  <ProgressBar
+    style="?android:attr/progressBarStyleSmall"
+    android:layout_width="20dp"
+    android:layout_height="20dp"
+    android:layout_gravity="center"
+    android:contentDescription="@string/gw_widget_loading" />
+</FrameLayout>

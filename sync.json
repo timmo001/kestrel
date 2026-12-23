@@ -1,5 +1,6 @@
 {
   "items": {
-    "android-shell": "packages/android/android/shell"
+    "android-shell": "packages/android/android/shell",
+    "android-widgets": "packages/android/android/widgets"
   }
 }

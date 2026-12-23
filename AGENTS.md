@@ -34,9 +34,9 @@ and work that depends on one waits for it.
   recordings only from the recordings folder, `web` is the app, `android`
   is the Android app:
   its bundled address page, and under `android/` its Gradle project, with
-  Groundwork's shell synced into `android/shell` by `sync.json` and never
-  edited here, and its own tools and `app:*` tasks in its `mise.toml`, and
-  `cli` is the
+  Groundwork's shell and widgets modules synced into `android/shell` and
+  `android/widgets` by `sync.json` and never edited here, and its own tools
+  and `app:*` tasks in its `mise.toml`, and `cli` is the
   `kestrel` CLI with its Code Mode and MCP surface. Its skill is
   `skills/kestrel/SKILL.md`; keep it in step with the CLI's operations.
   `opencode-plugin/` is the OpenCode plugin for that Code Mode surface. It

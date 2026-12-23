@@ -2,8 +2,8 @@
   "copies": {
     "packages/android/android/shell/build.gradle.kts": {
       "item": "android-shell",
-      "sha": "bcc315e6a64e27089f752c4d61b74aa9aeb07078",
-      "hash": "f79c72a8ce606d31ba4d7dca21561e4748640e486dbde0519a12e74bfc2732bf"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "d2756d34efb60b6b3afd89368dcb76cc86920726c7fe20e0929bb7cb617ed4fe"
     },
     "packages/android/android/shell/consumer-rules.pro": {
       "item": "android-shell",
@@ -22,8 +22,8 @@
     },
     "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/Bridge.kt": {
       "item": "android-shell",
-      "sha": "420ef90fcb6c5ff23be9ee919ae127cf36a80591",
-      "hash": "8a2fa13394f123b07b44b43cdba5023d7d7b95ab5865a7e2d1e7e9a46ad91470"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "b1a571ac1a744fe264e395f153889e03bfc8a93b2903464c99cb8279f2679637"
     },
     "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/Downloads.kt": {
       "item": "android-shell",
@@ -32,13 +32,13 @@
     },
     "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/Notifications.kt": {
       "item": "android-shell",
-      "sha": "849932d01fbc57416f07d2224f7670f2430787aa",
-      "hash": "0c861a83a116e7ce0da293e71464a74f3798dbde610a546ab5d1edb51768f08f"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "71172d6dfbe328ff68e1907614bf18fbe016398d205b1c5fbb759aedc0dd4cd5"
     },
     "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/Push.kt": {
       "item": "android-shell",
-      "sha": "849932d01fbc57416f07d2224f7670f2430787aa",
-      "hash": "0eb3d2502b20df1a2b359cdb342d87423dccf820e0ceb26d35fd7b122f2ee9bf"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "82cd9a555d3fa9a197c141705ea0a4f117237f12d4996ddd3ff7590d6e2f120b"
     },
     "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/PushActionReceiver.kt": {
       "item": "android-shell",
@@ -52,28 +52,43 @@
     },
     "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/ServiceDiscovery.kt": {
       "item": "android-shell",
-      "sha": "420ef90fcb6c5ff23be9ee919ae127cf36a80591",
-      "hash": "c0c4c1b29f0c248ad883273abf5b7438973e4b971de99eca7594defb4a342f08"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "dc6f642d028027e72bdd5a4f4737ec8200c9c04ac70134cec97e9c3fe667d0e2"
     },
     "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/ShellActivity.kt": {
       "item": "android-shell",
-      "sha": "849932d01fbc57416f07d2224f7670f2430787aa",
-      "hash": "0bee821621f21f351e5be9a7d484124d505881eb7baabfab1160e88a3b9db918"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "75e1ddba311f332d9c271bfef9c01d6f392ae98c45da53079fc97b45ddaee7e7"
     },
     "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/ShellConfig.kt": {
       "item": "android-shell",
       "sha": "849932d01fbc57416f07d2224f7670f2430787aa",
       "hash": "4a8e2d0272487214547b11c6c7a9e440981172656e30bdc5fdbdde9afd69c620"
     },
+    "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/ShellHttp.kt": {
+      "item": "android-shell",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "a37c92c994aafc15fd093fb3a32fa3e8de3f4dec9076969d67f24b2635f5b46c"
+    },
+    "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/ShellIntents.kt": {
+      "item": "android-shell",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "d3da10ccfcb181ddb2bfa7e06500ca1213304cbfc1b990163160043cf8f20e04"
+    },
+    "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/ShellTheme.kt": {
+      "item": "android-shell",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "29acaeface333a0e7e42d6144e3f0660cd46d2af5b658416eaadced860478687"
+    },
     "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/ShellTileService.kt": {
       "item": "android-shell",
-      "sha": "420ef90fcb6c5ff23be9ee919ae127cf36a80591",
-      "hash": "03a8a7b60320d958abf1b611284e3f385e50c9da0fff52a2e4d75cd3d8512e9f"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "9c7cea38c01d66c86a28cf4fae93dc61c96be10cbc45630196aa4ab2abdc0c38"
     },
     "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/Shortcuts.kt": {
       "item": "android-shell",
-      "sha": "420ef90fcb6c5ff23be9ee919ae127cf36a80591",
-      "hash": "82f68f1957cf00930959d10e2520cfffca190adbdebaf75a6cade1bb43f2dc10"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "5768df5207c5b26a44b6753b3911850dab359d8129688ddd009617717043330c"
     },
     "packages/android/android/shell/src/main/java/dev/timmo/groundwork/shell/Speech.kt": {
       "item": "android-shell",
@@ -87,28 +102,223 @@
     },
     "packages/android/android/shell/src/main/res/values/colors.xml": {
       "item": "android-shell",
-      "sha": "420ef90fcb6c5ff23be9ee919ae127cf36a80591",
-      "hash": "c08f27efde69d479adfebcf4dee4dcefe4fa7a733fafe44f649ef07c91d1795b"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "7fa50dc5cf0c9446f981dd6c2dafd1ea59cf1a86ce83ab4285b89d46a40e8e81"
     },
     "packages/android/android/shell/src/main/res/values/themes.xml": {
       "item": "android-shell",
-      "sha": "420ef90fcb6c5ff23be9ee919ae127cf36a80591",
-      "hash": "822b5c4fc880f23c764dddf0d0d11f8daea7cf520898bf8a7ede95218397df92"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "fce408515f4bba353a188786b594b7c67aa7d83199c62c01fa07102636359020"
     },
     "packages/android/android/shell/src/main/res/values-night/colors.xml": {
       "item": "android-shell",
-      "sha": "420ef90fcb6c5ff23be9ee919ae127cf36a80591",
-      "hash": "69f486b0eae1d5316a529b0599b1df3fe114de3d7ae683f60e5538e612af4d51"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "ab320abd69327bcfd1a7bbe4d3bdac19f11c30b2ccfc3fd7d2924c9f2819c0c6"
     },
     "packages/android/android/shell/src/main/res/values-night/themes.xml": {
       "item": "android-shell",
-      "sha": "420ef90fcb6c5ff23be9ee919ae127cf36a80591",
-      "hash": "5b88489e1ec02b22d4b4251d4be3a2875e48b8eaff9429d18470a1633ca33036"
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "150353c4a9db28338339ce3a9b4f0d171fded7932182b79e07823d2bd2378be7"
     },
     "packages/android/android/shell/src/main/res/xml/gw_capture_paths.xml": {
       "item": "android-shell",
       "sha": "849932d01fbc57416f07d2224f7670f2430787aa",
       "hash": "d551085c22958411353f3708f6c52584a35ff030aefa0031858d301386dc367a"
+    },
+    "packages/android/android/widgets/build.gradle.kts": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "52c803aca0a32a24a3b1f0d76e7faa6315cd83bd3983829a7037aa938e83ead9"
+    },
+    "packages/android/android/widgets/src/main/AndroidManifest.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "19c6ee1f9e197507f5a5d5a8904ee7d3813780f387e16fda75142b53fa1464fe"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/ShellWidgetJobService.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "3a9942b303221f26fa68e274e08e761466d6ed14ee8bb076ca08576b224b7fa9"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/ShellWidgetOverdueReceiver.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "bcc50d4677b8ffa7fffad1a589faa914ae3c9b5c4bcb77e8394f3aff1527a7b2"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/ShellWidgetProvider.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "196dc71b884bd76d5eac11e6cfe8b86beed98231170e3e8f00ac01616d359ff5"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetFrame.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "dc0529fc4754adc50b45e2cc22c157bc8c6aa8fbf2d591adc6c7fe0e84500bf5"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetGrid.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "251ea6ff693633278b882c731700af3b398646943918ce199eb81104ed9d3c67"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetPalette.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "43cfd9d2bcc241e5f2db4c10fd3aea0d7f967d35aa393c09f47353705044cba4"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetPicture.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "48d099bd53dd5324edfb0e9051dd344aa119088cf7be99cb9e5f980e977d194a"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetPictures.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "0eef8804a803b9d9357f872ae6bfb6aa51485f1fcfc9566b1d551bccb548e9d0"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetPreview.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "499270aa0825764aca5520fe18dc259cac761fc5b7b6422766baa6633f600a27"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetRender.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "c9691d8763b6f38057668690ad0ec56801a5a286a3a084e4d449a976c8733ac3"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetSetup.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "1db46ac475b28511d89eea9d15e9759214616499109a37445f0c245c498561dc"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetStore.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "1e856c5177158d559c675ce8d2c68c7b9d1c4319bb423d9e11294d7617bca6f1"
+    },
+    "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetTicks.kt": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "5412730a041e4b50b12465920930fcf0eeedf4ca73620bc37b050a74fe9e7e4e"
+    },
+    "packages/android/android/widgets/src/main/res/drawable/gw_widget_background.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "3b409b936b592d7ae8a7e31379379ef6a3536e0b6efd9caa56f28cf608f5eca5"
+    },
+    "packages/android/android/widgets/src/main/res/drawable/gw_widget_badge.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "668bb9e17757a01d4247ee67fa5615f2d030258660d826ef3f22fba3fb1fb619"
+    },
+    "packages/android/android/widgets/src/main/res/drawable/gw_widget_band.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "954839ae4e81dbb2cd312885b69a684ce42bdd8292b01382e7166873d08e2c20"
+    },
+    "packages/android/android/widgets/src/main/res/drawable/gw_widget_button.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "dc2eda283787084a4214dc843d6052f0ae05a6659a6bff417ab51e4fd789a50f"
+    },
+    "packages/android/android/widgets/src/main/res/drawable/gw_widget_circle.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "2666ccb3bd24fdcb9f51e4e917ddc4bd85c60942e5442021d1b973c6fbfd63e1"
+    },
+    "packages/android/android/widgets/src/main/res/drawable/gw_widget_gap.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "bb221b9dc6b296ec41a18ed42f76aa4c965d65b70eca841a2ad4254a4f9454b2"
+    },
+    "packages/android/android/widgets/src/main/res/drawable/gw_widget_refresh.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "7a9408fed73a07579f6611dbf0d17a73f65c76ac910d28664c27b2333407ac5f"
+    },
+    "packages/android/android/widgets/src/main/res/drawable/gw_widget_tile.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "944009bbb29996f02ae7ec280991f4841c64b5be0076793d85fe4dd34d89eb8f"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_bleed.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "63bf5047968a2a6b51c260d770cc8280b6187770bc81adc54f31dc427cef1311"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_column.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "2753ffac470258e957610f9e29720e2efe6288666a10af57ab355f6b17177ae2"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_column_cell.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "875a4ae311017aed8f0a348b7d1ee97cbf6a9f838852fe4bdece4744fd648fc8"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_columns.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "8cdea064561c7a651d959ca29ddf39759f56aae4f09edfc3d694387c10ada606"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_header.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "7998188967e85d36cb774d7d0d61c0b9fa313e535d4d874b2ec9b7fd21563a59"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_initial.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "65020adb21b96cfff5b74940fa65a3ad5ee0beb678b3e0f9a7b02785710afc76"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_message.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "f2b5ff8e83c2274f7c9e30b73d63299bdaf495510e2b77fb85e84b93b2a57086"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_picture.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "3e624eeec19928afcf96425f31899e7956edac866c9e87408751b4d6672b7ee6"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_row.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "7250429c276087dab4ca3a352abc4836a2fd7ccf1cd415b42f52400f3998b496"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_row_cell.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "2138dee0927c0f795580339f4f6f35ffa5a833e18d513998430aea84134ad931"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_rows.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "35287e294ae9ffff265306e7525a30011e8ceb89c241dfc38aaba72c9acb9040"
+    },
+    "packages/android/android/widgets/src/main/res/layout/gw_widget_tile.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "7b926bc8bcb38a9abea8e3b9fd6bf1c58636d597f58afa6c7efc7b1f5b8186e1"
+    },
+    "packages/android/android/widgets/src/main/res/values/colors.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "fc33d36761c281c84f961175302546cbbd173b1750b2ea9b63b4384a527b8f70"
+    },
+    "packages/android/android/widgets/src/main/res/values/strings.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "86cfd040a39a1be4bb4ff67a89c7f565469bdff185369f08bc94c29d7dece05e"
+    },
+    "packages/android/android/widgets/src/main/res/values/themes.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "22e17700aeba1a8415e684ce3a5a60c8f4fb367cd00d4f91d1917f40d1d99de9"
+    },
+    "packages/android/android/widgets/src/main/res/values-night/colors.xml": {
+      "item": "android-widgets",
+      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
+      "hash": "05eb3f486776e2185cd504d28332acf4ef02f02a1ea199ec4dd1df9b366412a2"
     }
   }
 }

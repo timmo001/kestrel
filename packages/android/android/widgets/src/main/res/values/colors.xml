@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The phone's own colors by day and night, set on widgets as resources so
+  the launcher follows dark mode and the wallpaper by itself.
+-->
+<resources>
+  <color name="gw_widget_system_surface_lower">@android:color/system_surface_container_lowest_light</color>
+  <color name="gw_widget_system_surface">@android:color/system_surface_light</color>
+  <color name="gw_widget_system_surface_raised">@android:color/system_surface_container_high_light</color>
+  <color name="gw_widget_system_border">@android:color/system_outline_variant_light</color>
+  <color name="gw_widget_system_text">@android:color/system_on_surface_light</color>
+  <color name="gw_widget_system_text_secondary">@android:color/system_on_surface_variant_light</color>
+  <color name="gw_widget_system_accent">@android:color/system_primary_light</color>
+  <color name="gw_widget_system_on_accent">@android:color/system_on_primary_light</color>
+</resources>

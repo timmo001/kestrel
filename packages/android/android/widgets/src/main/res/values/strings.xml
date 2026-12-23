@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Words the parts show. An app replaces one by defining the same name. -->
+<resources>
+  <string name="gw_widget_refresh">Refresh</string>
+  <string name="gw_widget_loading">Loading</string>
+  <string name="gw_widget_never_loaded">Nothing loaded yet</string>
+  <string name="gw_widget_offline">Offline</string>
+  <string name="gw_widget_offline_since">Offline, from %1$s</string>
+  <string name="gw_widget_retry_hint">Tap to try again</string>
+  <string name="gw_widget_signed_out">Signed out</string>
+  <string name="gw_widget_signed_out_hint">Tap to sign in</string>
+  <string name="gw_widget_empty">Nothing to show</string>
+  <string name="gw_widget_empty_hint">Tap to open the app</string>
+  <string name="gw_widget_gone">No longer there</string>
+  <string name="gw_widget_gone_hint">Tap to choose again</string>
+  <string name="gw_widget_setup_needed">Not set up yet</string>
+  <string name="gw_widget_setup_needed_hint">Tap to choose</string>
+  <string name="gw_widget_named_time">%1$s, %2$s</string>
+  <string name="gw_widget_setup_one">Choose what to show</string>
+  <string name="gw_widget_setup_many">Choose what to show</string>
+  <string name="gw_widget_setup_add">Add widget</string>
+  <string name="gw_widget_setup_save">Save</string>
+  <string name="gw_widget_setup_cancel">Cancel</string>
+  <string name="gw_widget_setup_all">Select all</string>
+  <string name="gw_widget_setup_none">Clear all</string>
+  <string name="gw_widget_setup_failed">Couldn\'t load the list</string>
+  <string name="gw_widget_setup_retry">Try again</string>
+  <string name="gw_widget_setup_signed_out">You\'re signed out</string>
+  <string name="gw_widget_setup_open">Open the app</string>
+  <string name="gw_widget_setup_empty">Nothing to choose yet</string>
+</resources>

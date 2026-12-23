@@ -24,7 +24,7 @@ android {
 }
 
 dependencies {
-  api("androidx.activity:activity:1.13.0")
+  api("androidx.activity:activity:1.13.1")
   implementation("androidx.core:core:1.20.0")
   implementation("androidx.webkit:webkit:1.18.0")
   implementation("androidx.camera:camera-camera2:1.6.2")
@@ -33,4 +33,5 @@ dependencies {
   implementation("io.github.zxing-cpp:android:3.2.2")
   implementation("org.unifiedpush.android:connector:3.3.6")
   implementation("org.unifiedpush.android:embedded-fcm-distributor:3.1.0")
+  testImplementation("junit:junit:4.13.2")
 }

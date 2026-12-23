@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/gw_widget_background"
+  android:clipToOutline="true"
+  android:orientation="vertical"
+  android:padding="8dp">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="48dp"
+    android:orientation="horizontal"
+    android:paddingStart="8dp">
+
+    <TextView
+      android:id="@+id/gw_widget_title"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:ellipsize="end"
+      android:fontFamily="sans-serif-medium"
+      android:maxLines="1"
+      android:textAlignment="viewStart"
+      android:textSize="14sp" />
+
+    <TextView
+      android:id="@+id/gw_widget_time"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="8dp"
+      android:ellipsize="end"
+      android:fontFeatureSettings="tnum"
+      android:maxLines="1"
+      android:textSize="12sp" />
+
+    <FrameLayout
+      android:layout_width="48dp"
+      android:layout_height="48dp">
+
+      <ImageButton
+        android:id="@+id/gw_widget_refresh"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/gw_widget_refresh"
+        android:padding="14dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/gw_widget_refresh" />
+
+      <ProgressBar
+        android:id="@+id/gw_widget_spinner"
+        style="?android:attr/progressBarStyleSmall"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_gravity="center"
+        android:contentDescription="@string/gw_widget_loading"
+        android:visibility="gone" />
+    </FrameLayout>
+  </LinearLayout>
+
+  <FrameLayout
+    android:id="@+id/gw_widget_content"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1" />
+</LinearLayout>

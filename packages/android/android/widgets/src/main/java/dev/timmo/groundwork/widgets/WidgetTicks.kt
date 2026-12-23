@@ -1,0 +1,40 @@
+/**
+ * What's ticked on the setup screen, and what saving it stores. Picks that
+ * aren't listed stay ticked, so an item that's away for a while isn't lost.
+ */
+package dev.timmo.groundwork.widgets
+
+/** The ticked ids, listed or not. With [all], whatever is listed is ticked. */
+internal data class WidgetTicks(val ids: Set<String> = emptySet(), val all: Boolean = false) {
+  fun list(listed: List<String>) = if (all) copy(ids = ids + listed) else this
+
+  fun everything(listed: List<String>) = ids.containsAll(listed)
+
+  /** Ticking the last unticked item means all of them. */
+  fun tick(id: String, on: Boolean, listed: List<String>): WidgetTicks {
+    val next = if (on) ids + id else ids - id
+
+    return WidgetTicks(next, all = on && next.containsAll(listed))
+  }
+
+  /** The button that ticks everything, or clears it all, listed or not. */
+  fun toggle(listed: List<String>) =
+    if (everything(listed)) WidgetTicks() else WidgetTicks(ids + listed, all = true)
+
+  /** What to store over [before], or null when nothing listed is ticked. */
+  fun choice(listed: List<String>, before: WidgetChoice?): WidgetChoice? {
+    if (listed.none { it in ids }) return null
+    if (all) return WidgetChoice.All
+
+    // In the stored order, so saving with nothing changed stores the same
+    val kept = (before as? WidgetChoice.Picked)?.ids.orEmpty().filter { it in ids }
+
+    return WidgetChoice.Picked(kept + (ids - kept.toSet()))
+  }
+
+  companion object {
+    /** What setup opens with. Many start with everything, to take away from. */
+    fun of(chosen: WidgetChoice?, many: Boolean) =
+      if (chosen is WidgetChoice.Picked) WidgetTicks(chosen.ids.toSet()) else WidgetTicks(all = many)
+  }
+}

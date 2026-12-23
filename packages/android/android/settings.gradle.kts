@@ -1,7 +1,7 @@
 /**
- * The Android app's Gradle build: the app module, and the shell module that
- * Groundwork's sync copies into `shell/` (`sync.json` at the repository's
- * root), which is never edited here.
+ * The Android app's Gradle build: the app module, and the shell and widgets
+ * modules that Groundwork's sync copies into `shell/` and `widgets/`
+ * (`sync.json` at the repository's root), which are never edited here.
  */
 pluginManagement {
   repositories {
@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "kestrel-android"
 
-include(":app", ":shell")
+include(":app", ":shell", ":widgets")
