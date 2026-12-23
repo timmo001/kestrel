@@ -1,7 +1,8 @@
 /**
- * The Backups section: makes a backup of the settings, the server's own
- * files, such as its paired devices, and the recordings, all of them, some
- * cameras' or none, to download or keep on the server; lists the ones kept
+ * The Backups section: makes a backup of the settings and the server's own
+ * files, such as its paired devices, alone, with every camera's last 24 hours
+ * of recordings, or with recordings chosen by camera and day, to download or
+ * keep on the server where there's room; lists the ones kept
  * there; and restores one of those or a file from this device, after asking
  * what to do with the recordings already here and for a locked one's
  * passphrase. Deleting a kept backup asks first. The server restarts once
@@ -58,8 +59,15 @@ const decodeFailure = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ message: Schema.String })),
 );
 
-/** Which recordings a backup takes: every camera's, some cameras', or none. */
-const RecordingsChoice = Schema.Literals(["all", "some", "none"]);
+/** What goes in a backup: no recordings, every camera's last 24 hours, or the ones chosen. */
+const Contents = Schema.Literals(["settings", "day", "choose"]);
+
+type Contents = typeof Contents.Type;
+
+const isContents = Schema.is(Contents);
+
+/** Whose recordings a chosen backup takes: every camera's or some cameras'. */
+const RecordingsChoice = Schema.Literals(["all", "some"]);
 
 type RecordingsChoice = typeof RecordingsChoice.Type;
 
@@ -145,7 +153,8 @@ export const backupsPanel = (
 
   // The make form's choices
   let cameras: ReadonlyArray<Camera> = [];
-  let recordings: RecordingsChoice = "none";
+  let contents: Contents = "settings";
+  let recordings: RecordingsChoice = "all";
   let days: "all" | "some" = "all";
   const picked = new Set<string>();
 
@@ -173,6 +182,8 @@ export const backupsPanel = (
       locked: backup.locked ? "Passphrase" : "None",
     }));
     options.onCount(backups.length);
+    // A backup made or deleted changes the room for the next
+    void measure();
   };
 
   /** Waits for the backup job to end, then lists it. */
@@ -203,6 +214,7 @@ export const backupsPanel = (
   };
 
   // Making a backup
+  const contentsChoice = element("gw-segmented");
   const recordingsChoice = element("gw-segmented");
   const daysChoice = element("gw-segmented");
   const picks = element("gw-grid");
@@ -216,11 +228,19 @@ export const backupsPanel = (
 
   estimate.className = "backup-size";
 
+  contentsChoice.label = describe("backup-contents").label;
+  contentsChoice.options = [
+    { value: "settings", label: "Settings only" },
+    { value: "day", label: "Last 24 hours" },
+    { value: "choose", label: "Choose recordings" },
+  ];
+  contentsChoice.value = contents;
+  marked(contentsChoice, "backup-contents");
+
   recordingsChoice.label = describe("backup-recordings").label;
   recordingsChoice.options = [
     { value: "all", label: "Every camera" },
     { value: "some", label: "Some cameras" },
-    { value: "none", label: "None" },
   ];
   recordingsChoice.value = recordings;
   marked(recordingsChoice, "backup-recordings");
@@ -248,9 +268,12 @@ export const backupsPanel = (
   marked(passphrase, "backup-passphrase");
 
   const showChoices = () => {
-    picks.hidden = recordings !== "some";
-    daysChoice.hidden = recordings === "none";
-    dayRange.hidden = recordings === "none" || days !== "some";
+    const choosing = contents === "choose";
+
+    recordingsChoice.hidden = !choosing;
+    picks.hidden = !choosing || recordings !== "some";
+    daysChoice.hidden = !choosing;
+    dayRange.hidden = !choosing || days !== "some";
 
     picks.replaceChildren(
       ...cameras.map((camera) => {
@@ -269,6 +292,13 @@ export const backupsPanel = (
       }),
     );
   };
+
+  contentsChoice.addEventListener("change", () => {
+    if (isContents(contentsChoice.value)) contents = contentsChoice.value;
+
+    showChoices();
+    void showSize();
+  });
 
   recordingsChoice.addEventListener("change", () => {
     if (isRecordingsChoice(recordingsChoice.value)) {
@@ -301,11 +331,13 @@ export const backupsPanel = (
 
   /** What's missing from the form, if anything. */
   const problem = () => {
+    if (contents !== "choose") return undefined;
+
     if (recordings === "some" && picked.size === 0) {
       return "Pick the cameras whose recordings to include";
     }
 
-    if (recordings !== "none" && days === "some" && from.value > to.value) {
+    if (days === "some" && from.value > to.value) {
       return "The first day needs to come before the last";
     }
 
@@ -314,11 +346,13 @@ export const backupsPanel = (
 
   /** The backup the form asks for. */
   const request = (): BackupRequest => {
-    const dated = recordings !== "none" && days === "some";
+    const choosing = contents === "choose";
+    const dated = choosing && days === "some";
 
     return {
-      recordings: recordings === "none" ? false : undefined,
-      cameras: recordings === "some" ? [...picked] : undefined,
+      recordings: contents === "settings" ? false : undefined,
+      hours: contents === "day" ? 24 : undefined,
+      cameras: choosing && recordings === "some" ? [...picked] : undefined,
       from: dated ? from.value : undefined,
       to: dated ? to.value : undefined,
       passphrase: passphrase.value === "" ? undefined : passphrase.value,
@@ -328,14 +362,16 @@ export const backupsPanel = (
   // Only the newest choices' size is shown
   let measured = 0;
 
-  /** Shows about how big the backup the form asks for comes out. */
-  const showSize = async () => {
+  /**
+   * Shows about how big the backup the form asks for comes out, and stops it
+   * being kept where it won't fit.
+   */
+  const measure = async () => {
     const turn = ++measured;
 
     estimate.textContent = "";
-
-    // A refusal was for the choices before these
-    if (notice.getAttribute("tone") === "danger") say("", "neutral");
+    // The server still refuses one that won't fit, so this waits on no size
+    keep.disabled = false;
 
     if (problem() !== undefined) return;
 
@@ -343,9 +379,20 @@ export const backupsPanel = (
       api.backups.size({ payload: request() }),
     ).catch(() => undefined);
 
-    if (turn === measured && size !== undefined) {
-      estimate.textContent = `About ${sizeText(size.bytes)}`;
-    }
+    if (turn !== measured || size === undefined) return;
+
+    keep.disabled = !size.fits;
+    estimate.textContent = size.fits
+      ? `About ${sizeText(size.bytes)}`
+      : `About ${sizeText(size.bytes)}, but the server ${size.room === 0 ? "has no room to keep it" : `only has room for ${sizeText(size.room)}`}`;
+  };
+
+  /** Measures the backup again after a change to the form. */
+  const showSize = () => {
+    // A refusal was for the choices before these
+    if (notice.getAttribute("tone") === "danger") say("", "neutral");
+
+    return measure();
   };
 
   download.addEventListener("click", () => {
@@ -643,6 +690,7 @@ export const backupsPanel = (
       group(
         makeAbout.label,
         makeAbout.help,
+        contentsChoice,
         recordingsChoice,
         picks,
         daysChoice,
@@ -667,7 +715,6 @@ export const backupsPanel = (
     start: async () => {
       cameras = await call((api) => api.cameras.list()).catch(() => cameras);
       showChoices();
-      void showSize();
       await load();
     },
   };
