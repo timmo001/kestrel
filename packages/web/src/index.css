@@ -1544,14 +1544,14 @@ gw-table gw-sheet {
   grid-area: 2 / 7;
 }
 
-/* A frame on beside the zoom, the row above being full; Stop is in More */
+/* A frame on beside the zoom, the row above being full */
 .player-controls:is(:state(compact), [data-over]:state(split)) .control-frame {
   grid-area: 3 / 6;
 }
 
-/* Stop goes into More for the rows; a bar that's only tight keeps it */
-.player-controls:state(tight) > .control-stop {
-  display: inline-block;
+/* Stop before it, but on an upright phone, where it's in More */
+.player-controls:is(:state(compact), [data-over]:state(split)) .control-stop {
+  grid-area: 3 / 5;
 }
 
 /* Upright, a column has room for Quality's icon alone */
@@ -1579,6 +1579,13 @@ gw-table gw-sheet {
 
 .player-controls:is(:state(compact), [data-over]:state(split))::part(more) {
   grid-area: 3 / 7;
+}
+
+.player-controls:is(:state(compact), [data-over]:state(split)):has(
+    > .control-stop:not([data-overflow])
+  )
+  .zoom-pill {
+  grid-area: 3 / 1 / auto / 5;
 }
 
 /* Live has no frame step, so its zoom takes that column too */
@@ -2689,6 +2696,7 @@ gw-resize-handle {
     .live-pager,
     gw-select.camera,
     .control-frame,
+    .control-stop,
     .control-next-event,
     .zoom-pill
   ) {
@@ -2757,7 +2765,7 @@ gw-resize-handle {
   [data-overlay]
     > .player-controls:is(:state(compact), [data-over]:state(split))
     gw-select.camera {
-    grid-area: 2 / 1 / auto / 7;
+    grid-area: 2 / 1 / auto / 6;
   }
 
   [data-overlay]
@@ -2770,6 +2778,12 @@ gw-resize-handle {
     > .player-controls:is(:state(compact), [data-over]:state(split))
     .control-frame {
     grid-area: 2 / 7;
+  }
+
+  [data-overlay]
+    > .player-controls:is(:state(compact), [data-over]:state(split))
+    .control-stop {
+    grid-area: 2 / 6;
   }
 
   [data-overlay]

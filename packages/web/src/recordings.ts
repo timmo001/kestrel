@@ -800,6 +800,18 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
   setIcon(cutButton, icons.cut);
   setIcon(captureButton, icons.capture);
   setIcon(downloadButton, icons.download);
+
+  // An upright phone's rows have no place for Stop, so only there it's in More
+  const upright = matchMedia("(orientation: portrait) and (width < 40rem)");
+
+  const placeStop = () => {
+    stopButton?.toggleAttribute("data-overflow", upright.matches);
+    // The bar reads what's in More only as its controls change
+    stopButton?.before(stopButton);
+  };
+
+  upright.addEventListener("change", placeStop);
+  placeStop();
   setIcon(zoomOutButton, icons.zoomOut);
   setIcon(zoomInButton, icons.zoomIn);
   setIcon(previousDay, phCaretLeft, "Previous day");
