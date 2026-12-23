@@ -113,11 +113,33 @@ export const recordStream = (camera: CameraId) =>
   `${mainStream(camera)}_record`;
 
 /**
+ * Where a camera's sub stream is read from. Where the source reads it itself,
+ * the order and the `#media` filters matter: go2rtc takes a track one source
+ * lacks from the next, so the sound comes from the main stream, and the RTSP
+ * sub stream only stands in for the picture.
+ */
+const subSources = (
+  feed: LiveFeed,
+  sub: Redacted.Redacted,
+  name: string,
+  own: (name: string) => string,
+) =>
+  feed.ownSub === undefined
+    ? Redacted.value(sub)
+    : [
+        own(name),
+        ...(feed.sound === true
+          ? [`${Redacted.value(feed.main)}#media=audio`]
+          : []),
+        `${Redacted.value(sub)}#media=video`,
+      ];
+
+/**
  * Each of a camera's go2rtc streams, by name, with where it's read from: one
  * address, or several that go2rtc tries in turn. `own` is where the server
  * hands over a stream the source reads itself.
  */
-const streamsOf = (feed: LiveFeed, own: (name: string) => string) => {
+export const streamsOf = (feed: LiveFeed, own: (name: string) => string) => {
   const names = streamNames(feed);
 
   const others = (feed.others ?? []).flatMap((other) => {
@@ -137,7 +159,12 @@ const streamsOf = (feed: LiveFeed, own: (name: string) => string) => {
     [names.main, Redacted.value(feed.main)] as const,
     ...(feed.sub === null
       ? []
-      : [[`${names.main}_sub`, Redacted.value(feed.sub)] as const]),
+      : [
+          [
+            `${names.main}_sub`,
+            subSources(feed, feed.sub, `${names.main}_sub`, own),
+          ] as const,
+        ]),
     ...others,
     // The source's own stream first, then its main stream should that fail
     ...(feed.record === undefined
@@ -330,6 +357,10 @@ export class Go2rtc extends Context.Service<
 
             for (const feed of feeds) {
               if (feed.sub !== null) withSub.add(feed.camera);
+
+              if (feed.ownSub !== undefined) {
+                owned.set(`${mainStream(feed.camera)}_sub`, feed.ownSub);
+              }
 
               if (feed.record !== undefined) {
                 owned.set(recordStream(feed.camera), feed.record);

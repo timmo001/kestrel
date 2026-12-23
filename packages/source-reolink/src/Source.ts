@@ -542,6 +542,9 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
   /** How each channel's own-protocol video went last, by channel: `null` once it sent video, or why it failed. */
   const ownVideo = new Map<number, string | null>();
 
+  /** The channels whose own-protocol small stream last failed, so go2rtc asking again doesn't log it each time. */
+  const ownSubFailed = new Set<number>();
+
   const unavailable = (message: string) =>
     new SourceUnavailable({ message: `${name} ${message}` });
 
@@ -1911,21 +1914,55 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
     live: opened.pipe(
       Effect.map((device) =>
         device.channels.map((channel): LiveFeed => {
-          const feed = {
+          const own = {
+            name: channel.name,
+            host: base.hostname,
+            username,
+            password,
+            channel: channel.channel,
+          };
+
+          const streams = {
             camera: cameraOf(channel),
             main: channel.main,
             sub: channel.sub,
             sound: true,
             record: ownLive({
-              name: channel.name,
-              host: base.hostname,
-              username,
-              password,
-              channel: channel.channel,
+              ...own,
+              stream: "main",
               report: (problem) =>
                 Effect.sync(() => ownVideo.set(channel.channel, problem)),
             }),
           };
+
+          // A hub's or recorder's sub stream is sound over RTSP
+          const feed = device.recorder
+            ? streams
+            : {
+                ...streams,
+                ownSub: ownLive({
+                  ...own,
+                  stream: "sub",
+                  report: (problem) =>
+                    Effect.suspend(() => {
+                      if (problem === null) {
+                        ownSubFailed.delete(channel.channel);
+
+                        return Effect.void;
+                      }
+
+                      if (ownSubFailed.has(channel.channel)) return Effect.void;
+
+                      ownSubFailed.add(channel.channel);
+
+                      return Effect.logWarning(
+                        `Couldn't read ${channel.name}'s small stream over Reolink's own protocol: ${problem}`,
+                      );
+                    }),
+                  // Ends empty once reported, so go2rtc moves on to RTSP
+                  // without the server printing the failure each time
+                }).pipe(Stream.catch(() => Stream.empty)),
+              };
 
           // Its lens zoom only changes the telephoto picture
           return channel.telephoto === null

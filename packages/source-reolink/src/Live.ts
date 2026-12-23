@@ -1,9 +1,11 @@
 /**
  * A camera's live video over Reolink's own protocol on port 9000, for
  * recording: its RTSP stream has been seen to weave the sub stream's frames
- * into the main one, which its own protocol doesn't. It comes as an MPEG
- * transport stream from a key frame on, timed by the camera's own clock,
- * which go2rtc reads as it is.
+ * into the main one, which its own protocol doesn't. A standalone camera's
+ * small stream is read the same way, for live view and detection: over RTSP,
+ * one has been seen to send five copies of it down one connection. It comes
+ * as an MPEG transport stream from a key frame on, timed by the camera's own
+ * clock, which go2rtc reads as it is, without sound.
  *
  * @module
  */
@@ -18,11 +20,12 @@ export interface OwnLiveOptions {
   readonly username: Redacted.Redacted;
   readonly password: Redacted.Redacted;
   readonly channel: number;
+  readonly stream: "main" | "sub";
   /** Told when it starts sending video, with `null`, or why it stopped. */
   readonly report: (problem: string | null) => Effect.Effect<void>;
 }
 
-/** A channel's main stream, live, as a transport stream; each run logs in afresh. */
+/** A channel's main or sub stream, live, as a transport stream; each run logs in afresh. */
 export const ownLive = (options: OwnLiveOptions) =>
   Stream.suspend(() => {
     const reading = Media.decoder();
@@ -38,7 +41,9 @@ export const ownLive = (options: OwnLiveOptions) =>
       username: options.username,
       password: options.password,
     }).pipe(
-      Effect.map((session) => session.live({ channel: options.channel })),
+      Effect.map((session) =>
+        session.live({ channel: options.channel, stream: options.stream }),
+      ),
       Stream.unwrap,
       Stream.flatMap((piece) => Stream.fromIterable(reading.push(piece))),
       Stream.flatMap((frame) => {

@@ -239,7 +239,10 @@ detections, read every couple of seconds, and its disks or SD card. The
 server records its cameras over port 9000, Reolink's own protocol, since
 some cameras' RTSP main stream weaves in frames from the sub stream, and
 falls back to RTSP where that fails; the source's page on Settings says
-which it's using. A hub
+which it's using. A standalone camera's sub stream is read over port 9000
+too, for live view and detection, with sound from its RTSP main stream, since
+some cameras send several copies of the RTSP sub stream down one connection.
+It too falls back to RTSP. A hub
 or recorder's recordings are copied into the recordings folder like a
 recorder's: each file is replayed over port 9000, Reolink's own protocol,
 and put in an MP4 with ffmpeg as it was recorded, H.265 included, so

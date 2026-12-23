@@ -123,6 +123,14 @@ export interface LiveFeed {
    * reads it afresh, and recording falls back to `main` where it can't start.
    */
   readonly record?: Stream.Stream<Uint8Array, SourceUnavailable>;
+  /**
+   * Its sub stream as the source reads it itself, for live view and detection
+   * in place of `sub`, where the camera's own protocol is more sound than its
+   * RTSP: a video stream go2rtc reads as it is, with any sound taken from
+   * `main`. Each run reads it afresh, and the video falls back to `sub` where
+   * it can't start. Ignored where `sub` is `null`.
+   */
+  readonly ownSub?: Stream.Stream<Uint8Array, SourceUnavailable>;
 }
 
 /** Another of a camera's pictures, such as its telephoto lens. */

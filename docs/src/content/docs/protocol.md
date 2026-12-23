@@ -155,8 +155,10 @@ the open-source reolink_aio client. Two things go over Reolink's own
 protocol on TCP port 9000, known as Baichuan, which
 `packages/protocol-baichuan` speaks after the open-source reolink_aio,
 neolink and nodelink-js clients: replaying a hub or recorder's files, which
-its HTTP API can't always hand over, and live video for recording, since
-some cameras' RTSP main stream weaves in frames from the sub stream.
+its HTTP API can't always hand over, and live video: a camera's main stream
+for recording, since some cameras' RTSP main stream weaves in frames from the
+sub stream, and a standalone camera's sub stream, since some cameras send
+several copies of the RTSP one.
 
 ### The message header
 
