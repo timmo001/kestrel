@@ -1554,8 +1554,9 @@ gw-table gw-sheet {
   grid-area: 3 / 5;
 }
 
-/* Upright, a column has room for Quality's icon alone */
-@media (orientation: portrait) and (width < 40rem) {
+/* Upright, or on a small phone on its side, a column has room for Quality's
+   icon alone */
+@media (width < 36rem), (orientation: portrait) and (width < 40rem) {
   .player-controls:is(:state(compact), [data-over]:state(split))
     .control-quality::part(trigger) {
     min-width: 2.5rem;
@@ -1598,10 +1599,14 @@ gw-table gw-sheet {
   }
 }
 
-/* On the narrowest phones the zoom needs the whole row, and the frame step and
-   More take a row of their own under it rather than clipping its last step */
-@media (width < 22rem) {
-  .player-controls:is(:state(compact), [data-over]:state(split)) .zoom-pill {
+/* On a narrow phone, Recordings' zoom needs the whole row beside its frame
+   step, which takes a row of its own under it with More, rather than the zoom
+   spilling over it */
+@media (width < 24rem) {
+  .player-controls:is(:state(compact), [data-over]:state(split)):has(
+      > .control-frame
+    )
+    .zoom-pill {
     grid-area: 3 / 1 / auto / -1;
   }
 
@@ -1610,7 +1615,40 @@ gw-table gw-sheet {
     grid-area: 4 / 1;
   }
 
-  .player-controls:is(:state(compact), [data-over]:state(split))::part(more) {
+  .player-controls:is(:state(compact), [data-over]:state(split)):has(
+      > .control-frame
+    )::part(more) {
+    grid-area: 4 / 7;
+  }
+}
+
+/* A little wider, the row holds them once the frame step's column and More's
+   are no wider than their buttons, the same on the other side to keep play in
+   the middle */
+@media (width >= 24rem) and (width < 26rem) {
+  .player-controls:is(:state(compact), [data-over]:state(split)):has(
+      > .control-frame
+    )::part(bar) {
+    grid-template-columns: repeat(2, 2.5rem) repeat(3, minmax(0, 1fr)) repeat(
+        2,
+        2.5rem
+      );
+  }
+}
+
+/* On the narrowest phones Live's zoom needs the whole row too, and More takes a
+   row of its own under it rather than clipping its last step */
+@media (width < 22rem) {
+  .player-controls:is(:state(compact), [data-over]:state(split)):not(
+      :has(> .control-frame)
+    )
+    .zoom-pill {
+    grid-area: 3 / 1 / auto / -1;
+  }
+
+  .player-controls:is(:state(compact), [data-over]:state(split)):not(
+      :has(> .control-frame)
+    )::part(more) {
     grid-area: 4 / 7;
   }
 
