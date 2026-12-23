@@ -195,6 +195,12 @@ source can't do, such as a stream's recordings, returns 404 with
 
 ## Recorded video
 
+Each recording in a camera's day has its `begin`, `end`, `reasons` and
+`bytes`. `remote: true` marks one that's only on its source so far, and
+`sub: true` one its source can also send as the sub stream: a Swann recorder
+does, and a Reolink hub always sends the main one. One the server's own
+footage covers plays from that, so it has no `sub`.
+
 `GET /api/cameras/swann/1/video?begin=2026-11-11T21:46:00&end=2026-11-11T21:48:00`
 sends what a camera recorded between two recorder times as fragmented MP4,
 H.264 with no audio, which plays as it arrives. Add `stream=sub` for the small

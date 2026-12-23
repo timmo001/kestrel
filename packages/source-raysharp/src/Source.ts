@@ -620,6 +620,7 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
       ),
     ),
     recordings: {
+      sub: true,
       days: (month, camera) =>
         opened.pipe(
           Effect.flatMap((open) => {

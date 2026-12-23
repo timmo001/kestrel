@@ -94,6 +94,7 @@ export const liveFeatures = [
   "lens",
   "events",
   "picture",
+  "quality",
   "move",
   "capture",
   "pip",

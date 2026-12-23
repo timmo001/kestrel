@@ -10,12 +10,15 @@
  * out over the next. While one camera waits for video, the others hold
  * where they are, so they play on together rather than drifting apart. One
  * camera can be shown alone, the others let go until the grid comes back.
- * Why a camera's video stopped shows over its own tile. It answers what the page asks of one player, so the page
- * drives one camera or several the same way.
+ * Why a camera's video stopped shows over its own tile. Each tile plays
+ * what the quality picked calls for with the clip it's on. It answers what
+ * the page asks of one player, so the page drives one camera or several the
+ * same way.
  */
-import type { CameraId } from "@timmo001/kestrel-core";
+import { cameraParts, type CameraId } from "@timmo001/kestrel-core";
 import { cameraLabel, subRatioOf } from "./cameras.ts";
 import { momentAt, nextMoment, type Track } from "./moments.ts";
+import { keyEvery, speedUpFor, viewFor, type Quality } from "./quality.ts";
 import {
   fullView,
   playerFor,
@@ -55,7 +58,7 @@ export interface GroupEvents {
   readonly onCaughtUp: () => boolean;
 }
 
-export interface Group extends Player {
+export interface Group extends Omit<Player, "view"> {
   /**
    * The cameras to play, in order, and the picked one, which comes first and
    * largest. Those `pending` shimmer, as their recordings are still coming.
@@ -81,8 +84,16 @@ export interface Group extends Player {
   readonly paused: () => boolean;
   readonly resume: () => void;
   readonly pause: () => void;
-  /** Sets every video's playback rate, now and for what loads next. */
-  readonly rate: (rate: number) => void;
+  /**
+   * Plays at `speed` times real time in the quality picked, now and for what
+   * loads next.
+   */
+  readonly pick: (choice: {
+    readonly speed: number;
+    readonly quality: Quality;
+  }) => void;
+  /** What the picked camera plays, or else the one keeping the time. */
+  readonly playing: () => View;
   /** Pauses and moves every video on by `seconds`. */
   readonly step: (seconds: number) => void;
 }
@@ -140,8 +151,13 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
   let playing = false;
   /** Whether it's played all there is so far and waits for more, still playing. */
   let following = false;
+  /** How many times real time it plays at, and the quality picked. */
+  let speed = 1;
+  let quality: Quality = "automatic";
+  /** The videos' own rate: the speed, less the server's part of it. */
   let playbackRate = 1;
-  let view: View = fullView;
+  /** What each tile's clip plays as. */
+  const views = new Map<Tile, View>();
   /** Whether the picked camera shows alone. */
   let alone = false;
   /** Whether the tiles are sized to the space, rather than in fixed layouts. */
@@ -178,7 +194,7 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
    * How far a follower may drift before it's put back: half a second, or a
    * quarter of a second's play at speed, as each seek can cost a reload
    */
-  const tolerance = () => Math.max(0.5, playbackRate * view.speedUp * 0.25);
+  const tolerance = () => Math.max(0.5, speed * 0.25);
 
   /** Seconds of the clip a follower has to play to catch up with the clock; 0 when it's level or ahead. */
   const behindBy = (tile: Tile) => {
@@ -208,7 +224,7 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
     return (
       gap > tolerance() &&
       tile.player.ahead() !== Infinity &&
-      gap < Math.max(10, playbackRate * view.speedUp * 4) &&
+      gap < Math.max(10, speed * 4) &&
       !tile.player.loaded(offset + gap)
     );
   };
@@ -324,28 +340,79 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
   const heldAt = new Map<Tile, Array<number>>();
 
   /**
-   * The view a tile plays: the group's, or its key frames only. Those are
-   * one per second of recording, or fewer past 16 times, as about 16 a
-   * second is as many as show.
+   * The view a tile plays: what its clip calls for, or its key frames only.
+   * Those are one per second of recording, or fewer past 16 times, as about
+   * 16 a second is as many as show.
    */
-  const viewOf = (tile: Tile): View =>
-    lean.has(tile) && view.every === undefined
-      ? {
-          ...view,
-          every: Math.max(1, Math.round((playbackRate * view.speedUp) / 16)),
-        }
-      : view;
+  const viewOf = (tile: Tile): View => {
+    const view = views.get(tile) ?? fullView;
 
+    return lean.has(tile) && view.every === undefined
+      ? { ...view, every: keyEvery(speed) }
+      : view;
+  };
+
+  /**
+   * Whether a tile's clip plays from its source, as Kestrel's own footage of
+   * the time plays in its place where the day has any, and whether that
+   * source can send the sub stream.
+   */
+  const sourceOf = (tile: Tile, clip: Clip) => {
+    const then =
+      tracks
+        .find((track) => track.camera === tile.camera)
+        ?.recordings.filter(
+          (recording) =>
+            recording.begin < clip.end && recording.end > clip.begin,
+        ) ?? [];
+
+    const remote =
+      then.length > 0 && then.every((recording) => recording.remote === true);
+
+    return {
+      recorder: cameraParts(tile.camera).source,
+      remote,
+      sub: remote && then.some((recording) => recording.sub === true),
+    };
+  };
+
+  /**
+   * Works out what each shown tile's clip plays as, as a recorder's full
+   * stream is shared between those playing from it. Returns the tiles whose
+   * view changed.
+   */
+  const choose = (playing: ReadonlyArray<readonly [Tile, Clip]>) => {
+    const sources = playing.map(
+      ([tile, clip]) => [tile, sourceOf(tile, clip)] as const,
+    );
+
+    const changed = new Set<Tile>();
+
+    for (const [tile, source] of sources) {
+      const next = viewFor(quality, speed, {
+        ...source,
+        sharing: sources.filter(
+          ([, other]) => other.remote && other.recorder === source.recorder,
+        ).length,
+      });
+
+      if (sameView(next, views.get(tile) ?? fullView)) continue;
+
+      views.set(tile, next);
+      lean.delete(tile);
+      tile.figure.removeAttribute("data-lean");
+      changed.add(tile);
+    }
+
+    return changed;
+  };
+
+  /** Starts every camera on the whole stream again, as they next load. */
   const resetLean = () => {
-    const were = [...lean];
+    for (const tile of lean) tile.figure.removeAttribute("data-lean");
 
     lean.clear();
     heldAt.clear();
-
-    for (const tile of were) {
-      tile.figure.removeAttribute("data-lean");
-      tile.player.view(viewOf(tile));
-    }
   };
 
   /** How often holds are looked at, in milliseconds. */
@@ -358,7 +425,7 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
    * none is slower than the rest yet.
    */
   const watchLean = () => {
-    if (!playing || playbackRate * view.speedUp < 4) return;
+    if (!playing || speed < 4) return;
 
     const others = [...tiles.values()].some(
       (tile) =>
@@ -389,6 +456,8 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
       waitingSince.delete(tile);
       holding.delete(tile);
       tile.player.view(viewOf(tile));
+      // What it plays, as the page names it, has changed
+      events.onState();
     }
   };
 
@@ -433,6 +502,16 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
 
     driver = keeper;
 
+    const turned = choose(
+      moment.shown.flatMap(({ camera, recording }) => {
+        const tile = tiles.get(camera);
+
+        return tile === undefined || recording === undefined
+          ? []
+          : [[tile, recording] as const];
+      }),
+    );
+
     for (const { camera, recording } of moment.shown) {
       const tile = tiles.get(camera);
 
@@ -463,8 +542,11 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
         current.end < recording.end &&
         at >= toSeconds(current.end);
 
-      if (current?.begin !== recording.begin || grown) {
+      if (current?.begin !== recording.begin || grown || turned.has(tile)) {
         holdFrame(tile);
+        // Stopped first, so the clip it was on isn't loaded in the new view
+        tile.player.stop();
+        tile.player.view(viewOf(tile));
         started.push(tile.player.play(recording, into, playing));
         continue;
       }
@@ -489,7 +571,7 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
       }
     }
 
-    if (changed) events.onState();
+    if (changed || turned.size > 0) events.onState();
 
     return started;
   };
@@ -600,8 +682,6 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
 
     const tile = { camera, figure, video, hold, player };
 
-    player.view(view);
-
     video.addEventListener("timeupdate", () => {
       if (tile !== driver) return;
 
@@ -628,7 +708,7 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
 
         figure.toggleAttribute(
           "data-squeezed",
-          view.stream === "sub" &&
+          viewOf(tile).stream === "sub" &&
             ratio !== null &&
             video.videoWidth > 0 &&
             Math.abs(own - ratio) > 0.05,
@@ -724,6 +804,7 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
           tile.player.stop();
           tile.figure.remove();
           tiles.delete(camera);
+          views.delete(tile);
 
           if (tile === driver) driver = undefined;
         }
@@ -800,6 +881,9 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
 
       driver = tile;
       holdFrame(tile);
+      choose([[tile, clip]]);
+      tile.player.stop();
+      tile.player.view(viewOf(tile));
       await tile.player.play(clip, from, autoplay);
     },
     stop,
@@ -809,24 +893,48 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
       if (clip !== undefined)
         void Promise.all(align(toSeconds(clip.begin) + to, true));
     },
-    view: (next) => {
-      // Another view loads each clip again, from the other stream, and
-      // starts every camera on the whole of it
-      if (!sameView(next, view)) {
-        lean.clear();
-        heldAt.clear();
+    pick: (choice) => {
+      const before = new Map(
+        [...tiles.values()].map((tile) => [tile, viewOf(tile)]),
+      );
 
-        for (const tile of tiles.values()) {
-          tile.figure.removeAttribute("data-lean");
+      // Another speed or quality tries every camera on the whole stream again
+      if (choice.speed !== speed || choice.quality !== quality) resetLean();
 
-          if (tile.player.clip() !== undefined) holdFrame(tile);
-        }
+      speed = choice.speed;
+      quality = choice.quality;
+      playbackRate = speed / speedUpFor(speed);
+
+      for (const tile of tiles.values()) {
+        tile.video.defaultPlaybackRate = playbackRate;
+        tile.video.playbackRate = playbackRate;
       }
 
-      view = next;
-      grid.dataset.stream = next.stream;
+      choose(
+        shownTracks().flatMap((track) => {
+          const tile = tiles.get(track.camera);
+          const clip = tile?.player.clip();
 
-      for (const tile of tiles.values()) tile.player.view(viewOf(tile));
+          return tile === undefined || clip === undefined
+            ? []
+            : [[tile, clip] as const];
+        }),
+      );
+
+      // Another view loads the clip again from where it was
+      for (const [tile, view] of before) {
+        if (tile.player.clip() === undefined) continue;
+
+        if (!sameView(view, viewOf(tile))) holdFrame(tile);
+
+        tile.player.view(viewOf(tile));
+      }
+    },
+    playing: () => {
+      const lead = tiles.get(picked);
+      const tile = lead?.player.clip() === undefined ? driver : lead;
+
+      return tile === undefined ? fullView : viewOf(tile);
     },
     clip: () => driver?.player.clip(),
     offset: () => driver?.player.offset(),
@@ -864,17 +972,6 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
 
       // Held, the videos were paused already, so none says it's paused
       events.onState();
-    },
-    rate: (rate) => {
-      // Another speed tries every camera on the whole stream again
-      if (rate !== playbackRate) resetLean();
-
-      playbackRate = rate;
-
-      for (const tile of tiles.values()) {
-        tile.video.defaultPlaybackRate = rate;
-        tile.video.playbackRate = rate;
-      }
     },
     step: (seconds) => {
       playing = false;

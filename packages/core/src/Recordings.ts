@@ -30,6 +30,11 @@ export const Recording = Schema.Struct({
   bytes: Schema.NullOr(Schema.Number),
   /** Whether it's only on its source so far, not in the server's recordings folder. */
   remote: Schema.optional(Schema.Boolean),
+  /**
+   * Whether its source can play it from the camera's sub stream. Left out
+   * where the server's own footage of the time plays in its place.
+   */
+  sub: Schema.optional(Schema.Boolean),
   /** `false` when it's only on a source that can't hand it over, so it's listed but can't be played. */
   playable: Schema.optional(Schema.Boolean),
   /**

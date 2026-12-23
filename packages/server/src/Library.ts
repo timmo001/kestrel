@@ -278,6 +278,10 @@ export class Library extends Context.Service<
                     bytes: recording.bytes,
                     remote: true,
                     playable: handsOver || covered(recording),
+                    sub:
+                      recordings?.sub === true && !covered(recording)
+                        ? true
+                        : undefined,
                   },
                 ],
           );

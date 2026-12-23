@@ -38,7 +38,7 @@ sessions, passes on what they report, and runs go2rtc for the video. See
   channel, with why they were recorded (motion, PIR, alarm or normal) and
   their size. The player is laid out as the recorder's own client lays out
   playback: the video, its controls (stop, a frame at a time, speed up to 32
-  times, the recordings either side, cut, a still, download, the same zoom
+  times, quality, the recordings either side, cut, a still, download, the same zoom
   as Live (fit, fill or a step at a time, only for the visit) and full
   screen, each with a key, listed under the help button), then a timeline of
   the day, where a click plays from that moment, or the nearest recording
@@ -49,12 +49,18 @@ sessions, passes on what they report, and runs go2rtc for the video. See
   zooms to that stretch and a drag on the view moves it. A drag on the
   timeline pans it. Playback runs on from one recording into the
   next, any stretch of a day saves as an MP4, and the page remembers where it
-  was, its speed and its timeline zoom in the browser. Up to four cameras play
+  was, its speed, quality and timeline zoom in the browser. Up to four cameras play
   together on one clock, ticked in the camera picker: each one that recorded
   at that moment plays, the rest show a placeholder until their next
-  recording, and the timeline has a track for each. They play the full
-  stream while the recorder keeps up, about 14 times real time across them,
-  and the sub stream past that.
+  recording, and the timeline has a track for each. What each one plays is the
+  quality picked (Q). Automatic, the default, plays the full stream while the
+  recorder keeps up, about 14 times real time across the cameras playing from
+  it, and the sub stream past that. Clear keeps the full picture, with key
+  frames only past that. Fluent plays the sub stream from a recorder that
+  sends one (a Reolink hub always sends the full one), and otherwise key
+  frames only from 4 times up. Recordings the server has its own copy of are
+  the full stream, and downloads, cuts and stills are full quality whatever
+  is picked.
 - **Activity:** what the server does by itself, such as copying recordings
   from sources, recording a camera and clearing out old recordings, with
   how far through each is, the last 7 days of errors, the recordings copied
@@ -81,7 +87,7 @@ sessions, passes on what they report, and runs go2rtc for the video. See
   all there until `hide` leaves some out, as a comma list: `controls` (the
   whole bar), `caption` (each camera's name), `layout`, `pause`, `sound`,
   `zoom`, `lens` (a second view in the corner), `events` (what each camera
-  sees now, such as motion), `picture`, `move`,
+  sees now, such as motion), `picture`, `quality`, `move`,
   `capture`, `pip` (picture in picture), `help` and `fullscreen`, with their
   keys and gestures. `all`
   leaves out every one, for the plain video, such as
@@ -94,7 +100,7 @@ sessions, passes on what they report, and runs go2rtc for the video. See
   and PIR clips found by search. What a camera sees now shows as a chip on
   its Live tile, and what it saw as thin marks along its Recordings track.
 - **Live view:** the cameras with a signal through go2rtc, all at once (A)
-  or any number fewer at a time (from the sub stream past four; 1 to 9 by
+  or any number fewer at a time (1 to 9 by
   their keys), picked from the Layout menu, with the page beside it: paged
   with Previous and Next (Page Up and Page Down) or picked from the page
   list, which names each camera when there's one at a time. All is the
@@ -124,7 +130,11 @@ sessions, passes on what they report, and runs go2rtc for the video. See
   second view, such as a telephoto lens, plays both, the other small in a
   corner, swapped with L. A camera that moves is steered in Move mode, and
   one with picture settings has its hue, brightness and the rest on sliders
-  in the Picture panel. The layout, the tiling, the picked camera, each camera's zoom
+  in the Picture panel. Quality (Q) picks the stream, where a camera showing
+  has a sub stream: Automatic, the default, plays it past four cameras,
+  Clear the main one however many show, and Fluent the sub one. A still is
+  taken from the main stream, unless the view's paused. The layout, the
+  tiling, the quality, the picked camera, each camera's zoom
   and how many cameras there were are kept in the browser, so the loading
   placeholders already sit where the cameras will.
 
@@ -192,6 +202,7 @@ pinch to show more or less of it.
 | +, -, 0       | Zoom in, out, or back to the whole picture |
 | Ctrl + scroll | Zoom at the pointer; drag to move around   |
 | F             | Full screen                                |
+| Q             | Automatic, Clear or Fluent quality         |
 | ?             | The keys and gestures                      |
 
 ## Parts

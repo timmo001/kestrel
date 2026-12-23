@@ -221,6 +221,8 @@ export interface SourceRecordings {
     Stream.Stream<RecordedFrame, SourceUnavailable>,
     SourceUnavailable | NoRecordings | UnknownCamera
   >;
+  /** Whether `video` sends the sub stream when asked, rather than the main one whatever's asked for. */
+  readonly sub?: boolean | undefined;
 }
 
 /** Events, for a source that reports them. */

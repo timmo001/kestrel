@@ -179,6 +179,15 @@
                 <gw-button class="live-zoom-in" label="Zoom in"></gw-button>
               </gw-control-group>
               <gw-divider slot="end" orientation="vertical"></gw-divider>
+              <!-- Which stream plays, where a camera has a small one -->
+              <gw-menu-button
+                slot="end"
+                class="live-quality"
+                heading="Quality"
+                appearance="plain"
+                labels="hide"
+                hidden
+              ></gw-menu-button>
               <!-- The picked camera's hue, brightness and the rest, where
                      it has them -->
               <gw-button
@@ -338,6 +347,12 @@
                   slot="start"
                   class="control-speed"
                   heading="Speed"
+                  appearance="plain"
+                ></gw-menu-button>
+                <gw-menu-button
+                  slot="start"
+                  class="control-quality"
+                  heading="Quality"
                   appearance="plain"
                 ></gw-menu-button>
                 <gw-popover
@@ -811,6 +826,8 @@
         <dd>Full screen</dd>
         <dt><kbd>D</kbd></dt>
         <dd>Show or hide the captions</dd>
+        <dt><kbd>Q</kbd></dt>
+        <dd>Change the quality: Automatic, Clear or Fluent</dd>
         <dt><kbd>?</kbd></dt>
         <dd>This help</dd>
       </dl>

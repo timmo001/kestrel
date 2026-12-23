@@ -47,6 +47,7 @@ const names = [
   "warning-circle",
   "magnifying-glass-minus",
   "magnifying-glass-plus",
+  "high-definition",
   "palette",
   "pause",
   "person-simple-walk",

@@ -2,11 +2,11 @@
  * The Recordings page, laid out as the recorder's own client lays out
  * playback: the video, a row of controls under it, then the day's timeline,
  * filling the window, with the clip and the day's recordings below. Play,
- * Stop, a frame at a time, the recordings either side, speed, Cut for a
+ * Stop, a frame at a time, the recordings either side, speed, quality, Cut for a
  * clip, Capture for a still and Download, then the recorder's clock, zoom
  * and full screen. The cameras and day come from the address; where it was,
- * its speed and the timeline's zoom are kept in this browser for next time,
- * and the picture's zoom only while the page is open.
+ * its speed, quality and the timeline's zoom are kept in this browser for next
+ * time, and the picture's zoom only while the page is open.
  */
 import {
   cameraParts,
@@ -44,6 +44,7 @@ import {
   phCaretRight,
   phDownloadSimple,
   phGauge,
+  phHighDefinition,
   phLightning,
   phMagnifyingGlassMinus,
   phMagnifyingGlassPlus,
@@ -71,11 +72,18 @@ import {
 } from "./moments.ts";
 import {
   clipUrl,
+  fromSeconds,
   fullView,
   toSeconds,
   type Clip,
-  type View,
 } from "./recording-player.ts";
+import {
+  isQuality,
+  nextQuality,
+  qualityItems,
+  qualityLabel,
+  type Quality,
+} from "./quality.ts";
 import type { RecordingsSearch } from "./router.ts";
 import {
   actionsColumn,
@@ -137,32 +145,11 @@ const customSpeed = "custom";
 const slowest = 0.1;
 const fastest = 32;
 
-/** The fastest a browser plays a video: Chrome stops at 16. */
-const browserFastest = 16;
-
-/** How many times real time the recorder's full stream keeps up with across channels, with some to spare. */
-const fullStreamBudget = 14;
-
-/**
- * What a speed plays from. Up to the browser's fastest, the full stream at
- * that rate. Past it, the recorder's own fast forward: every key frame of
- * the full stream, one a second, which comes about 58 times faster than
- * real time where the whole stream comes at 17, sped up by the server to a
- * rate the browser can play. The full stream is shared, though: with
- * several cameras past about 14 times in all, every camera plays the
- * small sub stream, which comes 100 to 200 times faster than real time.
- * That's only from the recorder: Kestrel's own copies are the main stream
- * whichever is asked for, so with none of what's playing still only on its
- * source, the full stream it is.
- */
-const viewFor = (speed: number, count: number, remote: boolean): View => {
-  const speedUp = Math.ceil(speed / browserFastest);
-
-  if (remote && count > 1 && speed * count > fullStreamBudget) {
-    return { stream: "sub", speedUp };
-  }
-
-  return speedUp > 1 ? { stream: "main", speedUp, every: 1 } : fullView;
+/** What each choice in the Quality menu plays. */
+const qualityDescriptions = {
+  automatic: "Full picture, smaller if the recorder can't keep up",
+  clear: "Full size, fewer pictures if the recorder can't keep up",
+  fluent: "Small stream where there is one, else fewer pictures from 4×",
 };
 
 const isSpeed = (speed: number) =>
@@ -232,6 +219,7 @@ const kept = () => {
   const positionCamera = position?.camera ?? position?.channel;
   const date = values?.["date"];
   const speed = values?.["speed"];
+  const quality = values?.["quality"];
   const tiling = values?.["tiling"];
   const timelineZoom = values?.["timelineZoom"];
 
@@ -240,6 +228,7 @@ const kept = () => {
     cameras: ticked !== undefined && ticked.length > 0 ? ticked : undefined,
     date: isDate(date) ? date : undefined,
     speed: isText(speed) && isSpeed(Number(speed)) ? speed : "1",
+    quality: isQuality(quality) ? quality : "automatic",
     smart: tiling !== "fixed",
     eventsOnly: values?.["eventsOnly"] === true,
     /** Whether the caption over the picture shows, or only its button. */
@@ -310,6 +299,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
   const nextEventButton = find("gw-button", "control-next-event");
   const eventsButton = find("gw-button", "control-events");
   const speedMenu = find("gw-menu-button", "control-speed");
+  const qualityMenu = find("gw-menu-button", "control-quality");
   const speedCustom = find("gw-popover", "speed-custom");
   const speedOther = find("gw-input", "control-speed-other");
   const cutButton = find("gw-button", "control-cut");
@@ -390,6 +380,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
   /** Smart tiling, sized to the space as on Live, or fixed layouts; kept in this browser. */
   let smart = saved.smart;
   let speed = saved.speed;
+  let quality = saved.quality;
 
   /** What the address asked for before the cameras were known. */
   let waiting: RecordingsSearch | undefined;
@@ -414,9 +405,6 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
   /** Where a skip to an event is headed, until it gets there, so the time before it loads isn't skipped from again. */
   let skipping: { readonly to: number; readonly since: number } | undefined;
-
-  /** The stream and speed-up playing, which the caption names. */
-  let shownView = fullView;
 
   /** All of them together, earliest first, for the table and the timeline's clicks. */
   let recordings: ReadonlyArray<Recording> = [];
@@ -860,6 +848,8 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     }
 
     if (caption !== null) {
+      const shown = player?.playing() ?? fullView;
+
       caption.hidden = idle;
       captionParts.show(
         clip === undefined
@@ -870,10 +860,10 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
                 : cameraLabel(clip.camera),
               dayFormat.format(localDate(clip.begin)),
               `${clock(clip.begin)} to ${clock(clip.end)}`,
-              // The sub stream, or past the browser's fastest, key frames only
-              ...(shownView.stream === "sub"
+              // The sub stream, or key frames only
+              ...(shown.stream === "sub"
                 ? ["sub stream"]
-                : shownView.every === undefined
+                : shown.every === undefined
                   ? []
                   : ["key frames"]),
             ],
@@ -1034,28 +1024,17 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
   if (eventsButton !== null) eventsButton.pressed = eventsOnly;
 
-  const showSpeed = () => {
-    // Alone, the picked camera has the recorder's full stream to itself
-    const view = viewFor(
-      Number(speed),
-      alone ? 1 : ticked.length,
-      tracks.some((track) =>
-        track.recordings.some((recording) => recording.remote === true),
-      ),
-    );
-
-    // What's left of the speed after the server's part
-    const rate = Number(speed) / view.speedUp;
-
-    // The default carries the speed over to the next recording played, and
-    // to the reload a change of view brings
-    player?.rate(rate);
-
-    // The caption names the stream it plays from
-    shownView = view;
-
-    player?.view(view);
+  /** Plays at the speed and quality picked, and shows both. */
+  const showPicks = () => {
+    // The group carries them over to the next recording played, and to the
+    // reload a change of view brings
+    player?.pick({ speed: Number(speed), quality });
     showState();
+
+    if (qualityMenu !== null) {
+      qualityMenu.label = qualityLabel(quality);
+      qualityMenu.items = qualityItems(quality, qualityDescriptions);
+    }
 
     // The menu's trigger shows the speed, and its list ticks a preset, or
     // Custom, named for any other. The field shows the speed, unless it's
@@ -1087,8 +1066,22 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
   const setSpeed = (next: string) => {
     speed = next;
     keep(storageKey, { speed });
-    showSpeed();
+    showPicks();
   };
+
+  const setQuality = (next: Quality) => {
+    quality = next;
+    keep(storageKey, { quality });
+    showPicks();
+  };
+
+  if (qualityMenu !== null) {
+    qualityMenu.setAttribute("icon", phHighDefinition);
+    qualityMenu.setAttribute("aria-keyshortcuts", "q");
+    on(qualityMenu, "select", (event) => {
+      if (isQuality(event.detail.value)) setQuality(event.detail.value);
+    });
+  }
 
   if (speedMenu !== null) {
     speedMenu.setAttribute("icon", phGauge);
@@ -1104,7 +1097,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
   speedCustom?.addEventListener("close", () => {
     if (speedOther !== null) speedOther.value = speed;
 
-    showSpeed();
+    showPicks();
   });
 
   // A speed in range takes effect as it's typed. One out of range is pulled
@@ -1132,7 +1125,30 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     setSpeed(held);
   });
 
-  showSpeed();
+  showPicks();
+
+  /** A camera's recording at `time`, loaded from its full stream, if it comes. */
+  const fullFrame = (cameraShown: string, time: string) =>
+    new Promise<HTMLVideoElement | undefined>((resolve) => {
+      const video = element("video");
+
+      const settle = (loaded: boolean) => {
+        clearTimeout(timer);
+        resolve(loaded ? video : undefined);
+      };
+
+      const timer = setTimeout(() => settle(false), 20_000);
+
+      video.muted = true;
+      video.preload = "auto";
+      video.addEventListener("loadeddata", () => settle(true), { once: true });
+      video.addEventListener("error", () => settle(false), { once: true });
+      video.src = clipUrl({
+        camera: cameraShown,
+        begin: time,
+        end: fromSeconds(toSeconds(time) + 2),
+      });
+    });
 
   captureButton?.addEventListener("click", () => {
     const time = player?.time();
@@ -1148,36 +1164,43 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
     if (shot === undefined || time === undefined || clip === undefined) return;
 
-    const cameraShown = shot.closest("figure")?.dataset.camera ?? clip.camera;
+    const figure = shot.closest("figure");
+    const cameraShown = figure?.dataset.camera ?? clip.camera;
+    const small = player?.playing().stream === "sub";
 
-    const canvas = element("canvas");
+    const saveStill = async () => {
+      // A still is full quality, whatever's playing
+      const full = small ? await fullFrame(cameraShown, time) : undefined;
+      const source = full ?? shot;
+      const canvas = element("canvas");
 
-    canvas.width = shot.videoWidth;
-    canvas.height = shot.videoHeight;
-    canvas.getContext("2d")?.drawImage(shot, 0, 0);
+      canvas.width = source.videoWidth;
+      canvas.height = source.videoHeight;
+      canvas.getContext("2d")?.drawImage(source, 0, 0);
+
+      if (full !== undefined) {
+        full.removeAttribute("src");
+        full.load();
+      } else if (small) {
+        showNote(
+          "The full picture didn't come, so the still is the small one.",
+        );
+      }
+
+      const blob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob(resolve, "image/jpeg", 0.92);
+      });
+
+      if (blob === null) return;
+
+      const href = URL.createObjectURL(blob);
+
+      save(href, `${fileName(cameraShown)}_${time.replaceAll(":", "-")}.jpg`);
+      setTimeout(() => URL.revokeObjectURL(href), 10_000);
+    };
 
     // Pending while the still's made, still taking another press
-    void captureButton?.waitFor(
-      new Promise<void>((resolve) => {
-        canvas.toBlob(
-          (blob) => {
-            resolve();
-
-            if (blob === null) return;
-
-            const href = URL.createObjectURL(blob);
-
-            save(
-              href,
-              `${fileName(cameraShown)}_${time.replaceAll(":", "-")}.jpg`,
-            );
-            setTimeout(() => URL.revokeObjectURL(href), 10_000);
-          },
-          "image/jpeg",
-          0.92,
-        );
-      }),
-    );
+    void captureButton?.waitFor(saveStill());
   });
 
   // The zoom, as on the Live page, but only for this visit: each camera's
@@ -1254,7 +1277,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
     alone = next;
     player?.solo(alone);
-    showSpeed();
+    showPicks();
     zoom.show();
     showState();
   };
@@ -1613,7 +1636,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
         marks: marksOf(track.camera),
       })),
     );
-    showSpeed();
+    showPicks();
     zoom.show();
     showPlayhead();
     showClip();
@@ -2008,6 +2031,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     ["e", () => skipEvent(1)],
     ["o", () => setEventsOnly(!eventsOnly)],
     [captionKey, toggleCaptions],
+    ["q", () => setQuality(nextQuality(quality))],
   ]);
 
   // The keys work the player while the focus is in its card, the picture,

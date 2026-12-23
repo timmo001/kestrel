@@ -2,7 +2,8 @@
  * The Live page: every camera with a signal at once, or a layout's worth at a
  * time (any count from one to one fewer than there are), paged with
  * Previous and Next or picked from the page list, under one set of controls:
- * pause, zoom (fit, fill or a step at a time, each camera its own), a still
+ * pause, quality (Automatic, Clear or Fluent, choosing which stream plays),
+ * zoom (fit, fill or a step at a time, each camera its own), a still
  * of the picked camera, full screen and keys. Smart tiling sizes the tiles
  * to the window so they fill as much of it as they can; the View menu swaps
  * it for each count's fixed layout. The arrow keys move the pick,
@@ -13,7 +14,7 @@
  * the other small in a corner, and swaps them without reloading either. The
  * picked camera's sound plays where it has a microphone and its sound is on,
  * each camera with its own volume. The layout, tiling, page, picked camera, each
- * camera's view, zoom and sound and how many cameras there were are kept in
+ * camera's view, zoom and sound, the quality and how many cameras there were are kept in
  * this browser, so the placeholders take the cameras' places before they're
  * known. A camera whose source can't be reached says why over its tile, and
  * what a camera sees now, such as motion or a person, shows as chips on it,
@@ -45,6 +46,7 @@ import {
 import { cameraLabel, fileName } from "./cameras.ts";
 import {
   phCamera,
+  phHighDefinition,
   phMagnifyingGlassMinus,
   phMagnifyingGlassPlus,
   phPause,
@@ -72,6 +74,13 @@ import {
   setPipSound,
 } from "./pip.ts";
 import { steering, type SteerTile } from "./ptz.ts";
+import {
+  isQuality,
+  nextQuality,
+  qualityItems,
+  qualityLabel,
+  type Quality,
+} from "./quality.ts";
 import type { LiveFeature } from "./router.ts";
 import {
   element,
@@ -129,6 +138,18 @@ const go2rtcUrl = (path: string) => serverUrl(path.replace(/^\//, ""));
 const streamAddress = (name: string) =>
   go2rtcUrl(`${go2rtcPath}api/ws?src=${encodeURIComponent(name)}`).href;
 
+/** A go2rtc stream's picture now as a JPEG, or `undefined` when none comes. */
+const mainFrame = async (name: string) => {
+  const response = await fetch(
+    go2rtcUrl(`${go2rtcPath}api/frame.jpeg?src=${encodeURIComponent(name)}`),
+    { signal: AbortSignal.timeout(10_000) },
+  ).catch(() => undefined);
+
+  return response?.ok === true
+    ? await response.blob().catch(() => undefined)
+    : undefined;
+};
+
 /**
  * Defines `dvr-live` from go2rtc's own `video-rtc.js`, served beside it, so
  * the player always matches the go2rtc that sends the stream.
@@ -185,14 +206,23 @@ const gridFor = (count: number) => {
 };
 
 /**
- * Past four at once, the small sub stream where there is one: the main one
- * is more than a small tile shows. `ratio` is the shape to draw it at when
- * its frames squeeze the picture into another, else `null`.
+ * Automatic takes the small sub stream past four at once, where there is
+ * one, as the main one is more than a small tile shows; Clear takes the main
+ * one, and Fluent the sub one wherever there is one. `ratio` is the shape to
+ * draw it at when its frames squeeze the picture into another, else `null`.
  */
-const streamFor = (live: LiveStreams, count: number) =>
-  count > 4 && live.sub !== null
+const streamFor = (live: LiveStreams, count: number, quality: Quality) =>
+  live.sub !== null &&
+  (quality === "fluent" || (quality === "automatic" && count > 4))
     ? { name: live.sub, ratio: live.subRatio }
     : { name: live.main, ratio: null };
+
+/** What each choice in the Quality menu plays. */
+const qualityDescriptions = {
+  automatic: "Full picture, small stream past four cameras",
+  clear: "Always the full picture",
+  fluent: "Small stream, easier on a slow connection",
+};
 
 /** A frame's size drawn at `ratio`, from its height, or as it is without one. */
 const drawnSize = (width: number, height: number, ratio: number | null) => ({
@@ -292,6 +322,7 @@ const kept = () => {
   return {
     layout: keptLayout,
     tiling: keptTiling,
+    quality: isQuality(values?.["quality"]) ? values["quality"] : "automatic",
     page: Number.isInteger(page) && page >= 0 ? page : 0,
     /** How many cameras there were last time, for the placeholders' shape. */
     count: Number.isInteger(count) && count > 0 ? count : 4,
@@ -388,6 +419,7 @@ export const livePage = (): LivePage => {
   const captionsButton = find("gw-button", "live-captions");
   const pipButton = find("gw-button", "live-pip");
   const pictureButton = find("gw-button", "live-picture");
+  const qualityMenu = find("gw-menu-button", "live-quality");
   const soundDivider = find("gw-divider", "live-sound-divider");
   const volume = find("gw-volume", "live-volume");
   const helpButton = find("gw-button", "live-help");
@@ -422,6 +454,7 @@ export const livePage = (): LivePage => {
 
   let layout: Layout = saved.layout;
   let tiling: Tiling = saved.tiling;
+  let quality: Quality = saved.quality;
   let page = saved.page;
   // Several cameras start with none picked, so none is marked out
   let picked = saved.layout === 1 ? saved.picked : undefined;
@@ -596,11 +629,14 @@ export const livePage = (): LivePage => {
   /** The streams a camera plays now, from the view it shows. */
   const liveOf = (camera: Camera) => viewOf(camera)?.live ?? camera.live;
 
+  /** The stream a camera plays in the quality picked. */
+  const streamNow = (live: LiveStreams) => streamFor(live, size(), quality);
+
   /** The shape to draw a tile's video at, for a squeezed sub stream; else `null`. */
   const ratioOf = (tile: Tile) => {
     const live = liveOf(tile.stream);
 
-    return live === null ? null : streamFor(live, size()).ratio;
+    return live === null ? null : streamNow(live).ratio;
   };
 
   /** A squeezed stream's player takes the picture's own shape. */
@@ -1077,6 +1113,7 @@ export const livePage = (): LivePage => {
     steer.show();
     picture.show();
     showPicture();
+    showQuality();
     showPip();
     showZoom();
     showSound();
@@ -1190,7 +1227,10 @@ export const livePage = (): LivePage => {
       { capture: true, once: true },
     );
 
-    player.src = streamAddress(streamFor(live, size()).name);
+    const { name } = streamNow(live);
+
+    player.dataset["stream"] = name;
+    player.src = streamAddress(name);
   };
 
   /** Each player's last frame from before a pause, by player. */
@@ -1201,14 +1241,17 @@ export const livePage = (): LivePage => {
     const video = player.querySelector("video");
     const live = liveOfPlayer(tile, player);
 
-    if (video === null || video.readyState < 2) return undefined;
+    // Sound can play on with no picture, such as one the browser can't decode
+    if (video === null || video.readyState < 2 || video.videoWidth === 0) {
+      return undefined;
+    }
 
     const canvas = element("canvas");
 
     const { width, height } = drawnSize(
       video.videoWidth,
       video.videoHeight,
-      live === null ? null : streamFor(live, size()).ratio,
+      live === null ? null : streamNow(live).ratio,
     );
 
     canvas.width = width;
@@ -1367,6 +1410,28 @@ export const livePage = (): LivePage => {
   };
 
   /** Puts the page's worth of cameras in the grid, and starts them unless paused. */
+  /** A player in the corner swaps with the big one, by a click or Enter. */
+  const listenPlayer = (tile: Tile, each: LivePlayer) => {
+    each.addEventListener("click", () => {
+      const key = each.dataset["view"];
+
+      if (each === tile.inset && key !== undefined) setLens(tile.stream, key);
+    });
+
+    // A double click on it doesn't go to one camera alone
+    each.addEventListener("dblclick", (event) => {
+      if (each === tile.inset) event.stopPropagation();
+    });
+
+    each.addEventListener("keydown", (event) => {
+      if (each !== tile.inset || !["Enter", " "].includes(event.key)) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      each.click();
+    });
+  };
+
   const render = () => {
     if (grid === null || !shown()) return;
 
@@ -1444,29 +1509,8 @@ export const livePage = (): LivePage => {
           sights,
         };
 
-        // Whichever of its players is small swaps with the big one, by a
-        // click or Enter, and a double click on it doesn't go to one camera
-        // alone
         for (const each of [player, inset]) {
-          each?.addEventListener("click", () => {
-            const key = each.dataset["view"];
-
-            if (each === tile.inset && key !== undefined) setLens(stream, key);
-          });
-
-          each?.addEventListener("dblclick", (event) => {
-            if (each === tile.inset) event.stopPropagation();
-          });
-
-          each?.addEventListener("keydown", (event) => {
-            if (each !== tile.inset || !["Enter", " "].includes(event.key)) {
-              return;
-            }
-
-            event.preventDefault();
-            event.stopPropagation();
-            each.click();
-          });
+          if (each !== null) listenPlayer(tile, each);
         }
 
         placeViews(tile);
@@ -1729,27 +1773,138 @@ export const livePage = (): LivePage => {
 
     // Pending while the still's made, still taking another press
     void captureButton?.waitFor(
-      new Promise<void>((resolve) => {
-        canvas.toBlob(
-          (blob) => {
-            resolve();
+      (async () => {
+        // A still is full quality, so the small stream playing isn't saved:
+        // go2rtc takes a frame of the main one
+        const live = liveOf(tile.stream);
 
-            if (blob === null) return;
+        const full =
+          !paused &&
+          tile.picture === null &&
+          live !== null &&
+          streamNow(live).name !== live.main
+            ? await mainFrame(live.main)
+            : undefined;
 
-            const href = URL.createObjectURL(blob);
-            const link = element("a");
+        const blob =
+          full ??
+          (await new Promise<Blob | null>((resolve) => {
+            canvas.toBlob(resolve, "image/jpeg", 0.92);
+          }));
 
-            link.href = href;
-            link.download = `${fileName(tile.stream.id)}_live_${fileTime()}.jpg`;
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(href), 10_000);
-          },
-          "image/jpeg",
-          0.92,
-        );
-      }),
+        if (blob === null) return;
+
+        const href = URL.createObjectURL(blob);
+        const link = element("a");
+
+        link.href = href;
+        link.download = `${fileName(tile.stream.id)}_live_${fileTime()}.jpg`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(href), 10_000);
+      })(),
     );
   };
+
+  /** Whether any camera showing has a sub stream, so the choices differ. */
+  const hasSmall = () =>
+    tiles.some(
+      (tile) =>
+        tile.player !== null &&
+        (liveOfPlayer(tile, tile.player)?.sub ?? null) !== null,
+    );
+
+  /** The Quality menu, marked while it's not on Automatic. */
+  const showQuality = () => {
+    if (qualityMenu === null) return;
+
+    qualityMenu.hidden = !has("quality") || !hasSmall();
+    qualityMenu.label = `Quality: ${qualityLabel(quality)} (Q)`;
+    qualityMenu.active = quality !== "automatic";
+    qualityMenu.items = qualityItems(quality, qualityDescriptions);
+  };
+
+  /** Plays a camera's view in a new player, its last frame up until that plays. */
+  const reconnect = (
+    tile: Tile,
+    old: LivePlayer,
+    frame: HTMLCanvasElement | undefined,
+  ) => {
+    const fresh = livePlayer(
+      tile.stream,
+      tile.stream.views.find((view) => view.key === old.dataset["view"]),
+    );
+
+    old.ondisconnect();
+    old.replaceWith(fresh);
+
+    if (tile.player === old) tile.player = fresh;
+    else tile.inset = fresh;
+
+    listenPlayer(tile, fresh);
+    placeViews(tile);
+    prepare(fresh);
+
+    if (frame !== undefined) held.set(fresh, frame);
+
+    if (tile.player === fresh) showHeld(tile);
+
+    connectPlayer(tile, fresh);
+  };
+
+  /**
+   * Plays in another quality. Only the players whose stream it changes load
+   * again, and a paused view stays paused, loading it when it plays on.
+   */
+  const setQuality = (next: Quality) => {
+    // Each frame at the shape it's drawn at before the change
+    const frames = new Map<LivePlayer, HTMLCanvasElement | undefined>(
+      tiles.flatMap((tile) =>
+        [tile.player, tile.inset].flatMap((player) =>
+          player === null
+            ? []
+            : [[player, frameOf(tile, player) ?? held.get(player)] as const],
+        ),
+      ),
+    );
+
+    quality = next;
+    remember({ quality });
+
+    for (const tile of tiles) {
+      for (const player of [tile.player, tile.inset]) {
+        if (player === null || paused) continue;
+
+        const live = liveOfPlayer(tile, player);
+        const playing = player.dataset["stream"];
+
+        // One still waiting its turn to start takes the new stream as it does
+        if (
+          live === null ||
+          playing === undefined ||
+          playing === streamNow(live).name
+        ) {
+          continue;
+        }
+
+        reconnect(tile, player, frames.get(player));
+      }
+
+      squeezeTile(tile);
+    }
+
+    showQuality();
+    showZoom();
+    showSound();
+    placeCaptions();
+  };
+
+  if (qualityMenu !== null) {
+    qualityMenu.setAttribute("icon", phHighDefinition);
+    qualityMenu.setAttribute("aria-keyshortcuts", "q");
+    on(qualityMenu, "select", (event) => {
+      if (isQuality(event.detail.value)) setQuality(event.detail.value);
+    });
+  }
 
   /** The camera the picture in picture window is for: the picked one, or the first shown. */
   const pipTile = () => {
@@ -1787,7 +1942,7 @@ export const livePage = (): LivePage => {
    * window, where it plays on whatever the app does, or out of it again.
    * Playing, its player goes over as it is, so the window opens at once,
    * and the tile starts another, its last frame up until that plays.
-   * Paused, the window starts its own, from the main stream.
+   * Paused, the window starts its own, from the stream picked.
    */
   const togglePip = () => {
     const tile = pipTile();
@@ -1820,7 +1975,7 @@ export const livePage = (): LivePage => {
 
       if (live === null) return;
 
-      fresh.src = streamAddress(live.main);
+      fresh.src = streamAddress(streamNow(live).name);
       void openPip(tile.stream.id, fresh, sound);
 
       return;
@@ -2031,6 +2186,13 @@ export const livePage = (): LivePage => {
     ["f", () => fullscreenButton?.click()],
     ["?", help.toggle],
     [captionKey, toggleCaptions],
+    [
+      "q",
+      () => {
+        // Nothing to pick while the menu's hidden
+        if (qualityMenu?.hidden === false) setQuality(nextQuality(quality));
+      },
+    ],
     // A digit key for each count up to 9, and A for All
     ...Array.from(
       { length: keyedLayouts },
@@ -2067,6 +2229,7 @@ export const livePage = (): LivePage => {
     ["Shift+ArrowUp", "sound"],
     ["Shift+ArrowDown", "sound"],
     ["l", "lens"],
+    ["q", "quality"],
     ["f", "fullscreen"],
     ["?", "help"],
     [captionKey, "caption"],
@@ -2150,6 +2313,7 @@ export const livePage = (): LivePage => {
     "sound",
     "zoom",
     "picture",
+    "quality",
     "caption",
     "capture",
     "pip",
@@ -2170,6 +2334,7 @@ export const livePage = (): LivePage => {
           (
             [
               "picture",
+              "quality",
               "caption",
               "capture",
               "pip",
@@ -2189,6 +2354,7 @@ export const livePage = (): LivePage => {
 
     stage?.toggleAttribute("data-no-caption", !has("caption"));
     showPicture();
+    showQuality();
     showPip();
     showSound();
   };
