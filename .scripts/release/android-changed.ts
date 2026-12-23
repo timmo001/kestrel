@@ -26,6 +26,7 @@ interface Dependencies {
   dependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  optionalPeers?: string[];
 }
 
 interface Lock {
@@ -53,11 +54,18 @@ function reachable(text: string) {
   const seen = new Set<string>();
 
   const visit = (from: string[], wanted: Dependencies) => {
-    for (const name of Object.keys({
-      ...wanted.dependencies,
-      ...wanted.optionalDependencies,
-      ...wanted.peerDependencies,
-    })) {
+    // Optional peers, such as Vite, are only the web client's and the docs'
+    const peers = Object.keys(wanted.peerDependencies ?? {}).filter(
+      (name) => !wanted.optionalPeers?.includes(name),
+    );
+
+    for (const name of [
+      ...Object.keys({
+        ...wanted.dependencies,
+        ...wanted.optionalDependencies,
+      }),
+      ...peers,
+    ]) {
       // A package is keyed by its name, or "parent/name" where that parent
       // gets another version, so the closest key wins
       for (let depth = from.length; depth >= 0; depth--) {
