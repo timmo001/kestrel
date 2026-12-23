@@ -1,17 +1,35 @@
-This closes a last small gap in Kestrel's sign-in, and lets an app pair to see pictures and nothing else.
+You can now pick the picture quality on Live and Recordings, and a camera whose picture stops comes back by itself.
 
 ### Highlights
 
-- **Security:** One page still opened without a paired device
-- **New:** Apps can pair to see only cameras and pictures
-- **New:** Ask for a camera's picture at the size you need
+- **New:** Pick Automatic, Clear or Fluent quality
+- **Fixed:** Two cameras at high speed no longer lose quality needlessly
+- **New:** Frozen live pictures and silent detection streams restart themselves
+- **Changed:** Standalone Reolink cameras' small stream uses Reolink's protocol
 
-### The last page behind the sign-in
+### Pick the quality
 
-After 0.7.54, one page still opened without a paired device: the front page of go2rtc, which Kestrel uses for live video. It showed nothing about your cameras and led no further, but it now needs a paired device like the rest. If you're still on 0.7.53 or earlier, read [0.7.54's notes](https://github.com/timmo001/kestrel/releases/tag/0.7.54) too, as that update matters more.
+Live and Recordings each have a Quality menu, also on Q. It's there on a phone on its side and in full screen, with speed beside it on Recordings.
 
-### Pair an app that only sees pictures
+- **Automatic** is the default and lets Kestrel choose.
+- **Clear** always plays the full picture. At high speeds, with several cameras on one recorder, it shows fewer pictures a second to keep it.
+- **Fluent** plays the small stream where the camera or recorder has one. On other recordings it shows fewer pictures from 4x up.
 
-An app can now pair for pictures only. It can list your cameras and get a picture from each, and is refused everything else: live video, recordings, settings and pairing. It suits something like a widget on a phone that could be lost. Settings, Devices shows "Can only see pictures" beside these devices.
+Live and Recordings each remember their own choice on that device. Downloads and stills keep their full quality. Live hides the menu when none of the cameras showing has a small stream, and an embed can hide it with `?hide=quality`. The [docs](https://kestrel.timmo.dev) have the details.
 
-An app can also ask for a camera's picture at the width it needs, and pick a view on a camera with two lenses. Several devices asking for the same picture at once share it, so your cameras aren't asked again. The [API page](https://kestrel.timmo.dev/api#devices-that-only-see-pictures) has the details.
+### Full quality with several cameras at speed
+
+Playing two cameras together at 8x could drop a recorder's camera to its small, blurry stream, even when the other camera was playing from Kestrel's own files and asked nothing of the recorder. Automatic now counts only the cameras really playing from that recorder.
+
+### Pictures that stop come back
+
+A camera that dropped out could leave Live frozen, or leave detection connected with no pictures and nothing saying so. Live now starts a picture again after about 10 seconds without a new frame, holding the last one meanwhile, and waits longer each time that doesn't help, up to a minute. Detection opens a camera's stream again after 20 seconds without a picture and reports it. A stream that's slow to start gets a minute for its first picture.
+
+### Reolink's small stream
+
+Some Reolink cameras send several copies of their small stream at once over RTSP, which could freeze Live and damage some of the pictures detection looks at. For a camera connected directly, not through a hub or recorder, Kestrel now reads that stream over Reolink's own protocol, as it already does for recording. If the camera refuses, Kestrel goes back to RTSP. This adds a second connection to the camera.
+
+### Other changes
+
+- **Server**: Detection asks cameras for video only.
+- **Web app**: On narrow phones, the zoom, quality and Next camera buttons stay inside their bars. Speed keeps its icon on a phone on its side. On an upright phone, Stop in Recordings is under More.
