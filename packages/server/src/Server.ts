@@ -207,6 +207,20 @@ const push = Layer.unwrap(
 const guarded = (path: string) =>
   ["/api/", "/go2rtc/", "/push/"].some((start) => path.startsWith(start));
 
+/**
+ * A path as the router, or go2rtc behind it, may read it: encoded characters
+ * read, doubled slashes as one and in either case. What needs a paired device
+ * is decided on this, so writing a path another way doesn't get past it. What's
+ * let through without one must be written exactly.
+ */
+const readPath = (path: string) =>
+  path
+    .replace(/%([0-9a-f]{2})/gi, (_, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16)),
+    )
+    .replace(/\/{2,}/g, "/")
+    .toLowerCase();
+
 /** The paths open to anyone, so a device can find the server and pair. */
 const open = new Set([
   "/api/health",
@@ -254,14 +268,16 @@ const mismatched = (client: string) =>
  * network, a request from this machine needs a token too, since other
  * users, or apps sharing the host's network, would reach it that way.
  */
-const signIn =
+export const signIn =
   (options: { readonly trustLoopback: boolean }) =>
   <E, R>(
     httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
   ) =>
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
-      const path = new URL(request.url, "http://kestrel").pathname;
+      // As sent, not through `URL`, which reads `//api/…` as a host named api
+      const sent = request.url.split("?", 1)[0] ?? "";
+      const path = readPath(sent);
 
       // A video, events stream or socket can't send a header, so only a
       // client that says its version is held to it
@@ -280,7 +296,7 @@ const signIn =
 
       if (
         !guarded(path) ||
-        open.has(path) ||
+        open.has(sent) ||
         (options.trustLoopback &&
           Option.exists(request.remoteAddress, (remote) =>
             loopback.has(remote),
