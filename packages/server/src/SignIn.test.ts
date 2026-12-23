@@ -122,6 +122,7 @@ test("a device that can only see pictures reads cameras and pictures, and nothin
         ["GET", "/api/alerts/pictures/abc", 403],
         ["GET", "/go2rtc/api/ws", 403],
         ["GET", "/go2rtc/api/streams", 403],
+        ["GET", "/go2rtc", 403],
         ["GET", "/push/", 403],
         ["POST", "/push/subscriptions", 403],
         // Written another way
@@ -165,6 +166,10 @@ test("a device from before scopes keeps full access, and no token gets none", ()
         "/GO2RTC/api/streams",
         "/%67o2rtc/api/streams",
         "//x/../api/devices/",
+        "/go2rtc",
+        "/go2rtc?src=x",
+        "/go2rtc;/api/streams",
+        "/go2rtc%3B/api/streams",
       ]) {
         expect([path, yield* ask(port, "GET", path)]).toEqual([path, 401]);
       }

@@ -204,9 +204,12 @@ const push = Layer.unwrap(
   }),
 );
 
-/** The paths that need a paired device: the API, go2rtc and push. */
+/**
+ * The paths that need a paired device: the API, go2rtc and push. The router
+ * also gives `/go2rtc/*` the bare `/go2rtc`, and ends a path at `;` or `#`.
+ */
 const guarded = (path: string) =>
-  ["/api/", "/go2rtc/", "/push/"].some((start) => path.startsWith(start));
+  /^\/(?:api|go2rtc|push)(?:[/;#]|$)/.test(path);
 
 /**
  * A path as the router, or go2rtc behind it, may read it: encoded characters
