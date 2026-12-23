@@ -877,7 +877,7 @@ const devicesList = Command.make(
 
     for (const device of list) {
       yield* Console.log(
-        `${device.id}  ${device.name}  ${device.kind}  last used ${device.lastSeen?.replace("T", " ").slice(0, 16) ?? "never"}`,
+        `${device.id}  ${device.name}  ${device.kind}  ${device.scope ?? "full"}  last used ${device.lastSeen?.replace("T", " ").slice(0, 16) ?? "never"}`,
       );
     }
   }),

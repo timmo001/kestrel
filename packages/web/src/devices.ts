@@ -76,6 +76,7 @@ export const devicesPanel = (
       key: device.id,
       id: device.id,
       name: device.name,
+      scope: device.scope ?? "full",
       kind: kindNames[device.kind],
       pairedAt: when(device.pairedAt),
       lastSeen: when(device.lastSeen),
@@ -87,7 +88,23 @@ export const devicesPanel = (
   table.setAttribute("row-key", "key");
   table.emptyLabel = "No devices are paired yet.";
   table.columns = [
-    { id: "name", header: "Device", wide: true },
+    {
+      id: "name",
+      header: "Device",
+      wide: true,
+      cell: (row) => {
+        if (row.scope !== "pictures") return String(row.name);
+
+        const name = element("gw-row");
+
+        name.append(
+          element("span", String(row.name)),
+          element("gw-badge", "Can only see pictures"),
+        );
+
+        return name;
+      },
+    },
     { id: "kind", header: "Kind" },
     { id: "pairedAt", header: "Paired", sortable: false },
     { id: "lastSeen", header: "Last used", sortable: false },

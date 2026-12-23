@@ -42,7 +42,7 @@ recorder's channel 3, and its routes take the two as path segments.
 | `GET /api/devices/server`                            | The server's lasting `id` and its `name`                                                                |
 | `POST /api/devices/pair`                             | Pairs a device with a one-time code; see below                                                          |
 | `POST /api/devices/code`                             | A new one-time code, and the link a QR code carries                                                     |
-| `GET /api/devices/`                                  | The paired devices, each with its kind and when it was last used                                        |
+| `GET /api/devices/`                                  | The paired devices, each with its kind, its `scope` and when it was last used                           |
 | `DELETE /api/devices/:id`                            | Unpairs a device; 204                                                                                   |
 
 A camera in `/api/cameras` says what it can do: `live` has its go2rtc stream
@@ -147,6 +147,23 @@ itself, keeps its token in `home-assistant.token` in the state folder, and
 offers it to Home Assistant through the Supervisor's discovery, so the
 Kestrel integration sets up without a code. Remove that device and the
 app's next start pairs a new one.
+
+### Devices that only see pictures
+
+`POST /api/devices/pair` also takes a `scope`, `full` or `pictures`, and each
+device in the list has it. Left out, it's `full`. A `pictures` device, such as
+a widget on a phone that can be lost, can change nothing. A browser can't ask
+for `pictures`, which is refused with `PairingRefused`.
+
+With a `pictures` token, only `GET` and `HEAD` of these answer:
+
+- `/api/cameras`
+- `/api/cameras/:source/:camera/frame`
+- `/api/cameras/:source/:camera/still`
+
+Everything else that needs a paired device answers 403 with `PicturesOnly`,
+and [RTSP](#rtsp) refuses the login. Paths have to be written exactly, with no
+doubled or trailing slash and nothing percent-encoded.
 
 ## Finding servers
 

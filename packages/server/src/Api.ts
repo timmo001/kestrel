@@ -534,6 +534,15 @@ export const DeviceKind = Schema.Literals([
 
 export type DeviceKind = typeof DeviceKind.Type;
 
+/**
+ * What a device may do: everything, or only read the cameras and their
+ * pictures, such as for a widget on a phone that can be lost. Left out, it's
+ * `full`.
+ */
+export const DeviceScope = Schema.Literals(["full", "pictures"]);
+
+export type DeviceScope = typeof DeviceScope.Type;
+
 /** A device paired with the server. */
 export const Device = Schema.Struct({
   id: Schema.String,
@@ -543,6 +552,7 @@ export const Device = Schema.Struct({
   pairedAt: Schema.String,
   /** When it last used the server, as an ISO time. */
   lastSeen: Schema.optional(Schema.String),
+  scope: Schema.optional(DeviceScope),
 });
 
 export interface Device extends Schema.Schema.Type<typeof Device> {}
@@ -586,6 +596,8 @@ export const PairRequest = Schema.Struct({
   code: Schema.String,
   name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80)),
   kind: DeviceKind,
+  /** What it may do, `full` when left out. A browser can't ask for `pictures`. */
+  scope: Schema.optional(DeviceScope),
 });
 
 export interface PairRequest extends Schema.Schema.Type<typeof PairRequest> {}
@@ -616,6 +628,13 @@ export class Unpaired extends Schema.TaggedError<Unpaired>()(
   "Unpaired",
   { message: Schema.String },
   { httpApiStatus: 401 },
+) {}
+
+/** A device that can only see pictures asked for something else. */
+export class PicturesOnly extends Schema.TaggedError<PicturesOnly>()(
+  "PicturesOnly",
+  { message: Schema.String },
+  { httpApiStatus: 403 },
 ) {}
 
 /**

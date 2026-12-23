@@ -31,6 +31,7 @@ import {
   sessionCookie,
   UnknownDevice,
   type DeviceKind,
+  type DeviceScope,
   type PairingCode,
   type PairRequest,
 } from "./Api.ts";
@@ -88,6 +89,8 @@ export interface SignedIn {
   readonly id: string;
   readonly name: string;
   readonly kind: DeviceKind | "owner";
+  /** Left out, it's `full`. */
+  readonly scope?: DeviceScope | undefined;
 }
 
 /** A device as the API shows it, without its hashes. */
@@ -97,6 +100,7 @@ const publicDevice = (device: StoredDevice): Device => ({
   kind: device.kind,
   pairedAt: device.pairedAt,
   lastSeen: device.lastSeen,
+  scope: device.scope,
 });
 
 const refused = (message: string) => new PairingRefused({ message });
@@ -287,6 +291,11 @@ export class Devices extends Context.Service<
       }).pipe(Effect.withSpan("Devices.code"));
 
       const pair = Effect.fn("Devices.pair")(function* (request: PairRequest) {
+        // Before the code is used up, so it still pairs something else
+        if (request.scope === "pictures" && request.kind === "browser") {
+          return yield* refused("A browser can't pair to only see pictures");
+        }
+
         yield* useCode(request.code);
 
         const token = newToken();
@@ -298,6 +307,7 @@ export class Devices extends Context.Service<
           kind: request.kind,
           pairedAt: now,
           lastSeen: now,
+          scope: request.scope,
           token: hashOf(token),
         };
 
@@ -350,6 +360,7 @@ export class Devices extends Context.Service<
           id: device.id,
           name: device.name,
           kind: device.kind,
+          scope: device.scope,
         });
       });
 

@@ -25,7 +25,7 @@ import {
   version,
   versionHeader,
 } from "@timmo001/kestrel-core";
-import { Unpaired, VersionMismatch } from "./Api.ts";
+import { PicturesOnly, Unpaired, VersionMismatch } from "./Api.ts";
 import { ActivityLog } from "./ActivityLog.ts";
 import { AlertPictures } from "./AlertPictures.ts";
 import { Pictures } from "./Pictures.ts";
@@ -212,7 +212,8 @@ const guarded = (path: string) =>
  * A path as the router, or go2rtc behind it, may read it: encoded characters
  * read, doubled slashes as one and in either case. What needs a paired device
  * is decided on this, so writing a path another way doesn't get past it. What's
- * let through without one must be written exactly.
+ * let through without one, or for a device that can only see pictures, must be
+ * written exactly.
  */
 const readPath = (path: string) =>
   path
@@ -228,6 +229,22 @@ const open = new Set([
   "/api/devices/server",
   "/api/devices/pair",
 ]);
+
+/**
+ * What a device that can only see pictures may read. An allow list: a route
+ * added later is refused until it's added here.
+ */
+const pictureRoutes = [
+  /^\/api\/cameras$/,
+  /^\/api\/cameras\/[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*\/(?:frame|still)$/,
+];
+
+const onlyPictures = HttpServerResponse.jsonUnsafe(
+  Schema.encodeSync(PicturesOnly)(
+    new PicturesOnly({ message: "This device can only see pictures" }),
+  ),
+  { status: 403 },
+);
 
 const unpaired = HttpServerResponse.jsonUnsafe(
   Schema.encodeSync(Unpaired)(
@@ -268,6 +285,9 @@ const mismatched = (client: string) =>
  * alone, a request from this machine needs nothing. Once it listens on the
  * network, a request from this machine needs a token too, since other
  * users, or apps sharing the host's network, would reach it that way.
+ *
+ * A device paired to only see pictures reads the `pictureRoutes`, and is
+ * refused everything else that needs a paired device.
  */
 export const signIn =
   (options: { readonly trustLoopback: boolean }) =>
@@ -314,7 +334,19 @@ export const signIn =
           ? Option.none()
           : yield* devices.authenticate(token);
 
-      return Option.isSome(signedIn) ? yield* httpEffect : unpaired;
+      if (Option.isNone(signedIn)) return unpaired;
+
+      if (
+        signedIn.value.scope === "pictures" &&
+        !(
+          (request.method === "GET" || request.method === "HEAD") &&
+          pictureRoutes.some((route) => route.test(sent))
+        )
+      ) {
+        return onlyPictures;
+      }
+
+      return yield* httpEffect;
     });
 
 /**

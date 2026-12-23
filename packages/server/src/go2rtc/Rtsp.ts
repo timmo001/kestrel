@@ -188,13 +188,18 @@ export class Rtsp extends Context.Service<
           port,
           host: options.hostname,
           upstream: go2rtc.rtspPort,
-          // The device named must be the one its token signs in as
+          // The device named must be the one its token signs in as, and one
+          // that only sees pictures gets no live stream
           signIn: (login) =>
             devices
               .authenticate(login.password)
               .pipe(
                 Effect.map((signedIn) =>
-                  Option.exists(signedIn, (each) => each.id === login.user),
+                  Option.exists(
+                    signedIn,
+                    (each) =>
+                      each.id === login.user && each.scope !== "pictures",
+                  ),
                 ),
               ),
         }).pipe(
