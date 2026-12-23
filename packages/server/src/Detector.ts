@@ -139,7 +139,8 @@ export const layer = Layer.effectDiscard(
       go2rtc.detectFrom(camera.camera, camera.stream).pipe(
         Effect.map((stream): Protocol.WatchedCamera => ({
           camera: camera.camera,
-          stream: `rtsp://127.0.0.1:${go2rtc.rtspPort}/${stream}`,
+          // Picture only, so no sound is asked of the camera for detection
+          stream: `rtsp://127.0.0.1:${go2rtc.rtspPort}/${stream}?video`,
           labels: camera.labels,
           masks: camera.masks,
           zones: camera.zones,
