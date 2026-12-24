@@ -296,7 +296,8 @@ const activity = activityPage();
 
 const whatsNew = whatsNewPage();
 
-find("a", "settings-link")?.append(whatsNewDot());
+// Beside the word, so it stays with it in the bar's menu, where the link is wide
+find("a", "settings-link")?.querySelector("span")?.append(whatsNewDot());
 
 /** Shows the cameras again after a save, with their new names, and any new ones. */
 const reloadCameras = async () => {
