@@ -1,12 +1,12 @@
-With several cameras, full screen Recordings no longer cuts off the right edge, and notes on a recording and the chips on Live stay inside their picture.
+Search by description now offers Play only where there's a recording to play, and screen readers can tell each result apart.
 
 ### Highlights
 
-- **Fixed:** Full screen Recordings shows every camera whole
-- **Fixed:** Notes and Live chips stay inside their picture
+- **Fixed:** Play no longer opens a different camera's recordings
+- **Fixed:** Screen readers say which find each Play opens
 
-### Cameras, notes and chips
+### Other changes
 
-With several cameras, full screen Recordings could cut off the right edge of a picture, as could a phone turned on its side. Every camera now shows whole, with the same margin on both sides.
-
-When the controls stood taller than a picture, the note on a repaired recording, and the chips on Live for things such as motion or a person, could be cut off above it. They now stay inside their picture.
+- **Web app**: A find from a camera with no recordings, or one that's turned off, has no Play button, on its card or on the large picture. Each result's Play button is read with what was found, where and when, and the results' headings run in order.
+- **Web app**: The [search by description](https://kestrel.timmo.dev/running#search-by-description) setting says the detector holds about 1 GB more memory from the first find, for as long as it runs.
+- **Docs**: [Running it](https://kestrel.timmo.dev/running) says the same.
