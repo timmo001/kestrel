@@ -22,9 +22,7 @@ describe("the time by the sources' clocks", () => {
 
     expect(time(nvr("2026-12-24T00:30:00"), evening)).toEqual(ahead);
     expect(time(nvr(null), evening)).toEqual(ahead);
-    expect(time(nvr(null), later(24))).toEqual(
-      new Date("2026-12-25T00:30:00"),
-    );
+    expect(time(nvr(null), later(24))).toEqual(new Date("2026-12-25T00:30:00"));
   });
 
   test("follows a clock corrected backwards, and the sources' order", () => {
