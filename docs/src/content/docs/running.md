@@ -156,6 +156,34 @@ app was closed. Test alert, at the end of Settings, Notifications, sends
 this device an alert from a camera and kind you pick, to check the picture,
 sound and buttons without waiting for a real one.
 
+### Widgets
+
+The app has two widgets for the home screen: Camera shows one camera's
+picture, and Cameras shows a grid of them, either all your cameras or the ones
+you pick. Add one from your home screen's widget picker, then pick what it
+shows. Setup needs the app signed in: if it says you're signed out, open the
+app, sign in, and add the widget again.
+
+A widget set to all cameras follows your list: new cameras appear, and ones
+you turn off with Show leave it. A camera you picked keeps its place when
+it's turned off or its source is down, with its last picture marked offline.
+
+Pictures aren't live. A widget fetches them when you add or change it, when
+you tap its refresh button and after you sign in, never on a timer, and shows
+the time it last did. Tapping a picture opens that camera in the app. When the
+tiles are too small to press one at a time, a tap opens them all.
+
+The widgets sign in as a device of their own, named Widgets on your phone's
+model, which [only sees pictures](/api#devices-that-only-see-pictures): it can
+list your cameras and fetch their pictures, but can't open recordings or
+events, watch live or change anything. A server too old to pair such a device
+leaves the widgets signed out.
+
+To sign the widgets out, remove that device in Settings, Devices. They say
+you're signed out from their next refresh, and pair a new one the next time
+you open the app. Removing a widget from your home screen leaves the device
+paired, so to be rid of both, remove the widgets first, then the device.
+
 ## Your sources
 
 The server's sources, such as a recorder, and the names you give cameras are
