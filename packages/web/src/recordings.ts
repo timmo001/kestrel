@@ -137,9 +137,9 @@ const fastest = 32;
 
 /** What each choice in the Quality menu plays. */
 const qualityDescriptions = {
-  automatic: "Full picture, smaller if the recorder can't keep up",
+  automatic: "Clear, or Fluent if the recorder can't keep up",
   clear: "Full size, fewer pictures if the recorder can't keep up",
-  fluent: "Small stream where there is one, else fewer pictures from 4×",
+  fluent: "Lighter picture where there is one, else fewer pictures from 4×",
 };
 
 const isSpeed = (speed: number) =>

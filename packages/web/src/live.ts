@@ -222,9 +222,9 @@ const streamFor = (live: LiveStreams, count: number, quality: Quality) =>
 
 /** What each choice in the Quality menu plays. */
 const qualityDescriptions = {
-  automatic: "Full picture, small stream past four cameras",
+  automatic: "Clear, or Fluent with more than four cameras",
   clear: "Always the full picture",
-  fluent: "Small stream, easier on a slow connection",
+  fluent: "Lighter picture, easier on a slow connection",
 };
 
 /** A frame's size drawn at `ratio`, from its height, or as it is without one. */
