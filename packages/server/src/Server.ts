@@ -18,7 +18,12 @@ import {
   Path,
   Schema,
 } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  FetchHttpClient,
+  HttpRouter,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 import { fileOptions, versionMismatch } from "@timmo001/groundwork-pwa/server";
 import {
   mismatchMessage,
@@ -46,6 +51,7 @@ import { Jobs } from "./Jobs.ts";
 import { Library } from "./Library.ts";
 import { Push } from "./Push.ts";
 import * as Recording from "./Recording.ts";
+import { Releases } from "./Releases.ts";
 import { Restart } from "./Restart.ts";
 import { Sources } from "./Sources.ts";
 import * as Supervisor from "./Supervisor.ts";
@@ -482,6 +488,7 @@ export const layer = (options: ServeOptions) =>
       Jobs.layer,
       Usage.layer,
       Uploads.layer,
+      Releases.layer.pipe(Layer.provide(FetchHttpClient.layer)),
     ]),
     Layer.provide(Push.layer),
     Layer.provide(ActivityLog.layer),

@@ -676,6 +676,47 @@ export class DevicesGroup extends HttpApiGroup.make("devices")
   )
   .prefix("/api/devices") {}
 
+/** A release of Kestrel and its notes. */
+export const Release = Schema.Struct({
+  version: Schema.String,
+  /** When it was published, in ISO 8601. */
+  date: Schema.String,
+  /** Its page on GitHub. */
+  url: Schema.String,
+  /** Its whole notes, as Markdown. */
+  notes: Schema.String,
+});
+
+export interface Release extends Schema.Schema.Type<typeof Release> {}
+
+/** The newest releases, and the version the server runs. */
+export const ReleaseList = Schema.Struct({
+  version: Schema.String,
+  /** Newest first, stable releases only. */
+  releases: Schema.Array(Release),
+  /** The page listing every release. */
+  more: Schema.String,
+});
+
+export interface ReleaseList extends Schema.Schema.Type<typeof ReleaseList> {}
+
+/** GitHub couldn't be reached or refused, and there's no list kept. */
+export class ReleasesUnavailable extends Schema.TaggedError<ReleasesUnavailable>()(
+  "ReleasesUnavailable",
+  { message: Schema.String },
+  { httpApiStatus: 503 },
+) {}
+
+export class ReleasesGroup extends HttpApiGroup.make("releases")
+  .add(
+    /** The newest releases' notes, asked of GitHub and kept for a while. */
+    HttpApiEndpoint.get("list", "/", {
+      success: ReleaseList,
+      error: ReleasesUnavailable,
+    }),
+  )
+  .prefix("/api/releases") {}
+
 /** The kinds of event a device can be alerted to. */
 export const AlertKind = Schema.Literals([
   "motion",
@@ -1032,7 +1073,8 @@ export class Api extends HttpApi.make("kestrel")
   .add(ActivityGroup)
   .add(DevicesGroup)
   .add(AlertsGroup)
-  .add(BackupsGroup) {}
+  .add(BackupsGroup)
+  .add(ReleasesGroup) {}
 
 /** The cookie a paired browser signs in with. */
 export const sessionCookie = "kestrel_session";

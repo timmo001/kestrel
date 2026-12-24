@@ -30,6 +30,7 @@ import {
 import { ActivityLog } from "./ActivityLog.ts";
 import { AlertPictures } from "./AlertPictures.ts";
 import { Pictures } from "./Pictures.ts";
+import { Releases } from "./Releases.ts";
 import { Alerts } from "./Alerts.ts";
 import { Api, passphraseHeader, sessionCookie } from "./Api.ts";
 import { Attention } from "./Attention.ts";
@@ -352,6 +353,16 @@ const ActivityHandlers = HttpApiBuilder.group(
   }),
 );
 
+const ReleasesHandlers = HttpApiBuilder.group(
+  Api,
+  "releases",
+  Effect.fn(function* (handlers) {
+    const releases = yield* Releases;
+
+    return handlers.handle("list", () => releases.list);
+  }),
+);
+
 /** The cookie a paired browser signs in with, for setting it. */
 const sessionSecurity = HttpApiSecurity.apiKey({
   key: sessionCookie,
@@ -504,7 +515,7 @@ const AlertsHandlers = HttpApiBuilder.group(
   }),
 );
 
-/** The API's routes, needing the `Sources`, `Attention`, `Devices`, `Alerts`, `AlertPictures`, `Identity`, `Jobs` and `Usage`. */
+/** The API's routes, needing the `Sources`, `Attention`, `Devices`, `Alerts`, `AlertPictures`, `Identity`, `Jobs`, `Usage` and `Releases`. */
 export const routes = HttpApiBuilder.layer(Api, {
   openapiPath: "/api/openapi.json",
 }).pipe(
@@ -519,5 +530,6 @@ export const routes = HttpApiBuilder.layer(Api, {
     DevicesHandlers,
     AlertsHandlers,
     BackupsHandlers,
+    ReleasesHandlers,
   ]),
 );
