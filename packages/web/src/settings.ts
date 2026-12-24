@@ -24,6 +24,7 @@ import {
 } from "@timmo001/groundwork-ui";
 import { Match, Option, Schema } from "effect";
 import { aboutPanel, type AboutPanel } from "./about.ts";
+import { whatsNewDot } from "./whats-new.ts";
 import type { AndroidApp } from "./android-app.ts";
 import { backupsPanel } from "./backups.ts";
 import { call } from "./api.ts";
@@ -339,6 +340,8 @@ export const settingsPage = (options: SettingsOptions): SettingsPage => {
     return unsavedDot;
   };
 
+  const aboutDot = whatsNewDot();
+
   /** Each row's mark of unsaved changes, its count, and which one is open. */
   const refreshRows = () => {
     const shown = shownSection();
@@ -359,6 +362,7 @@ export const settingsPage = (options: SettingsOptions): SettingsPage => {
       row.setAttribute("aria-current", String(!narrow && id === shown));
 
       end.replaceChildren(
+        ...(id === "about" ? [aboutDot] : []),
         ...(isBuffered(id) && unsaved.includes(id) ? [dot()] : []),
         ...(count === undefined ? [] : [element("span", String(count))]),
       );

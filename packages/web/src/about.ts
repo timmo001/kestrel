@@ -2,7 +2,7 @@
  * The About section: the offer to install Kestrel as an app where the browser
  * can, the address the Android app opens with Change, this page's version and
  * when it was built, the server it's talking to and the version that runs,
- * and links to the docs and the release's notes.
+ * and links to the docs and What's new.
  *
  * @module
  */
@@ -12,6 +12,7 @@ import type { AndroidApp } from "./android-app.ts";
 import { call } from "./api.ts";
 import { phBookOpen, phDownloadSimple, phQuestionMark } from "./icons.ts";
 import type { InstallOffer } from "./install.ts";
+import { href, navigate } from "./router.ts";
 import {
   button,
   group,
@@ -20,6 +21,7 @@ import {
   type Describe,
 } from "./settings-parts.ts";
 import { dateTimeFormat, element } from "./shared.ts";
+import { whatsNewDot } from "./whats-new.ts";
 
 export interface AboutOptions {
   readonly describe: Describe;
@@ -39,8 +41,6 @@ export interface AboutPanel {
 
 /** When the page was built, set by the build; a page that wasn't built has none. */
 const built = process.env.KESTREL_BUILT;
-
-const releaseNotes = `https://github.com/timmo001/kestrel/releases/tag/${version}`;
 
 const docsUrl = "https://kestrel.timmo.dev/";
 
@@ -97,13 +97,13 @@ export const aboutPanel = (
   });
 
   const docs = button("Docs", phQuestionMark);
-  const notes = button("Release notes", phBookOpen);
+  const notes = button("What's new", phBookOpen);
 
   docs.addEventListener("click", () => {
     window.open(docsUrl, "_blank", "noopener");
   });
   notes.addEventListener("click", () => {
-    window.open(releaseNotes, "_blank", "noopener");
+    navigate(href("whats-new"));
   });
 
   const versionAbout = describe("about-version");
@@ -116,7 +116,7 @@ export const aboutPanel = (
       "about-version",
     ),
     settingRow(describe("about-docs"), "about-docs", docs),
-    settingRow(describe("about-notes"), "about-notes", notes),
+    settingRow(describe("about-notes"), "about-notes", whatsNewDot(), notes),
   );
 
   const page: ReadonlyArray<Fact> = [

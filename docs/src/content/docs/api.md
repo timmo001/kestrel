@@ -399,6 +399,16 @@ one job or level, and `limit` how many come back, from 1 to 5000, 200 by
 default. The server keeps the last 7 days, up to 5 MB, in `activity.jsonl`
 in the state folder, so it outlasts a restart.
 
+## Releases
+
+`/api/releases` answers the server's `version`, up to 10 of the newest
+stable releases in `releases`, newest first, and `more`, the page listing
+every release. Each release has its `version`, the `date` it was published,
+its page's `url` and its whole `notes` in Markdown. The server reads them
+from GitHub when asked, and keeps the answer for 6 hours. When GitHub can't
+be reached or refuses, it answers the last list it had, and with none it
+fails with 503. A device that only sees pictures is refused.
+
 ## Backups
 
 [Backups](/running#backups) are made, kept and restored under

@@ -51,6 +51,7 @@ import { homeAssistantSidebar } from "./home-assistant.ts";
 import { installOffer } from "./install.ts";
 import {
   phBellRinging,
+  phBookOpen,
   phDotsThreeVertical,
   phFilmStrip,
   phGauge,
@@ -72,6 +73,7 @@ import {
 import { barDragIgnore, find, isoDay } from "./shared.ts";
 import { settingsPage } from "./settings.ts";
 import { activityPage } from "./activity.ts";
+import { whatsNewDot, whatsNewPage } from "./whats-new.ts";
 import { attentionAlert, isStorageNote, sourcesPage } from "./sources.ts";
 import { sourceTime } from "./source-clock.ts";
 import {
@@ -292,6 +294,10 @@ const sources = sourcesPage();
 
 const activity = activityPage();
 
+const whatsNew = whatsNewPage();
+
+find("a", "settings-link")?.append(whatsNewDot());
+
 /** Shows the cameras again after a save, with their new names, and any new ones. */
 const reloadCameras = async () => {
   const known = await loadCameras().catch(() => cameras ?? []);
@@ -450,6 +456,7 @@ const isPage = Schema.is(
     "events",
     "sources",
     "activity",
+    "whats-new",
     "settings",
     "pair",
     "notFound",
@@ -463,6 +470,7 @@ const pageTitles: Record<Page, string> = {
   events: "Events",
   sources: "Sources",
   activity: "Activity",
+  "whats-new": "What's new",
   settings: "Settings",
   pair: "Pair this browser",
   notFound: "Page not found",
@@ -484,6 +492,7 @@ const pageIcons: Record<Page, string> = {
   events: phBellRinging,
   sources: phHardDrives,
   activity: phGauge,
+  "whats-new": phBookOpen,
   settings: phGear,
   pair: phGear,
   notFound: phVideoCamera,
@@ -545,6 +554,10 @@ const showPage = (location: Location) => {
     if (left === "activity") activity.stop();
 
     if (page === "activity") activity.start();
+
+    if (left === "whats-new") whatsNew.close();
+
+    if (page === "whats-new") whatsNew.open();
 
     // Arriving at a player, the keyboard controls work straight away
     if (page === "recordings") requestAnimationFrame(recordings.focus);

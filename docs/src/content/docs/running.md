@@ -90,6 +90,13 @@ banner away for good in that browser, and Install stays in Settings, About for a
 long as the browser can install it. Other browsers install from their own
 menu, such as Safari's Add to Home Screen.
 
+## What's new
+
+What's new, from Settings, About or the command bar, shows the notes of
+Kestrel's newest releases. After an update, a dot on Settings stays until
+you've opened it on that device. The server asks GitHub for the notes only
+when the page is opened, and keeps them for 6 hours.
+
 ## Android app
 
 The Android app opens the server's own pages, so it has everything the web

@@ -16,6 +16,7 @@ import type {
 } from "@timmo001/kestrel-core";
 import {
   phBellRinging,
+  phBookOpen,
   phCalendarBlank,
   phCamera,
   phCornersOut,
@@ -39,7 +40,13 @@ import {
 
 /** The app bar's pages, as the router names them. */
 export type SearchPageName =
-  "live" | "recordings" | "events" | "sources" | "activity" | "settings";
+  | "live"
+  | "recordings"
+  | "events"
+  | "sources"
+  | "activity"
+  | "whats-new"
+  | "settings";
 
 /** What the index is built from, as far as each part has loaded. */
 export interface SearchData {
@@ -188,6 +195,15 @@ export const searchPages: ReadonlyArray<SearchPage> = [
     about: [
       "what the server is doing, recording, streams, load",
       "go2rtc, detector, background work",
+    ],
+  },
+  {
+    name: "whats-new",
+    label: "What's new",
+    icon: phBookOpen,
+    about: [
+      "release notes, changelog, latest releases, version",
+      "what changed in an update",
     ],
   },
   {

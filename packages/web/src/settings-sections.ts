@@ -503,8 +503,8 @@ export const settingsOf = (scope: SettingsScope): ReadonlyArray<Setting> => [
   entry(
     "about-notes",
     "about",
-    "Release notes",
-    "What changed in this version.",
+    "What's new",
+    "Release notes, the changelog of Kestrel's newest releases.",
   ),
 ];
 

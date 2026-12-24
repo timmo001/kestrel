@@ -57,7 +57,7 @@
       <a class="nav-link" href="activity" data-page="activity"
         ><span>Activity</span></a
       >
-      <a class="nav-link" href="settings" data-page="settings"
+      <a class="nav-link settings-link" href="settings" data-page="settings"
         ><span>Settings</span></a
       >
       <!-- Under Home Assistant, with its sidebar hidden, shows the sidebar
@@ -755,6 +755,16 @@
           <gw-stack class="activity-jobs">
             <gw-card heading="Jobs" loading lines="4"></gw-card>
           </gw-stack>
+        </section>
+
+        <!-- What's new: the newest releases' notes. The page builds its
+             parts below the heading -->
+        <section class="page" data-page="whats-new" hidden>
+          <gw-page-header
+            heading="What's new"
+            description="The newest Kestrel releases, and what changed in each."
+            level="2"
+          ></gw-page-header>
         </section>
 
         <!-- Settings: a list of sections beside the one picked, and a search of

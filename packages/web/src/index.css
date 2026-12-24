@@ -52,6 +52,7 @@ gw-app-bar::part(brand) {
 /* The pages in the app bar, or in its menu when they don't fit. The script
    reckons that width from this padding */
 .nav-link {
+  position: relative;
   display: inline-flex;
   gap: 6px;
   align-items: center;
@@ -153,6 +154,24 @@ gw-table gw-sheet {
 
 .page[data-page="pair"] gw-card {
   max-width: 32rem;
+}
+
+/* Release notes read in a column, not across the whole window */
+.page[data-page="whats-new"] > * {
+  max-width: 48rem;
+}
+
+.whats-new-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gw-space-1);
+}
+
+/* In the link's padding, so it takes no room from the bar */
+.nav-link .whats-new-dot {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 2px;
 }
 
 /* The players fill the window from where they start down to the page's
