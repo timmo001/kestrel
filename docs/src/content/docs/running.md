@@ -525,8 +525,9 @@ from older recordings.
 Turning it on downloads the text model, 221 MB, first. A search then starts a
 process of its own, which takes about 1.2 GB of memory and goes after a minute
 without a search, so it only starts with 1.5 GB free. The first search takes a
-few seconds. The detector also takes about 1 GB more for reading the pictures,
-once, shared with Parcels. What you type isn't logged or kept.
+few seconds. The detector also holds about 1 GB more to read the pictures, from
+the first find for as long as it runs. A camera with Parcels on already takes
+that memory, and the two share it. What you type isn't logged or kept.
 
 The closest matches are guesses. Colours at night, in infrared, and small or
 far things are the hardest.

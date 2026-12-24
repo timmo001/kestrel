@@ -374,7 +374,7 @@ export const settingsOf = (scope: SettingsScope): ReadonlyArray<Setting> => [
     "search",
     "detection",
     "Search by description",
-    "Find things on Events by describing them. Keeps a small picture of each person, vehicle, animal and parcel found for 30 days on the server, and uses about 1.2 GB of memory while searching. Turning it on first downloads a 221 MB model.",
+    "Find things on Events by describing them. Keeps a small picture of each person, vehicle, animal and parcel found for 30 days on the server, and uses about 1.2 GB of memory while searching. From the first find, the detector also holds about 1 GB more for as long as it runs, as a camera with Parcels on already does. Turning it on first downloads a 221 MB model.",
   ),
   ...scope.cameras.filter((camera) => camera.live).flatMap(detectionSettings),
 
