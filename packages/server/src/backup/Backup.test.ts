@@ -475,6 +475,24 @@ test("a backup's recordings folder that isn't on this machine is left to this se
  * `stopping`.
  */
 const cutUpload = (stopping: boolean) =>
+  stalledUpload((backups, upload) =>
+    Effect.gen(function* () {
+      if (stopping) yield* backups.stopping;
+
+      yield* Fiber.interrupt(upload);
+    }),
+  );
+
+/**
+ * Starts that upload in `Backups`, and once it has stopped arriving, does
+ * `then` with it.
+ */
+const stalledUpload = <E>(
+  then: (
+    backups: Backups["Service"],
+    upload: Fiber.Fiber<void, unknown>,
+  ) => Effect.Effect<void, E, Jobs>,
+) =>
   inFolders((folders) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -517,10 +535,7 @@ const cutUpload = (stopping: boolean) =>
           .pipe(Effect.forkChild);
 
         yield* Deferred.await(stalled);
-
-        if (stopping) yield* backups.stopping;
-
-        yield* Fiber.interrupt(upload);
+        yield* then(backups, upload);
 
         const jobs = yield* (yield* Jobs).list;
 
@@ -564,6 +579,36 @@ test("an upload cut off by the server stopping isn't reported, and is left for t
 
   expect(staged).toBe(true);
   expect(job?.lastError).toBeUndefined();
+});
+
+test("an upload that sends nothing for 2 minutes is stopped", async () => {
+  const { job, staged } = await runPromise(
+    stalledUpload((_backups, upload) =>
+      Effect.gen(function* () {
+        const jobs = yield* Jobs;
+
+        // Its first file is staged for real, so wait for that in real time
+        yield* TestClock.withLive(Effect.sleep("10 millis")).pipe(
+          Effect.andThen(jobs.list),
+          Effect.repeat({
+            until: (each) => each.some((job) => job.progress?.done === 1),
+          }),
+        );
+
+        yield* TestClock.adjust("119 seconds");
+        expect(upload.pollUnsafe()).toBeUndefined();
+
+        yield* TestClock.adjust("1 second");
+        yield* Fiber.await(upload);
+      }),
+    ).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  expect(staged).toBe(false);
+  expect(job?.state).toBe("failed");
+  expect(job?.detail).toBe(
+    "Nothing arrived for 2 minutes after 1 of 2 files, so nothing was changed",
+  );
 });
 
 test("a backup that fails part way changes nothing", async () => {

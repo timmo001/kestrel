@@ -55,6 +55,9 @@ const namePattern = /^kestrel-[\w-]+\.kestrel-backup$/;
 /** How long a download link works for. */
 const linkLife = 5 * 60 * 1000;
 
+/** How long an uploaded restore waits for more of the backup. */
+const uploadSilence = "2 minutes";
+
 /** How much of a recording is read at a time. */
 const chunkSize = 64 * 1024;
 
@@ -617,8 +620,8 @@ export class Backups extends Context.Service<
 
       /**
        * Stages a backup, then restarts the server to put it in place. An
-       * `uploaded` one can stop arriving, by its request being interrupted or
-       * by its stream failing.
+       * `uploaded` one can stop arriving, by its request being interrupted, by
+       * its stream failing or by nothing more coming for `uploadSilence`.
        */
       const stage = <E extends { readonly message: string }>(
         data: Stream.Stream<Uint8Array, E>,
@@ -628,9 +631,24 @@ export class Backups extends Context.Service<
         Effect.suspend(() => {
           let arrived: string | undefined;
           let cut = false;
+          let silent = false;
           let done = false;
 
-          const read = data.pipe(
+          // Times each wait for more of the upload, not the work done with it
+          const received = uploaded
+            ? Stream.timeoutOrElse(data, {
+                duration: uploadSilence,
+                orElse: () => {
+                  silent = true;
+
+                  return Stream.fail(
+                    new BackupError({ message: "The upload went silent" }),
+                  );
+                },
+              })
+            : data;
+
+          const read = received.pipe(
             Stream.tapError(() =>
               Effect.sync(() => {
                 cut = true;
@@ -675,16 +693,26 @@ export class Backups extends Context.Service<
 
                 const stopped = uploaded && (cut || Cause.hasInterrupts(cause));
 
+                const after =
+                  arrived === undefined ? "" : ` after ${arrived} files`;
+
                 yield* failed(
                   "restore",
-                  stopped
-                    ? `The upload stopped${arrived === undefined ? "" : ` after ${arrived} files`}, so nothing was changed`
-                    : Option.match(Cause.findErrorOption(cause), {
-                        onNone: () => "The restore stopped",
-                        onSome: (error) => error.message,
-                      }),
+                  silent
+                    ? `Nothing arrived for ${uploadSilence}${after}, so nothing was changed`
+                    : stopped
+                      ? `The upload stopped${after}, so nothing was changed`
+                      : Option.match(Cause.findErrorOption(cause), {
+                          onNone: () => "The restore stopped",
+                          onSome: (error) => error.message,
+                        }),
                 );
               }),
+            ),
+            // Answered as a dropped connection is, so the sender says it stopped
+            Effect.catchIf(
+              () => silent,
+              () => Effect.interrupt,
             ),
             Effect.provideContext(context),
           );

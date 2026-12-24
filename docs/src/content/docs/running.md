@@ -551,8 +551,10 @@ time, as the `backup` or `restore` job on the Activity page.
 
 An upload that's cut off changes nothing: the server removes what it had
 read, marks the `restore` job as failed, and the next upload starts from the
-beginning. So for a large backup over a slow or unreliable connection, copy
-the file into `backups` in the server's state folder with a tool that can
+beginning. One that sends nothing for 2 minutes counts as cut off; a slow one
+that keeps moving is never stopped. So for a large backup over a slow or
+unreliable connection, copy the file into `backups` in the server's state
+folder with a tool that can
 carry on where it stopped, then restore it by name. With `rsync`, run this
 again after a dropped connection until it finishes, where `server` is how you
 reach the server's machine over SSH and `<state>` is its state folder
