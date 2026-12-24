@@ -12,8 +12,11 @@
 package dev.timmo.kestrel
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -54,6 +57,18 @@ class MainActivity : ShellActivity() {
 
   /** Ends the watch for a widget starting to wait, while the app is on screen. */
   private var stopWatching: (() -> Unit)? = null
+
+  /**
+   * Whether the page showing is Kestrel's own client, which asks for the
+   * address as it starts: a sign-in page never does, even at Kestrel's address.
+   */
+  private var clientUp = false
+
+  /** The link last opened in the app since it came to the front. */
+  private var link: String? = null
+
+  /** Whether [showSignIn] may still load, since the app came to the front. */
+  private var maySignIn = false
 
   /** What the page shows full screen, such as a player, while it does. */
   private var fullScreen: Pair<View, WebChromeClient.CustomViewCallback>? = null
@@ -138,6 +153,11 @@ class MainActivity : ShellActivity() {
             return super.shouldOverrideUrlLoading(view, request)
           }
 
+          override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            super.onPageStarted(view, url, favicon)
+            clientUp = false
+          }
+
           override fun onPageFinished(view: WebView, url: String?) {
             super.onPageFinished(view, url)
 
@@ -166,6 +186,7 @@ class MainActivity : ShellActivity() {
     bridge.handle("phone") { _, reply -> reply.ok(JSONObject().put("name", Build.MODEL)) }
 
     bridge.handle("address") { _, reply ->
+      clientUp = true
       reply.ok(JSONObject().put("url", Address.get(this) ?: JSONObject.NULL))
     }
 
@@ -211,16 +232,45 @@ class MainActivity : ShellActivity() {
     }
   }
 
-  /** Signs the widgets in, when one is waiting and a page of Kestrel's is up. */
-  private fun pairWidgets() {
-    WidgetSignIn.appOpened(this, ::refreshWidgets)
+  /**
+   * Signs the widgets in, when one is waiting and a page of Kestrel's is up,
+   * and runs [signedOut] when the app itself isn't signed in.
+   */
+  private fun pairWidgets(signedOut: () -> Unit = {}) {
+    WidgetSignIn.appOpened(this, ::refreshWidgets, signedOut)
   }
 
   /** [pairWidgets], unless the page showing isn't at Kestrel's address. */
   private fun pairFromKestrel() {
     val address = Address.get(this) ?: return
 
-    if (webView.url?.let(Address::originOf) == Address.originOf(address)) pairWidgets()
+    if (webView.url?.let(Address::originOf) == Address.originOf(address)) {
+      pairWidgets { runOnUiThread(::showSignIn) }
+    }
+  }
+
+  /**
+   * Loads Kestrel again for whatever signs in before it to show its login,
+   * which a page already up never does. Once each time the app comes to the
+   * front, so it can't loop, and only over a page of Kestrel's own that isn't
+   * its Pair page, where someone may be typing a code.
+   */
+  private fun showSignIn() {
+    if (!maySignIn || !clientUp) return
+
+    val address = Address.get(this) ?: return
+    val page = webView.url?.let(Uri::parse) ?: return
+
+    if (Address.originOf(page.toString()) != Address.originOf(address) || page.lastPathSegment == "pair") return
+
+    maySignIn = false
+    webView.loadUrl(link ?: address)
+  }
+
+  /** A link, such as a widget's camera, which [showSignIn] loads instead. */
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    link = deepLinkUrl(intent) ?: link
   }
 
   /**
@@ -230,12 +280,15 @@ class MainActivity : ShellActivity() {
    */
   override fun onStart() {
     super.onStart()
+    maySignIn = true
     stopWatching = WidgetSignIn.whenWanted(this, ::pairFromKestrel)
   }
 
   override fun onStop() {
     stopWatching?.invoke()
     stopWatching = null
+    maySignIn = false
+    link = null
     super.onStop()
   }
 

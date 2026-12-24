@@ -158,9 +158,10 @@ object WidgetSignIn {
 
   /**
    * Pairs once a page of Kestrel's is up in the app, when something's waiting
-   * for it, then runs [paired].
+   * for it, then runs [paired], or [signedOut] when the app has no sign-in to
+   * pair with. Neither runs on the main thread.
    */
-  fun appOpened(context: Context, paired: (Context) -> Unit) {
+  fun appOpened(context: Context, paired: (Context) -> Unit, signedOut: () -> Unit = {}) {
     val app = context.applicationContext
 
     if (!prefs(app).getBoolean(WAITING, false)) return
@@ -168,7 +169,13 @@ object WidgetSignIn {
     background.execute {
       val address = Address.get(app) ?: return@execute
 
-      if (prefs(app).getBoolean(WAITING, false) && pair(app, address) is Pairing.Paired) paired(app)
+      if (!prefs(app).getBoolean(WAITING, false)) return@execute
+
+      when (pair(app, address)) {
+        is Pairing.Paired -> paired(app)
+        Pairing.SignedOut -> signedOut()
+        Pairing.Failed -> Unit
+      }
     }
   }
 
