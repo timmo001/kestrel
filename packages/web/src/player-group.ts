@@ -29,7 +29,7 @@ import {
   type View,
 } from "./recording-player.ts";
 import { element } from "./shared.ts";
-import { applyTiling, clearTiling, tilingFor } from "./tiling.ts";
+import { applyTiling, clearTiling, roomIn, tilingFor } from "./tiling.ts";
 
 /** A camera's tile, as the page sees it. */
 export interface GroupTile {
@@ -763,7 +763,7 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
     // shows again
     const tiled =
       smart && count > 1 && area !== null
-        ? tilingFor(count, area.clientWidth, area.clientHeight)
+        ? tilingFor(count, ...roomIn(area))
         : undefined;
 
     grid.toggleAttribute("data-alone", alone);

@@ -705,9 +705,11 @@ gw-setting-row:has(> .whats-new-dot)::part(control) {
   position: absolute;
   inset-inline: var(--gw-space-2);
   /* Just above the controls while they're over the picture, moving down
-     with them as they go */
-  inset-block-end: calc(
-    var(--gw-overlay-controls-height, 0px) + var(--gw-space-2)
+     with them as they go, though never past the top of its tile, where
+     they're taller than it */
+  inset-block-end: min(
+    calc(var(--gw-overlay-controls-height, 0px) + var(--gw-space-2)),
+    calc(100% - 2lh - 2 * var(--gw-space-0-5) - var(--gw-space-2))
   );
   display: -webkit-box;
   inline-size: fit-content;
@@ -892,12 +894,16 @@ gw-setting-row:has(> .whats-new-dot)::part(control) {
 
 /* What the camera sees now, such as motion or a person: chips at the bottom
    left, clear of the other view at the bottom right and the camera's own
-   clock at the top, just above the controls while they're over the picture */
+   clock at the top, just above the controls while they're over the picture,
+   though never past the top of its tile, where they're taller than it */
 .live-sights {
+  --live-sights-height: 2rem;
+
   position: absolute;
   inset-inline-start: var(--gw-space-2);
-  inset-block-end: calc(
-    var(--gw-overlay-controls-height, 0px) + var(--gw-space-2)
+  inset-block-end: min(
+    calc(var(--gw-overlay-controls-height, 0px) + var(--gw-space-2)),
+    calc(100% - var(--live-sights-height) - var(--gw-space-2))
   );
   z-index: 1;
   display: flex;
@@ -911,6 +917,11 @@ gw-setting-row:has(> .whats-new-dot)::part(control) {
 
 .live-sights:empty {
   display: none;
+}
+
+/* Room for a second row, which two or more can wrap onto */
+.live-sights:has(> :nth-child(2)) {
+  --live-sights-height: 4rem;
 }
 
 /* The tone's tint over a dark backing, like the camera's name, so a chip

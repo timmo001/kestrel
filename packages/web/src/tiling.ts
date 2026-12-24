@@ -161,6 +161,23 @@ export const tilingFor = (
 };
 
 /**
+ * The room for tiles in `area`: its size without its padding, which keeps
+ * clear of a phone's corners.
+ */
+export const roomIn = (area: HTMLElement) => {
+  const style = getComputedStyle(area);
+
+  return [
+    area.clientWidth -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight),
+    area.clientHeight -
+      parseFloat(style.paddingTop) -
+      parseFloat(style.paddingBottom),
+  ] as const;
+};
+
+/**
  * The least common multiple of the line counts: the grid's tracks along
  * them, so a tile in a line of `k` spans `tracks / k`.
  */

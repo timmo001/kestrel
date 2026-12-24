@@ -101,6 +101,7 @@ import {
 import {
   applyTiling,
   clearTiling,
+  roomIn,
   tilingFor,
   type TilingMode as Tiling,
 } from "./tiling.ts";
@@ -792,21 +793,11 @@ export const livePage = (): LivePage => {
     const area = target.parentElement;
 
     // Hidden, the space measures nothing, so the last tiling stays until
-    // it shows again. Its padding, clear of a phone's corners, isn't room
-    const style = area === null ? undefined : getComputedStyle(area);
-
+    // it shows again
     const tiled =
-      area === null || style === undefined
+      area === null
         ? undefined
-        : tilingFor(
-            Math.max(target.childElementCount, 1),
-            area.clientWidth -
-              parseFloat(style.paddingLeft) -
-              parseFloat(style.paddingRight),
-            area.clientHeight -
-              parseFloat(style.paddingTop) -
-              parseFloat(style.paddingBottom),
-          );
+        : tilingFor(Math.max(target.childElementCount, 1), ...roomIn(area));
 
     if (tiled !== undefined) applyTiling(target, tiled);
   };
