@@ -39,7 +39,10 @@ import dev.timmo.groundwork.widgets.R as WidgetsR
 /** A drawn camera for the picker, never a real one. */
 private const val SAMPLE = "sample/"
 
-/** In dp. A tile narrower than this has no room for more than the time in its badge. */
+/**
+ * In dp, at the normal text size. A tile narrower than this, scaled with the
+ * text, has no room for more than the time in its badge.
+ */
 private const val NARROW_TILE = 160f
 
 private fun widgets() = listOf(CameraWidget(), CamerasWidget())
@@ -90,6 +93,7 @@ class CamerasWidget : ShellWidgetProvider() {
       // A cell under 48dp either way is too small to press on its own, so then
       // every tile opens them all and the grid is one target
       val small = cell < 48 || (height - 2 * (rows.size - 1)) / rows.size.coerceAtLeast(1) < 48
+      val narrowest = NARROW_TILE * widget.context.resources.configuration.fontScale
       val together =
         if (widget.choice == WidgetChoice.All) "./" else "./?cameras=" + cameras.joinToString(",") { it.id }
 
@@ -104,7 +108,7 @@ class CamerasWidget : ShellWidgetProvider() {
               camera,
               picture(widget, camera, cameras.size, tile, height / rows.size),
               widget.open(if (small) together else "./?camera=${camera.id}"),
-              narrow = tile < NARROW_TILE,
+              narrow = tile < narrowest,
             )
           }
         },
