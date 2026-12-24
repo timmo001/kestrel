@@ -1,9 +1,15 @@
-A restore upload that goes silent now stops after 2 minutes, instead of blocking backups and restores until a restart.
+Kestrel now shows what changed in each release, with a dot on Settings after an update.
 
 ### Highlights
 
-- **Fixed:** Silent restore uploads no longer block backups
+- **New:** What's new page with the latest release notes
+- **New:** A dot on Settings after an update
 
-### Restore uploads that go silent
+### What's new
 
-A connection that stopped sending without closing, such as a sleeping computer, a frozen command or a stuck proxy, left the restore running. Every later backup and restore was refused with "A backup or restore is already running" until the server restarted. An upload that sends nothing for 2 minutes now stops as a dropped one does: what was read is removed, the `restore` job says nothing arrived and how far it had got, and a new restore can start straight away. A slow upload that keeps moving isn't stopped. See [Running it](https://kestrel.timmo.dev/running).
+Seeing what an update changed meant going to GitHub. There's now a What's new page, reached from Settings, About or by searching for it, showing the newest releases and which one you have. After an update, a dot shows on Settings until you open it. The server reads the notes from GitHub, so a device needs no internet access of its own for them. See [Running it](https://kestrel.timmo.dev/running#whats-new). ([timmo001/kestrel#29](https://github.com/timmo001/kestrel/issues/29))
+
+### Other changes
+
+- **Server**: `/api/releases` serves the newest releases, read from GitHub and kept for six hours. See [API](https://kestrel.timmo.dev/api#releases).
+- **Android app**: Groundwork's app shell updated to 0.107.0.
