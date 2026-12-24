@@ -1,11 +1,9 @@
-Recordings no longer has a caption over the picture.
+Recordings opens on today unless the address names a day.
 
 ### Highlights
 
-- **Removed:** The caption over the picture on Recordings
-- **Changed:** Clearer wording in the Quality menu
+- **Changed:** Recordings opens on today unless the address names a day, and moves to the new day when you come back after midnight
 
 ### Other changes
 
-- **Web app**: Recordings no longer has the caption over the picture, and D is only on Live now.
-- **Web app**: the Quality menu now describes its choices as Clear and Fluent.
+- **Web app**: the command bar's links to today's recordings leave the date out of the address, so they stay on today.
