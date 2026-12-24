@@ -473,7 +473,13 @@ const makeRouter = <const R extends AnyRoutes>(
   ) => {
     const next = new URL(url, location.href);
 
-    if (next.href === location.href) return;
+    // Nothing to go to, though the page may have moved off what its address
+    // says, as Recordings does from a day that has passed
+    if (next.href === location.href) {
+      window.dispatchEvent(new Event(askedAgainEvent));
+
+      return;
+    }
 
     if (next.pathname === location.pathname) go(next, navigation);
     else leaving(() => go(next, navigation));
@@ -594,6 +600,9 @@ const makeRouter = <const R extends AnyRoutes>(
 };
 
 const pageNames = new Set(Object.keys(routes));
+
+/** Sent when a link or `navigate` asks for the address already showing. */
+export const askedAgainEvent = "kestrel:asked-again";
 
 export const { href, navigate, currentLocation } = makeRouter(routes, {
   // The page's `<base>`: the root, or Home Assistant's ingress path

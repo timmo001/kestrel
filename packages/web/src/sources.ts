@@ -9,6 +9,7 @@ import type { TableRow } from "@timmo001/groundwork-ui";
 import { call } from "./api.ts";
 import { cameraLabel } from "./cameras.ts";
 import { dateTimeFormat, element, find, localDate } from "./shared.ts";
+import type { SourceClock } from "./source-clock.ts";
 
 /** A passive note about storage, such as a full disk, which shows in the Storage card. */
 export const isStorageNote = (item: Attention) =>
@@ -140,12 +141,12 @@ const sourceSection = (
 export interface SourcesPage {
   /**
    * Shows each source, fetching the details of those that have them, and
-   * returns the first source's clock, for the day to start Recordings on.
+   * returns each one's clock, for the day to start Recordings on.
    */
   readonly show: (
     sources: ReadonlyArray<SourceInfo>,
     attention: ReadonlyArray<Attention>,
-  ) => Promise<string | null>;
+  ) => Promise<ReadonlyArray<SourceClock>>;
 }
 
 /** The Sources page, wired to its list. */
@@ -170,7 +171,10 @@ export const sourcesPage = (): SourcesPage => {
         ),
       );
 
-      return details.find((each) => each?.clock != null)?.clock ?? null;
+      return sources.map((source, index) => ({
+        source: source.id,
+        clock: details[index]?.clock ?? null,
+      }));
     },
   };
 };

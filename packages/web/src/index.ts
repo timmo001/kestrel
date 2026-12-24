@@ -62,11 +62,18 @@ import { livePage } from "./live.ts";
 import { followAlertSounds } from "./alert-sounds.ts";
 import { pairPage } from "./pair.ts";
 import { recordingsPage } from "./recordings.ts";
-import { currentLocation, href, navigate, type Location } from "./router.ts";
+import {
+  askedAgainEvent,
+  currentLocation,
+  href,
+  navigate,
+  type Location,
+} from "./router.ts";
 import { barDragIgnore, find, isoDay } from "./shared.ts";
 import { settingsPage } from "./settings.ts";
 import { activityPage } from "./activity.ts";
 import { attentionAlert, isStorageNote, sourcesPage } from "./sources.ts";
+import { sourceTime } from "./source-clock.ts";
 import {
   pickerOptions,
   themeDocuments,
@@ -251,17 +258,13 @@ let cameras: ReadonlyArray<Camera> | undefined;
 
 // Recordings: its cameras, day and the time to play from live in the address
 const recordings = recordingsPage({
-  onPick: (search) => {
-    const next = href("recordings", { search });
+  onPick: (search) => navigate(href("recordings", { search })),
+});
 
-    // Today asked for while a day that has passed shows can leave the address
-    // as it is, so it's followed here
-    if (new URL(next, location.href).href === location.href) {
-      recordings.open(search);
-    } else {
-      navigate(next);
-    }
-  },
+// The address asked for again, as by Recordings in the bar or the command
+// bar's today: the day shown may have passed while it stayed the same
+window.addEventListener(askedAgainEvent, () => {
+  if (currentPage === "recordings") recordings.again();
 });
 
 // Events: a clip plays on the Recordings page, on its own day and camera,
@@ -398,8 +401,10 @@ onUnpaired(() => {
   }
 });
 
-/** Today on the first source's clock where there's one, or the browser's. */
+/** Today by the sources' clocks, or the browser's where none has given one. */
 let today = "";
+
+const timeNow = sourceTime();
 
 /** Shows what needs you and each source, and keeps today from its clock. */
 const showSources = async (list: ReadonlyArray<SourceInfo>) => {
@@ -407,9 +412,9 @@ const showSources = async (list: ReadonlyArray<SourceInfo>) => {
 
   showAttention(attention);
 
-  const clock = await sources.show(list, attention);
+  const clocks = await sources.show(list, attention);
 
-  today = clock?.slice(0, 10) ?? isoDay(new Date());
+  today = isoDay(timeNow(clocks, new Date()));
 
   recordings.today(today);
   commands.update({ sources: list, today });

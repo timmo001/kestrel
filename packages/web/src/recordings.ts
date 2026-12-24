@@ -256,6 +256,8 @@ export interface RecordingsPage {
   readonly start: (today: string, cameras: ReadonlyArray<Camera>) => void;
   /** Shows what the address asks for: cameras, a day and a time to play. */
   readonly open: (search: RecordingsSearch) => void;
+  /** Follows the address again, asked for while it shows. */
+  readonly again: () => void;
   /**
    * Today, each time it's read, and whether the page has just been come back
    * to, from another page or the background.
@@ -1835,16 +1837,19 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
       return;
     }
 
-    // The address's camera, or the kept one, or the first with recordings
-    const lead = [search.camera, saved.camera].find(known) ?? cameras[0]?.id;
+    // The cameras last shown, or before any have been, the kept ones
+    const last = day === "" ? saved : { camera, cameras: ticked };
+
+    // The address's camera, or the last one, or the first with recordings
+    const lead = [search.camera, last.camera].find(known) ?? cameras[0]?.id;
 
     if (lead === undefined) return;
 
-    // The address's cameras, or the kept ones when it names none, or the
+    // The address's cameras, or the last ones when it names none, or the
     // picked one alone; always with the picked one, and only cameras there are
     const asked =
       search.cameras ??
-      (search.camera === undefined ? saved.cameras : undefined) ??
+      (search.camera === undefined ? last.cameras : undefined) ??
       [];
 
     const set = inOrder(
@@ -1910,7 +1915,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
       document.hidden ||
       asked?.date !== undefined ||
       day === "" ||
-      day === lastDay ||
+      day >= lastDay ||
       player?.paused() === false ||
       (!back && player?.clip() !== undefined)
     ) {
@@ -2144,6 +2149,17 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
       if (cameras.length === 0) waiting = search;
       else void follow(search);
+    },
+    again: () => {
+      if (asked === undefined || cameras.length === 0) return;
+
+      // As moving on does, so the day left doesn't stay on the screen
+      if (asked.date === undefined && day !== lastDay) {
+        player?.stop();
+        hideNote();
+      }
+
+      void follow(asked);
     },
     today: (today, back = false) => {
       lastDay = today;
