@@ -549,6 +549,31 @@ in the recordings folder the backup's settings name, or this server's own
 where that folder isn't on this machine. One backup or restore runs at a
 time, as the `backup` or `restore` job on the Activity page.
 
+An upload that's cut off changes nothing: the server removes what it had
+read, marks the `restore` job as failed, and the next upload starts from the
+beginning. So for a large backup over a slow or unreliable connection, copy
+the file into `backups` in the server's state folder with a tool that can
+carry on where it stopped, then restore it by name. With `rsync`, run this
+again after a dropped connection until it finishes, where `server` is how you
+reach the server's machine over SSH and `<state>` is its state folder
+(`KESTREL_STATE` in [Settings](#settings)):
+
+```sh
+rsync --partial-dir=.rsync-partial --progress \
+  kestrel-2026-11-13.kestrel-backup server:<state>/backups/
+```
+
+The name has to start `kestrel-`, go on with only letters, digits, `-` and
+`_`, and end `.kestrel-backup`, and the server's user has to be able to read
+the file, so copy it as that user where you can. What's still on its way
+isn't listed as a backup. Then restore it in Settings, Backups, or with
+`kestrel backups restore` and its name, run from a folder without a copy of
+it, which would be uploaded instead. The server needs room for the file and
+the files unpacked from it at once; delete it once it's restored.
+
+When you move to another machine, stop the old server before you restore.
+Both would announce the same id, so Home Assistant could switch between them.
+
 On Home Assistant, a Home Assistant backup of the app takes its settings
 and paired devices, but its recordings are in the media folder, which a
 Home Assistant backup only takes when it includes Media. A Kestrel backup
