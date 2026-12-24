@@ -1303,13 +1303,25 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     if (Math.hypot(x, y) > 4) press.moved = true;
   });
 
+  // Where Groundwork puts the timeline over the picture, a finger or a pen only
+  // shows and hides the controls
+  const forControls = (event: PointerEvent) =>
+    event.pointerType !== "mouse" &&
+    event.pointerType !== "" &&
+    Boolean(view?.querySelector("[data-overlay-along]"));
+
   screen?.addEventListener("pointerup", (event) => {
     const second = event.timeStamp - lastPress < doublePress;
 
     lastPress = event.timeStamp;
 
+    // Groundwork marks the taps it took, and a hold isn't to play, pause or
+    // pick either
+    const taken = event.defaultPrevented || forControls(event);
+
     // A press on another camera's tile picks that camera instead, as on Live
     const other =
+      !taken &&
       press !== undefined &&
       !press.moved &&
       !alone &&
@@ -1318,7 +1330,9 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
         ? press.tile
         : undefined;
 
-    if (!second) {
+    // A tap leaves nothing for the double tap after it to put back
+    if (taken) pressToggled = false;
+    else if (!second) {
       pressToggled = press !== undefined && !press.moved && other === undefined;
 
       if (pressToggled) togglePlay();
@@ -1327,6 +1341,15 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
     press = undefined;
   });
+
+  // A held finger's click would still reach its tile, which picks its camera
+  screen?.addEventListener(
+    "click",
+    (event) => {
+      if (forControls(event)) event.stopPropagation();
+    },
+    true,
+  );
 
   screen?.addEventListener("pointercancel", () => {
     press = undefined;
@@ -2096,6 +2119,19 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     onSwipe(
       stage,
       (swipe) => {
+        // The help lives in the bar, which Groundwork makes inert while it's
+        // hidden under its `touch` option, so nothing in the help could be
+        // pressed. A key brings the bar back first
+        if (
+          swipe.fingers === 3 &&
+          swipe.direction === "up" &&
+          view?.querySelector("[data-overlay-along]")
+        ) {
+          stage.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Shift", bubbles: true }),
+          );
+        }
+
         if (helpWired.swipe(swipe)) return;
 
         const ways: Record<SwipeDirection, -1 | 0 | 1> = {

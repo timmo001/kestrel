@@ -32,6 +32,7 @@ import {
   fillWindow,
   on,
   overlayControls,
+  type OverlayControlsOptions,
   withViewTransition,
 } from "@timmo001/groundwork-ui";
 import { Equal, Schema } from "effect";
@@ -231,7 +232,11 @@ for (const bar of document.querySelectorAll("gw-control-bar")) {
 
   bar.moreIcon = phDotsThreeVertical;
 
-  overlayControls(bar, {
+  // Recordings' own: in full screen on a touch screen only the cameras show,
+  // and a tap shows or hides the bar with the timeline
+  const timeline = player.querySelector(".timeline");
+
+  const controls: OverlayControlsOptions = {
     fullscreen: player,
     stays: () =>
       (
@@ -242,7 +247,14 @@ for (const bar of document.querySelectorAll("gw-control-bar")) {
     pressable: ".live-tile, .player-tile, .player-video",
     // A pull down on the bar itself moves it
     ignore: barDragIgnore,
-  });
+  };
+
+  overlayControls(
+    bar,
+    timeline instanceof HTMLElement
+      ? { ...controls, touch: { along: timeline } }
+      : controls,
+  );
 }
 
 // Both players fill the window under whatever shows above them

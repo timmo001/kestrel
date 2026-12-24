@@ -2311,8 +2311,10 @@ gw-resize-handle {
 }
 
 /* Full screen: the card takes the screen edge to edge, the picture with the
-   controls and the day's timeline under it */
+   controls and the day's timeline under it, or on a touch screen over it, as
+   Groundwork places them against the card */
 .playback-view:fullscreen {
+  position: relative;
   height: 100dvh;
   min-height: 0;
   border: 0;
@@ -2325,7 +2327,7 @@ gw-resize-handle {
 
 /* The timeline under it reaches the screen's edges too, so it keeps out of
    the rounded corners as the bar over the picture does */
-.playback-view:fullscreen > :not(.player-stage) {
+.playback-view:fullscreen > :not(.player-stage, [data-over]) {
   padding-inline: var(--gw-safe-inline);
   padding-block-end: var(--gw-safe-bottom);
 }
@@ -2342,7 +2344,18 @@ gw-resize-handle {
   /* The day inside is far wider than the view, and mustn't widen it */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gw-space-1);
+}
+
+/* Over the picture, its padding and place are Groundwork's */
+.timeline:not([data-over]) {
   padding: var(--gw-space-2) var(--gw-space-3) var(--gw-space-3);
+}
+
+/* With the timeline over the picture too, what else goes full screen with the
+   card, such as a camera's closed panels, takes none of the picture's room */
+.playback-view:has(> .timeline[data-over])
+  > :not(.player-stage, .player-problem, .timeline) {
+  position: absolute;
 }
 
 /* A track per channel when several play, each at least 1.25rem tall, with
