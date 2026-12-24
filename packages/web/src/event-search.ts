@@ -14,7 +14,7 @@ import {
 } from "@timmo001/kestrel-server/api";
 import { Data, Effect, Schema } from "effect";
 import { call, serverUrl } from "./api.ts";
-import { cameraLabel } from "./cameras.ts";
+import { cameraLabel, offersRecordings } from "./cameras.ts";
 import { phPlay } from "./icons.ts";
 import { dateTimeFormat, element, eventTones, localTime } from "./shared.ts";
 
@@ -158,8 +158,9 @@ export const eventSearch = (options: EventSearchOptions): EventSearch => {
     const image = element("img");
     const row = element("gw-row");
     const kind = element("gw-chip", found.kind);
-    const playButton = element("gw-button", "Play");
 
+    // Under the results' own heading
+    made.setAttribute("level", "4");
     made.setAttribute("heading", cameraLabel(found.camera));
     made.setAttribute(
       "description",
@@ -175,6 +176,7 @@ export const eventSearch = (options: EventSearchOptions): EventSearch => {
         shown.map((each) => ({ src: picture(each.id), name: describe(each) })),
         index,
       );
+      offerViewerPlay();
     });
     image.src = picture(found.id);
     image.alt = "";
@@ -183,15 +185,37 @@ export const eventSearch = (options: EventSearchOptions): EventSearch => {
     kind.setAttribute("tone", eventTones[found.kind]);
     row.append(kind);
 
-    playButton.setAttribute("size", "small");
-    playButton.setAttribute("appearance", "plain");
-    playButton.setAttribute("icon", phPlay);
-    playButton.setAttribute("aria-label", `Play ${describe(found)}`);
-    playButton.addEventListener("click", () => play(found));
-    row.append(playButton);
+    if (offersRecordings(found.camera)) {
+      const playButton = element("gw-button", "Play");
+
+      playButton.setAttribute("size", "small");
+      playButton.setAttribute("appearance", "plain");
+      playButton.setAttribute("icon", phPlay);
+      playButton.setAttribute("label", `Play ${describe(found)}`);
+      playButton.addEventListener("click", () => play(found));
+      row.append(playButton);
+    }
+
     made.append(open, row);
 
     return made;
+  };
+
+  /** Offers Play on the large picture only where the one showing can play. */
+  const offerViewerPlay = () => {
+    const found = shown[viewer.index];
+    const hidden = found === undefined || !offersRecordings(found.camera);
+
+    // Hand the focus to the picture, as the viewer does with its own buttons
+    if (hidden && viewerPlay.matches(":focus-within")) {
+      const surface = viewer.shadowRoot?.querySelector('[part="surface"]');
+
+      if (surface instanceof HTMLElement) {
+        surface.focus({ preventScroll: true });
+      }
+    }
+
+    viewerPlay.hidden = hidden;
   };
 
   const searching = () => {
@@ -273,6 +297,7 @@ export const eventSearch = (options: EventSearchOptions): EventSearch => {
     status.replaceChildren();
     status.removeAttribute("data-heard");
     root.hidden = form.hidden && asked === undefined;
+    offerViewerPlay();
 
     if (current === undefined) return;
 
@@ -344,6 +369,8 @@ export const eventSearch = (options: EventSearchOptions): EventSearch => {
     options.onSearch(undefined);
     input.focus();
   });
+
+  viewer.addEventListener("gw-image-change", offerViewerPlay);
 
   viewerPlay.addEventListener("click", () => {
     const found = shown[viewer.index];

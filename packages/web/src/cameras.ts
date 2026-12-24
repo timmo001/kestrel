@@ -54,6 +54,10 @@ export const loadCameras = async () => {
 export const recordedCameras = (cameras: ReadonlyArray<Camera>) =>
   cameras.filter((camera) => camera.recordings && camera.enabled);
 
+/** Whether the pages offer a camera's recordings, by its id. */
+export const offersRecordings = (id: CameraId) =>
+  recordedCameras(known).some((camera) => camera.id === id);
+
 /**
  * A camera's own short name: its source's name for it, such as "Garden",
  * with a recorder's generic "Channel 3" shortened to "Ch 3".
