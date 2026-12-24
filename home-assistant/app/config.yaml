@@ -32,6 +32,8 @@ timeout: 30
 # hold every recording, so Home Assistant's backups of the app leave them out
 backup_exclude:
   - state/backups/*
+  # The pictures kept for search, which age out in 30 days anyway
+  - state/search/*
 # Recordings go in Home Assistant's media folder, so they show in its media
 # browser and stay out of the app's backups
 map:

@@ -12,17 +12,26 @@ import type { Box } from "./Protocol.ts";
 import type { TrackChange } from "./Tracker.ts";
 
 /** A parcel left: by the track and in the zone it was carried surest. */
-export interface Delivered {
+export interface Delivered<Kept = unknown> {
   readonly id: number;
   readonly zone: string | null;
   readonly score: number;
+  /** What the surest look gave to keep, if it gave any. */
+  readonly kept: Kept | undefined;
 }
 
-/** How sure the look is a person in this picture carries something, or none when it can't say. */
-export type Look = (box: Box) => Promise<number | undefined>;
+/**
+ * How sure the look is a person in this picture carries something, or none
+ * when it can't say. It may hand over something to keep, which the visit
+ * holds on to only while it's the surest look.
+ */
+export type Look<Kept = unknown> = (
+  box: Box,
+  keep: (kept: Kept) => void,
+) => Promise<number | undefined>;
 
 /** Follows one camera's visits, over its tracks and zones. */
-export const visitWatcher = (camera: {
+export const visitWatcher = <Kept = unknown>(camera: {
   readonly tracks: { readonly started: () => ReadonlyArray<TrackChange> };
   readonly zones: { readonly current: (id: number) => string | null };
   /** Whether the camera has stopped being watched. */
@@ -46,13 +55,15 @@ export const visitWatcher = (camera: {
     readonly ids: Array<number>;
     close: number;
     walkedAway: boolean;
+    /** What the surest look so far gave to keep. */
+    kept: Kept | undefined;
   } | null = null;
 
   /**
    * The end of a visit: a parcel, if someone carried something up, left
    * without it and walked away, as anyone of the visit still in sight is.
    */
-  const end = (): Delivered | undefined => {
+  const end = (): Delivered<Kept> | undefined => {
     const ending = visit;
 
     visit = null;
@@ -74,6 +85,7 @@ export const visitWatcher = (camera: {
       id: ending.ids[surest] ?? 0,
       zone: ending.zones[surest] ?? null,
       score,
+      kept: ending.kept,
     };
   };
 
@@ -90,7 +102,10 @@ export const visitWatcher = (camera: {
       people.delete(change.id);
     },
     /** The looks at everyone close at `now`, and the parcel if the visit ended. */
-    look: async (now: number, look: Look): Promise<Delivered | undefined> => {
+    look: async (
+      now: number,
+      look: Look<Kept>,
+    ): Promise<Delivered<Kept> | undefined> => {
       let close = false;
 
       // The camera may stop looking while a look waits on its answer,
@@ -121,7 +136,11 @@ export const visitWatcher = (camera: {
           continue;
         }
 
-        const score = await look(track.box);
+        let kept: Kept | undefined;
+
+        const score = await look(track.box, (each) => {
+          kept = each;
+        });
 
         if (score === undefined || camera.stopped() || !going(track.id)) {
           continue;
@@ -133,7 +152,11 @@ export const visitWatcher = (camera: {
           ids: [],
           close: now,
           walkedAway: false,
+          kept: undefined,
         };
+
+        // The first of the surest, as the parcel's id and zone are taken
+        if (score > Math.max(...visit.scores)) visit.kept = kept;
 
         visit.scores.push(score);
         visit.zones.push(camera.zones.current(track.id));

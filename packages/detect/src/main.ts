@@ -9,9 +9,11 @@
  * a JSON line each on stdout (see `Protocol.ts`). On a camera that looks
  * for parcels, SigLIP takes a second look at each person who comes close,
  * on the CPU, and someone who carried something up and left without it is
- * reported as a parcel as they go (see `Parcels.ts`). A stream that ends,
- * sends no first picture within 60 seconds, or then none for 20, is reported
- * and opened again, waiting longer each time.
+ * reported as a parcel as they go (see `Parcels.ts`). While search is on, the
+ * best picture of each find is sent with SigLIP's embedding of it as it ends
+ * (see `BestFrame.ts`), and SigLIP embeds any picture the server sends. A
+ * stream that ends, sends no first picture within 60 seconds, or then none
+ * for 20, is reported and opened again, waiting longer each time.
  *
  *     node main.ts --runtime <OpenVINO's folder> --model yolox_tiny.onnx \
  *       --ffmpeg ffmpeg [--device GPU] [--parcels vision_model_fp16.onnx]
@@ -29,6 +31,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import type { NodeAddon } from "openvino-node";
 import { insideAny } from "./Areas.ts";
+import { bestFrames } from "./BestFrame.ts";
 import { pictureReader, type Picture } from "./Frames.ts";
 import { motionWatcher } from "./Motion.ts";
 import * as Parcels from "./Parcels.ts";
@@ -121,18 +124,19 @@ send({ type: "ready", device });
 const parcelDims = [1, 3, Parcels.size, Parcels.size];
 
 /**
- * SigLIP's image half, compiled the first time a camera looks for parcels,
- * so it takes no memory until then. On the CPU: Intel's integrated graphics
- * can't compile it in fp16, and in fp32 took three times as long as the CPU.
+ * SigLIP's image half, compiled the first time a camera looks for parcels or
+ * search needs it, so it takes no memory until then. On the CPU: Intel's
+ * integrated graphics can't compile it in fp16, and in fp32 took three times
+ * as long as the CPU.
  */
-let parcelLook: Promise<ReturnType<typeof compiled.createInferRequest>> | null =
+let siglip: Promise<ReturnType<typeof compiled.createInferRequest>> | null =
   null;
 
 /** Whether the parcel look failed, so it isn't tried again on every picture. */
 let parcelsBroken = false;
 
-const parcelRequest = (file: string) =>
-  (parcelLook ??= core.readModel(file).then(async (vision) => {
+const visionRequest = (file: string) =>
+  (siglip ??= core.readModel(file).then(async (vision) => {
     if (vision.isDynamic()) vision.reshape(`[${parcelDims.join(",")}]`);
 
     const each = await core.compileModel(vision, "CPU", {
@@ -141,6 +145,181 @@ const parcelRequest = (file: string) =>
 
     return each.createInferRequest();
   }));
+
+/** SigLIP's last look, as its one request can't take two at once. */
+let looked: Promise<unknown> = Promise.resolve();
+
+/** SigLIP's embedding of a box of a picture, or none when it gives none. */
+const embeddingOf = (file: string, picture: Picture, box: Box) => {
+  const embedding = looked.then(async () => {
+    const vision = await visionRequest(file);
+
+    const result = await vision.inferAsync([
+      new ov.Tensor(ov.element.f32, parcelDims, Parcels.toTensor(picture, box)),
+    ]);
+
+    // Its pooled embedding, the one output of one row, whatever it's named
+    const output = Object.values(result)
+      .find((each) => each.getShape().length === 2)
+      ?.getData();
+
+    return output instanceof Float32Array ? output.slice() : undefined;
+  });
+
+  looked = embedding.catch(() => {});
+
+  return embedding;
+};
+
+const base64Of = (floats: Float32Array) =>
+  Buffer.from(floats.buffer, floats.byteOffset, floats.byteLength).toString(
+    "base64",
+  );
+
+/** Runs ffmpeg once over `input`, to make a JPEG or to read one. */
+const convert = (args: ReadonlyArray<string>, input: Uint8Array) =>
+  new Promise<Buffer>((done, reject) => {
+    const ffmpeg = spawn(options.ffmpeg, ["-loglevel", "error", ...args], {
+      timeout: 10_000,
+      killSignal: "SIGKILL",
+    });
+
+    const output: Array<Buffer> = [];
+    let said = "";
+
+    ffmpeg.stdout.on("data", (chunk: Buffer) => output.push(chunk));
+    ffmpeg.stderr.on("data", (chunk: Buffer) => {
+      said = chunk.toString().trim().split("\n").at(-1) ?? said;
+    });
+    // It ending before it has read everything is told by how it closes
+    ffmpeg.stdin.on("error", () => {});
+    ffmpeg.on("error", reject);
+    ffmpeg.on("close", (code) => {
+      if (code === 0) done(Buffer.concat(output));
+      else reject(new Error(said || `ffmpeg exited with ${code}`));
+    });
+    ffmpeg.stdin.end(input);
+  });
+
+/** A picture as a JPEG at about quality 85. */
+const jpegOf = ({ width, height, rgb }: Picture) =>
+  convert(
+    [
+      "-f",
+      "rawvideo",
+      "-pix_fmt",
+      "rgb24",
+      "-s",
+      `${width}x${height}`,
+      "-i",
+      "pipe:0",
+      "-frames:v",
+      "1",
+      "-pix_fmt",
+      "yuvj420p",
+      "-q:v",
+      "4",
+      "-f",
+      "mjpeg",
+      "pipe:1",
+    ],
+    rgb,
+  );
+
+/** A JPEG's picture, scaled to fit what the camera's own pictures are. */
+const pictureOf = async (jpeg: Uint8Array) =>
+  pictureReader()(
+    await convert(
+      [
+        "-f",
+        "image2pipe",
+        "-i",
+        "pipe:0",
+        "-frames:v",
+        "1",
+        "-vf",
+        `scale=${Yolox.size}:${Yolox.size}:force_original_aspect_ratio=decrease`,
+        "-c:v",
+        "ppm",
+        "-f",
+        "image2pipe",
+        "pipe:1",
+      ],
+      jpeg,
+    ),
+  )[0];
+
+/** Answers the server's ask for a whole picture's embedding. */
+const embed = async (id: number, image: string) => {
+  try {
+    const picture = await pictureOf(Buffer.from(image, "base64"));
+
+    const embedding =
+      picture === undefined || options.parcels === undefined
+        ? undefined
+        : await embeddingOf(options.parcels, picture, [0, 0, 1, 1]);
+
+    send({
+      type: "embedded",
+      id,
+      embedding: embedding === undefined ? null : base64Of(embedding),
+      message: embedding === undefined ? "There's nothing to embed it" : null,
+    });
+  } catch (error) {
+    send({ type: "embedded", id, embedding: null, message: String(error) });
+  }
+};
+
+/** Whether finds are kept for search, as the server last said. */
+let search = false;
+
+/** A look at a find, as search keeps it. */
+interface Kept {
+  readonly picture: Picture;
+  readonly box: Box;
+  readonly score: number;
+  readonly zone: string | null;
+  /** When the picture was taken, in ms. */
+  readonly at: number;
+  /** Its box's embedding, where the parcel look has made it already. */
+  readonly embedding?: Float32Array;
+}
+
+/** Sends a find for search to keep, with its picture and embedding. */
+const keep = async (
+  camera: string,
+  id: number,
+  label: Label | "parcel",
+  { picture, box, score, zone, at, embedding }: Kept,
+) => {
+  try {
+    if (!search || options.parcels === undefined) return;
+
+    const made =
+      embedding ?? (await embeddingOf(options.parcels, picture, box));
+
+    if (made === undefined) return;
+
+    send({
+      type: "kept",
+      camera,
+      id,
+      label,
+      zone,
+      box,
+      score: Math.round(score * 100) / 100,
+      at: new Date(at).toISOString(),
+      image: (await jpegOf(picture)).toString("base64"),
+      embedding: base64Of(made),
+    });
+  } catch (error) {
+    send({
+      type: "problem",
+      camera,
+      message: `Couldn't keep a find for search: ${String(error)}`,
+    });
+  }
+};
 
 let lastId = 0;
 const nextId = () => ++lastId;
@@ -152,7 +331,9 @@ interface Watching {
   readonly motion: (picture: Picture) => boolean;
   readonly tracks: ReturnType<typeof tracker>;
   readonly zones: ReturnType<typeof zoneFollower>;
-  readonly visits: ReturnType<typeof visitWatcher>;
+  readonly visits: ReturnType<typeof visitWatcher<Kept>>;
+  /** The best look at each find so far, while search is on. */
+  readonly best: ReturnType<typeof bestFrames<Kept>>;
   ffmpeg: ChildProcess | null;
   stopped: boolean;
   wait: number;
@@ -160,6 +341,8 @@ interface Watching {
   silence: NodeJS.Timeout | null;
   lookUntil: number;
   latest: Picture | null;
+  /** When `latest` was taken, in ms. */
+  latestAt: number;
 }
 
 const watching = new Map<string, Watching>();
@@ -200,15 +383,25 @@ const report = (camera: Watching, change: TrackChange) => {
     return;
   }
 
+  const best = camera.best.take(change.id);
+  const lastZone = camera.zones.current(change.id);
+
   for (const zone of camera.zones.end(change.id)) {
     sendFound(camera, change, zone);
   }
 
   camera.visits.ended(change);
+
+  if (best !== undefined) {
+    void keep(camera.config.camera, change.id, change.label, {
+      ...best,
+      zone: best.zone ?? lastZone,
+    });
+  }
 };
 
 /** A parcel left as a visit ends, if one was. */
-const sendParcel = (camera: Watching, parcel: Delivered | undefined) => {
+const sendParcel = (camera: Watching, parcel: Delivered<Kept> | undefined) => {
   if (parcel === undefined) return;
 
   send({
@@ -218,26 +411,30 @@ const sendParcel = (camera: Watching, parcel: Delivered | undefined) => {
     zone: parcel.zone,
     score: Math.round(parcel.score * 100) / 100,
   });
+
+  if (parcel.kept !== undefined) {
+    void keep(camera.config.camera, parcel.id, "parcel", {
+      ...parcel.kept,
+      zone: parcel.zone,
+      score: parcel.score,
+    });
+  }
 };
 
 /** SigLIP's look at a person in a picture: how sure it is they carry something. */
 const parcelLookAt =
-  (picture: Picture, file: string): Look =>
-  async (box) => {
-    const vision = await parcelRequest(file);
+  (picture: Picture, at: number, file: string): Look<Kept> =>
+  async (box, hold) => {
+    const embedding = await embeddingOf(file, picture, box);
 
-    const result = await vision.inferAsync([
-      new ov.Tensor(ov.element.f32, parcelDims, Parcels.toTensor(picture, box)),
-    ]);
+    if (embedding === undefined) return undefined;
 
-    // Its pooled embedding, the one output of one row, whatever it's named
-    const embedding = Object.values(result)
-      .find((output) => output.getShape().length === 2)
-      ?.getData();
+    const score = Parcels.parcelScore(embedding);
 
-    return embedding instanceof Float32Array
-      ? Parcels.parcelScore(embedding)
-      : undefined;
+    // The zone and score are the parcel's own, filled in if it's one
+    if (search) hold({ picture, box, at, embedding, score, zone: null });
+
+    return score;
   };
 
 let busy = false;
@@ -258,6 +455,7 @@ const infer = async () => {
       if (camera === undefined) break;
 
       const picture = camera.latest;
+      const at = camera.latestAt;
 
       camera.latest = null;
 
@@ -297,6 +495,19 @@ const infer = async () => {
         const zone = camera.zones.move(track.id, feetOf(track.box));
 
         if (zone !== undefined) sendFound(camera, track, zone);
+
+        // Only where this picture is what has it there, not one it's missed in
+        const now = found.find((each) => each.box === track.box);
+
+        if (search && now !== undefined && camera.labels.has(track.label)) {
+          camera.best.see(track.id, {
+            picture,
+            box: now.box,
+            score: now.score,
+            zone: camera.zones.current(track.id),
+            at,
+          });
+        }
       }
 
       // Its failing, such as a model that won't load, stops only the parcel look
@@ -306,7 +517,7 @@ const infer = async () => {
             camera,
             await camera.visits.look(
               Date.now(),
-              parcelLookAt(picture, options.parcels),
+              parcelLookAt(picture, at, options.parcels),
             ),
           );
         } catch (error) {
@@ -334,6 +545,7 @@ const take = (camera: Watching, picture: Picture) => {
 
   if (Date.now() < camera.lookUntil) {
     camera.latest = picture;
+    camera.latestAt = Date.now();
     void infer().catch(fail);
 
     return;
@@ -500,11 +712,12 @@ const watch = (cameras: ReadonlyArray<WatchedCamera>) => {
       motion: motionWatcher(config.masks),
       tracks,
       zones,
-      visits: visitWatcher({
+      visits: visitWatcher<Kept>({
         tracks,
         zones,
         stopped: () => camera.stopped,
       }),
+      best: bestFrames<Kept>(),
       ffmpeg: null,
       stopped: false,
       wait: firstWait,
@@ -512,6 +725,7 @@ const watch = (cameras: ReadonlyArray<WatchedCamera>) => {
       silence: null,
       lookUntil: 0,
       latest: null,
+      latestAt: 0,
     };
 
     watching.set(id, camera);
@@ -543,7 +757,15 @@ createInterface({ input: process.stdin })
     const message: Incoming = JSON.parse(line);
 
     if (message.type === "watch") {
+      search = message.search;
+
+      if (!search) {
+        for (const camera of watching.values()) camera.best.clear();
+      }
+
       watch(message.cameras);
+    } else if (message.type === "embed") {
+      void embed(message.id, message.image);
     } else {
       const camera = watching.get(message.camera);
 

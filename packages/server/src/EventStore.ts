@@ -52,7 +52,7 @@ const decodeEvent = Schema.decodeUnknownOption(
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
 /** This machine's calendar day at a moment. */
-const localDate = (at: Date): LocalDate =>
+export const localDate = (at: Date): LocalDate =>
   `${at.getFullYear()}-${twoDigits(at.getMonth() + 1)}-${twoDigits(at.getDate())}`;
 
 /** The day an event is filed under. */

@@ -40,6 +40,8 @@ export interface WatchedCamera {
 export interface WatchMessage {
   readonly type: "watch";
   readonly cameras: ReadonlyArray<WatchedCamera>;
+  /** Whether to keep a picture and an embedding of each find, for search. */
+  readonly search: boolean;
 }
 
 /** From the server: a camera's own source saw motion, so look for a while. */
@@ -48,7 +50,15 @@ export interface MotionMessage {
   readonly camera: string;
 }
 
-export type Incoming = WatchMessage | MotionMessage;
+/** From the server: a picture to embed whole, such as of a camera's own find. */
+export interface EmbedMessage {
+  readonly type: "embed";
+  readonly id: number;
+  /** A JPEG, as base64. */
+  readonly image: string;
+}
+
+export type Incoming = WatchMessage | MotionMessage | EmbedMessage;
 
 /** To the server: the model's loaded, on this device. */
 export interface ReadyMessage {
@@ -87,6 +97,35 @@ export interface ParcelMessage {
   readonly score: number;
 }
 
+/**
+ * To the server, while search is on: the best look at a find, once, as its
+ * track ends, or for a parcel its surest look as it's reported.
+ */
+export interface KeptMessage {
+  readonly type: "kept";
+  readonly camera: string;
+  /** The track's id. */
+  readonly id: number;
+  readonly label: Label | "parcel";
+  readonly zone: string | null;
+  readonly box: Box;
+  readonly score: number;
+  /** When the picture was taken, as an ISO time. */
+  readonly at: string;
+  /** The whole picture as a JPEG, as base64. */
+  readonly image: string;
+  /** SigLIP's embedding of the box, its 32-bit floats as base64. */
+  readonly embedding: string;
+}
+
+/** To the server: the embedding asked for with this `id`, or why there's none. */
+export interface EmbeddedMessage {
+  readonly type: "embedded";
+  readonly id: number;
+  readonly embedding: string | null;
+  readonly message: string | null;
+}
+
 /** To the server: something went wrong, such as a stream that won't open. */
 export interface ProblemMessage {
   readonly type: "problem";
@@ -95,4 +134,9 @@ export interface ProblemMessage {
 }
 
 export type Outgoing =
-  ReadyMessage | FoundMessage | ParcelMessage | ProblemMessage;
+  | ReadyMessage
+  | FoundMessage
+  | ParcelMessage
+  | KeptMessage
+  | EmbeddedMessage
+  | ProblemMessage;

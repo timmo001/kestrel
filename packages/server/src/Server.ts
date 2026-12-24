@@ -52,6 +52,7 @@ import { Library } from "./Library.ts";
 import { Push } from "./Push.ts";
 import * as Recording from "./Recording.ts";
 import { Releases } from "./Releases.ts";
+import { SearchStore } from "./SearchStore.ts";
 import { Restart } from "./Restart.ts";
 import { Sources } from "./Sources.ts";
 import * as Supervisor from "./Supervisor.ts";
@@ -484,6 +485,7 @@ export const layer = (options: ServeOptions) =>
       Go2rtc.layer,
       Attention.layer,
       EventStore.layer,
+      SearchStore.layer,
       Library.layer,
       Jobs.layer,
       Usage.layer,

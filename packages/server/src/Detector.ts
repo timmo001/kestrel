@@ -7,7 +7,9 @@
  * passed on, so it looks then too. What it finds is kept and passed on as
  * events, `by` Kestrel, parcels among them (timmo001/kestrel#40), and how
  * it's getting on is the `detect` job. Its models and OpenVINO download the
- * first time it's needed (see `Models.ts`).
+ * first time it's needed (see `Models.ts`). While search is on, the picture
+ * and embedding of each of its finds are kept (see `SearchStore.ts`), and a
+ * find a camera reports itself has the detector embed a whole picture of it.
  *
  * @module
  */
@@ -25,6 +27,7 @@ import {
   Layer,
   Option,
   Path,
+  Queue,
   Schedule,
   Schema,
   Stream,
@@ -36,6 +39,8 @@ import { EventStore } from "./EventStore.ts";
 import { Go2rtc } from "./go2rtc/Go2rtc.ts";
 import { Jobs } from "./Jobs.ts";
 import { detectorFiles } from "./Models.ts";
+import { Pictures } from "./Pictures.ts";
+import { floatsOf, SearchStore, type NewFind } from "./SearchStore.ts";
 import { Sources } from "./Sources.ts";
 
 const restart = Schedule.min([
@@ -44,6 +49,15 @@ const restart = Schedule.min([
 ]);
 
 const Label = Schema.Literals(["person", "vehicle", "animal"]);
+
+const isLabel = Schema.is(Label);
+
+const Box = Schema.Tuple([
+  Schema.Number,
+  Schema.Number,
+  Schema.Number,
+  Schema.Number,
+]);
 
 /** What the detector writes, checked against the types it writes from. */
 const Outgoing: Schema.Codec<Protocol.Outgoing> = Schema.Union([
@@ -54,12 +68,7 @@ const Outgoing: Schema.Codec<Protocol.Outgoing> = Schema.Union([
     id: Schema.Number,
     label: Label,
     zone: Schema.NullOr(Schema.String),
-    box: Schema.Tuple([
-      Schema.Number,
-      Schema.Number,
-      Schema.Number,
-      Schema.Number,
-    ]),
+    box: Box,
     score: Schema.Number,
     active: Schema.Boolean,
   }),
@@ -69,6 +78,24 @@ const Outgoing: Schema.Codec<Protocol.Outgoing> = Schema.Union([
     id: Schema.Number,
     zone: Schema.NullOr(Schema.String),
     score: Schema.Number,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("kept"),
+    camera: Schema.String,
+    id: Schema.Number,
+    label: Schema.Literals([...Label.literals, "parcel"]),
+    zone: Schema.NullOr(Schema.String),
+    box: Box,
+    score: Schema.Number,
+    at: Schema.String,
+    image: Schema.String,
+    embedding: Schema.String,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("embedded"),
+    id: Schema.Number,
+    embedding: Schema.NullOr(Schema.String),
+    message: Schema.NullOr(Schema.String),
   }),
   Schema.Struct({
     type: Schema.Literal("problem"),
@@ -102,6 +129,8 @@ export const layer = Layer.effectDiscard(
     const go2rtc = yield* Go2rtc;
     const jobs = yield* Jobs;
     const events = yield* EventStore;
+    const pictures = yield* Pictures;
+    const searchStore = yield* SearchStore;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const path = yield* Path.Path;
 
@@ -164,7 +193,10 @@ export const layer = Layer.effectDiscard(
     /** The detector's input: the cameras each time they change, and each source's motion. */
     const input = Stream.merge(
       SubscriptionRef.changes(wanted).pipe(
-        Stream.map((cameras) => line({ type: "watch", cameras })),
+        Stream.zipLatest(sources.search),
+        Stream.map(([cameras, search]) =>
+          line({ type: "watch", cameras, search }),
+        ),
       ),
       events.live.pipe(
         Stream.filter(
@@ -201,11 +233,142 @@ export const layer = Layer.effectDiscard(
         );
       });
 
+    const searching = sources.search.pipe(
+      Stream.runHead,
+      Effect.map(Option.getOrElse(() => false)),
+    );
+
+    /** Keeps a find the detector sent, while search is still on. */
+    const kept = (message: Protocol.KeptMessage) =>
+      Effect.gen(function* () {
+        if (!(yield* searching)) return;
+
+        yield* searchStore.keep(
+          {
+            camera: message.camera,
+            kind: message.label,
+            zone: message.zone,
+            time: message.at,
+            score: message.score,
+            box: message.box,
+            track: message.id,
+          },
+          Buffer.from(message.image, "base64"),
+          floatsOf(message.embedding),
+        );
+      });
+
+    /** The running detector's input for pictures to embed, or null while none runs. */
+    let asking: Queue.Queue<string> | null = null;
+    let lastAsk = 0;
+
+    /** Cameras' own finds whose pictures the detector is embedding, by ask. */
+    const asked = new Map<
+      number,
+      { readonly find: NewFind; readonly still: Uint8Array }
+    >();
+
+    /**
+     * A find a camera reports itself: has a whole picture of it embedded,
+     * unless Kestrel's detector looks for that there, and so keeps its own.
+     */
+    const cameraFound = (event: CameraEvent) =>
+      Effect.gen(function* () {
+        const { camera, kind } = event;
+
+        if (camera === null || !isLabel(kind) || !(yield* searching)) return;
+
+        const cameras = yield* SubscriptionRef.get(wanted);
+
+        // Only a running detector can embed it
+        if (
+          asking === null ||
+          cameras.some(
+            (each) => each.camera === camera && each.labels.includes(kind),
+          )
+        ) {
+          return;
+        }
+
+        const picture = yield* pictures.frame(camera, { width: 416 });
+
+        if (picture.contentType !== "image/jpeg") {
+          return yield* Effect.logWarning(
+            `Search: ${camera}'s picture isn't a JPEG, so its find isn't kept`,
+          );
+        }
+
+        // It may have stopped while the picture was taken
+        if (asking === null) return;
+
+        const id = ++lastAsk;
+
+        asked.set(id, {
+          find: {
+            camera,
+            kind,
+            zone: event.zone ?? null,
+            time: event.receivedAt,
+            score: null,
+            box: null,
+          },
+          still: picture.data,
+        });
+
+        yield* Queue.offer(
+          asking,
+          line({
+            type: "embed",
+            id,
+            image: Buffer.from(picture.data).toString("base64"),
+          }),
+        );
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning(`Search: a find isn't kept: ${error.message}`),
+        ),
+      );
+
+    const embedded = (message: Protocol.EmbeddedMessage) =>
+      Effect.gen(function* () {
+        const waiting = asked.get(message.id);
+
+        asked.delete(message.id);
+
+        if (waiting === undefined || !(yield* searching)) return;
+
+        if (message.embedding === null) {
+          return yield* Effect.logWarning(
+            `Search: ${waiting.find.camera}'s find isn't kept: ${message.message}`,
+          );
+        }
+
+        yield* searchStore.keep(
+          waiting.find,
+          waiting.still,
+          floatsOf(message.embedding),
+        );
+      });
+
+    yield* events.live.pipe(
+      Stream.filter(
+        (event) =>
+          event.by === undefined &&
+          event.active === true &&
+          isLabel(event.kind),
+      ),
+      // Several at once, so one slow camera doesn't hold back another's picture
+      Stream.mapEffect(cameraFound, { concurrency: 4, unordered: true }),
+      Stream.runDrain,
+      Effect.forkScoped,
+    );
+
     const take = (text: string) => {
       const message = decodeLine(text);
 
       if (Option.isNone(message)) {
-        return text.trim() === "" ? Effect.void : failed(text);
+        // Cut short, as a line can carry a picture
+        return text.trim() === "" ? Effect.void : failed(text.slice(0, 300));
       }
 
       switch (message.value.type) {
@@ -231,6 +394,12 @@ export const layer = Layer.effectDiscard(
         case "parcel":
           return found(message.value);
 
+        case "kept":
+          return kept(message.value);
+
+        case "embedded":
+          return embedded(message.value);
+
         case "problem":
           return failed(
             message.value.camera === null
@@ -251,6 +420,8 @@ export const layer = Layer.effectDiscard(
 
         const files = yield* detectorFiles();
 
+        const asks = yield* Queue.unbounded<string>();
+
         const handle = yield* spawner.spawn(
           ChildProcess.make(
             node,
@@ -268,11 +439,27 @@ export const layer = Layer.effectDiscard(
             {
               // In the server's own process group, so stopping it stops the detector too
               detached: false,
-              stdin: { stream: input },
+              stdin: {
+                stream: Stream.merge(
+                  input,
+                  Stream.fromQueue(asks).pipe(Stream.encodeText),
+                ),
+              },
               stdout: "pipe",
               stderr: "pipe",
             },
           ),
+        );
+
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            asking = asks;
+          }),
+          () =>
+            Effect.sync(() => {
+              asking = null;
+              asked.clear();
+            }),
         );
 
         yield* handle.stderr.pipe(
