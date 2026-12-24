@@ -113,6 +113,8 @@ const forFile = (settings: Settings) => ({
   recording: settings.recording,
   // Only once a camera's set up, so files without any stay as they were
   detection: settings.detection.length === 0 ? undefined : settings.detection,
+  // Only while it's on, so files with it off stay as they were
+  search: settings.search.enabled ? settings.search : undefined,
 });
 
 /** Which version of the settings these are: a hash of them as the file keeps them. */
@@ -155,6 +157,7 @@ export const shown = (
   off: settings.off,
   recording: settings.recording,
   detection: settings.detection,
+  search: settings.search,
   revision: revisionOf(settings),
 });
 
@@ -231,6 +234,7 @@ export const restored = (
         area: zone.area,
       })),
     })),
+  search: incoming.search,
 });
 
 /** The required fields a set of values leaves out or empty. */

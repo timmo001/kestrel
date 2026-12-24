@@ -1623,6 +1623,7 @@ const configCopy = Command.make(
           off: ours.off,
           recording: ours.recording,
           detection: ours.detection,
+          search: ours.search,
           // The settings read back always carry one
           revision: theirs.revision ?? "",
         },

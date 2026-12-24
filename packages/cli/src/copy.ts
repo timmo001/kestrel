@@ -107,5 +107,6 @@ export const localSettings = Effect.fn("localSettings")(function* (
     off: settings.off,
     recording: { ...settings.recording, folder: null },
     detection: settings.detection,
+    search: settings.search,
   };
 });

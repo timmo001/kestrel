@@ -69,6 +69,8 @@ export interface EditState {
   off: Set<string>;
   recording: Mutable<RecordingSettings>;
   detection: Array<DetectionDraft>;
+  /** Search by description, saved with Detection. */
+  search: Settings["search"];
   /** The version of the settings the page read, sent back with a save. */
   revision: string;
   /** The settings as the server last sent them, which leaving without saving goes back to. */
@@ -95,6 +97,7 @@ export const emptyState = (): EditState => ({
   off: new Set(),
   recording: defaultRecording(),
   detection: [],
+  search: { enabled: false },
   revision: "",
   saved: undefined,
 });
@@ -127,6 +130,7 @@ export const adopt = (state: EditState, settings: Settings) => {
     limits: { ...settings.recording.limits },
   };
   state.detection = settings.detection.map((each) => ({ ...each }));
+  state.search = { ...settings.search };
   state.revision = settings.revision ?? "";
 };
 
@@ -148,6 +152,7 @@ export const payload = (state: EditState): Settings => ({
   off: [...state.off],
   recording: state.recording,
   detection: state.detection,
+  search: state.search,
   revision: state.revision,
 });
 
@@ -185,6 +190,7 @@ export const merged = (
     off: saved.off,
     recording: saved.recording,
     detection: saved.detection,
+    search: saved.search,
     revision: state.revision,
   };
 
@@ -200,7 +206,10 @@ export const merged = (
     case "recording":
       return Object.assign(base, { recording: current.recording });
     case "detection":
-      return Object.assign(base, { detection: current.detection });
+      return Object.assign(base, {
+        detection: current.detection,
+        search: current.search,
+      });
   }
 };
 
@@ -220,7 +229,7 @@ const partOf = (section: BufferedSection, settings: Settings) => {
     case "recording":
       return settings.recording;
     case "detection":
-      return settings.detection;
+      return { detection: settings.detection, search: settings.search };
   }
 };
 

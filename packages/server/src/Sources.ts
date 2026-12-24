@@ -90,6 +90,7 @@ const firstSettings: Settings = {
     limits: defaultLimits,
   },
   detection: [],
+  search: { enabled: false },
 };
 
 /** Whether the server runs a source: you can turn one off without removing it. */
@@ -170,6 +171,8 @@ export class Sources extends Context.Service<
     readonly recording: Stream.Stream<RecordingSettings>;
     /** The cameras Kestrel's detector watches, without those turned off, then again each time a save changes them. */
     readonly detection: Stream.Stream<ReadonlyArray<CameraDetection>>;
+    /** Whether finds are kept for search, then again each time a save changes it. */
+    readonly search: Stream.Stream<boolean>;
     /** The settings as they're read back, with secrets left out. */
     readonly settings: Effect.Effect<Settings>;
     /**
@@ -349,6 +352,10 @@ export class Sources extends Context.Service<
             ),
           ),
           Stream.changesWith((a, b) => Equal.equals(a, b)),
+        ),
+        search: SubscriptionRef.changes(state).pipe(
+          Stream.map(({ settings }) => settings.search.enabled),
+          Stream.changes,
         ),
         settings: current.pipe(
           Effect.map(({ settings }) => SourcesFile.shown(kindInfos, settings)),

@@ -273,6 +273,20 @@ export interface CameraDetection extends Schema.Schema.Type<
   typeof CameraDetection
 > {}
 
+/**
+ * Search by description: while on, a small picture of each person, vehicle,
+ * animal and parcel found is kept, with what it needs to be found by words.
+ */
+export const SearchSettings = Schema.Struct({
+  enabled: Schema.Boolean.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(false)),
+  ),
+});
+
+export interface SearchSettings extends Schema.Schema.Type<
+  typeof SearchSettings
+> {}
+
 /** Every source and camera label, as the sources file keeps them. */
 export const Settings = Schema.Struct({
   sources: Schema.Array(SourceSettings),
@@ -298,6 +312,10 @@ export const Settings = Schema.Struct({
   /** What Kestrel looks for on each camera it's set up for, by camera. */
   detection: Schema.Array(CameraDetection).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
+  ),
+  /** Whether finds are kept to search by description. */
+  search: SearchSettings.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed({})),
   ),
   /**
    * Which version of the settings these are, as they're read back. A save
