@@ -16,7 +16,9 @@ import {
   Cause,
   Clock,
   Context,
+  Deferred,
   Effect,
+  Fiber,
   FileSystem,
   Layer,
   Option,
@@ -102,6 +104,11 @@ export class Backups extends Context.Service<
       data: Stream.Stream<Uint8Array, E>,
       options: RestoreOptions,
     ) => Effect.Effect<void, BackupError>;
+    /**
+     * Says the server is stopping, before it closes its connections, which
+     * cuts an upload off just as its sender would.
+     */
+    readonly stopping: Effect.Effect<void>;
   }
 >()("@timmo001/kestrel-server/Backups") {
   static readonly layer = Layer.effect(
@@ -125,6 +132,7 @@ export class Backups extends Context.Service<
       const folder = path.join(state, "backups");
 
       const busy = yield* Ref.make(false);
+      const stopping = yield* Deferred.make<void>();
 
       const links = yield* Ref.make(
         new Map<
@@ -147,6 +155,10 @@ export class Backups extends Context.Service<
             ? fs.remove(path.join(folder, name)).pipe(Effect.ignore)
             : Effect.void,
       );
+
+      // So does a restore, when the server is killed. It can be large, so only
+      // the next restore waits for it
+      const cleared = yield* Restore.discard.pipe(Effect.forkIn(scope));
 
       const jobFor = (kind: "backup" | "restore"): Job => ({
         id: kind,
@@ -603,31 +615,80 @@ export class Backups extends Context.Service<
           ),
         );
 
-      /** Stages a backup, then restarts the server to put it in place. */
+      /**
+       * Stages a backup, then restarts the server to put it in place. An
+       * `uploaded` one can stop arriving, by its request being interrupted or
+       * by its stream failing.
+       */
       const stage = <E extends { readonly message: string }>(
         data: Stream.Stream<Uint8Array, E>,
         options: RestoreOptions,
+        uploaded: boolean,
       ) =>
-        Restore.stage(data, {
-          recordings: options.recordings,
-          passphrase: options.passphrase,
-          progress: (files, total, bytes) =>
-            report("restore", (job) => ({
-              ...job,
-              detail: "Reading the backup",
-              progress: { done: files, total, bytes },
-            })),
-        }).pipe(
-          Effect.tap((manifest) =>
-            finished(
-              "restore",
-              `Read the backup of ${manifest.server} from ${manifest.created}; restarting to put it in place`,
+        Effect.suspend(() => {
+          let arrived: string | undefined;
+          let cut = false;
+          let done = false;
+
+          const read = data.pipe(
+            Stream.tapError(() =>
+              Effect.sync(() => {
+                cut = true;
+              }),
             ),
-          ),
-          Effect.andThen(restart.request),
-          Effect.tapError((error) => failed("restore", error.message)),
-          Effect.provideContext(context),
-        );
+          );
+
+          return Fiber.await(cleared).pipe(
+            Effect.andThen(
+              Restore.stage(read, {
+                recordings: options.recordings,
+                passphrase: options.passphrase,
+                abandon: Deferred.await(stopping),
+                progress: (files, total, bytes) => {
+                  arrived = `${files} of ${total}`;
+
+                  return report("restore", (job) => ({
+                    ...job,
+                    detail: "Reading the backup",
+                    progress: { done: files, total, bytes },
+                  }));
+                },
+                staged: (manifest) =>
+                  finished(
+                    "restore",
+                    `Read the backup of ${manifest.server} from ${manifest.created}; restarting to put it in place`,
+                  ).pipe(
+                    Effect.andThen(restart.request),
+                    Effect.andThen(
+                      Effect.sync(() => {
+                        done = true;
+                      }),
+                    ),
+                  ),
+              }),
+            ),
+            Effect.onError((cause) =>
+              Effect.gen(function* () {
+                // Nothing to report once it's staged, or if it's the server
+                // stopping that cut it off
+                if (done || (yield* Deferred.isDone(stopping))) return;
+
+                const stopped = uploaded && (cut || Cause.hasInterrupts(cause));
+
+                yield* failed(
+                  "restore",
+                  stopped
+                    ? `The upload stopped${arrived === undefined ? "" : ` after ${arrived} files`}, so nothing was changed`
+                    : Option.match(Cause.findErrorOption(cause), {
+                        onNone: () => "The restore stopped",
+                        onSome: (error) => error.message,
+                      }),
+                );
+              }),
+            ),
+            Effect.provideContext(context),
+          );
+        });
 
       const restore = (name: string, options: RestoreOptions) =>
         Effect.gen(function* () {
@@ -637,11 +698,16 @@ export class Backups extends Context.Service<
           yield* Restore.manifestOf(data, options.passphrase).pipe(
             Effect.provideContext(context),
           );
-          yield* claim("restore", `Reading ${name}`);
-          yield* stage(data, options).pipe(
-            Effect.ignore,
-            Effect.ensuring(release),
-            Effect.forkIn(scope),
+          // Together, so a request cut off here can't leave the restore claimed
+          yield* claim("restore", `Reading ${name}`).pipe(
+            Effect.andThen(
+              stage(data, options, false).pipe(
+                Effect.ignore,
+                Effect.ensuring(release),
+                Effect.forkIn(scope),
+              ),
+            ),
+            Effect.uninterruptible,
           );
         });
 
@@ -649,9 +715,10 @@ export class Backups extends Context.Service<
         data: Stream.Stream<Uint8Array, E>,
         options: RestoreOptions,
       ) =>
-        claim("restore", "Reading the uploaded backup").pipe(
-          Effect.andThen(stage(data, options)),
-          Effect.ensuring(release),
+        Effect.acquireUseRelease(
+          claim("restore", "Reading the uploaded backup"),
+          () => stage(data, options, true),
+          () => release,
         );
 
       return Backups.of({
@@ -664,6 +731,7 @@ export class Backups extends Context.Service<
         remove,
         restore,
         upload,
+        stopping: Deferred.succeed(stopping, undefined).pipe(Effect.asVoid),
       });
     }),
   );

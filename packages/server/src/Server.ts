@@ -460,7 +460,7 @@ export const layer = (options: ServeOptions) =>
     Layer.merge(Sync.layer),
     Layer.merge(Announce.layer(options)),
     Layer.merge(Supervisor.layer(options)),
-    Layer.provide(Backups.layer),
+    Layer.provideMerge(Backups.layer),
     Layer.provide(
       Alerts.layer.pipe(
         Layer.provideMerge(AlertPictures.layer),
@@ -523,6 +523,10 @@ export const run = (
             layer(options).pipe(Layer.provide(restart)),
           );
 
+          // Added after the layers, so it runs before they close
+          yield* Effect.addFinalizer(
+            () => Context.get(context, Backups).stopping,
+          );
           yield* started(Context.get(context, Sources));
           yield* Deferred.await(restarting);
           // So the request that asked gets its answer first

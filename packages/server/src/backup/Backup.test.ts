@@ -12,16 +12,25 @@ import * as Nvr from "@timmo001/kestrel-nvr";
 import { expect, test } from "bun:test";
 import {
   ConfigProvider,
+  Deferred,
   Effect,
   Exit,
+  Fiber,
   FileSystem,
+  Layer,
   Option,
   Path,
   Schema,
   Stream,
 } from "effect";
 import { TestClock } from "effect/testing";
+import { ActivityLog } from "../ActivityLog.ts";
 import { BackupError } from "../Api.ts";
+import { Backups } from "../Backups.ts";
+import { Identity } from "../Identity.ts";
+import { Jobs } from "../Jobs.ts";
+import { Restart } from "../Restart.ts";
+import { Sources } from "../Sources.ts";
 import { fit, manifestJson, manifestPath, place, plan } from "./Contents.ts";
 import * as Lock from "./Lock.ts";
 import * as Restore from "./Restore.ts";
@@ -458,6 +467,103 @@ test("a backup's recordings folder that isn't on this machine is left to this se
   );
 
   expect(result).toEqual({ folder: null, recording: "from the backup" });
+});
+
+/**
+ * Uploads a backup that stops arriving after its first file to `Backups`,
+ * then cuts the request off, saying first that the server is stopping where
+ * `stopping`.
+ */
+const cutUpload = (stopping: boolean) =>
+  inFolders((folders) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const stalled = yield* Deferred.make<void>();
+
+      const data = Tar.write(
+        Stream.fromIterable([
+          Tar.fromBytes(
+            manifestPath,
+            new TextEncoder().encode(
+              encodeManifest({
+                format: 1,
+                version: "0.0.0",
+                created: "2026-11-15T12:00:00.000Z",
+                server: "test",
+                recordings: { included: false },
+                files: 2,
+                bytes: 4,
+              }),
+            ),
+          ),
+          Tar.fromBytes("state/devices.json", new TextEncoder().encode("{}")),
+        ]).pipe(
+          Stream.concat(
+            Stream.fromEffect(
+              Deferred.succeed(stalled, undefined).pipe(
+                Effect.andThen(Effect.never),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      return yield* Effect.gen(function* () {
+        const backups = yield* Backups;
+
+        const upload = yield* backups
+          .upload(data, { recordings: "merge" })
+          .pipe(Effect.forkChild);
+
+        yield* Deferred.await(stalled);
+
+        if (stopping) yield* backups.stopping;
+
+        yield* Fiber.interrupt(upload);
+
+        const jobs = yield* (yield* Jobs).list;
+
+        return {
+          job: jobs.find((job) => job.id === "restore"),
+          staged: yield* fs.exists(path.join(folders.state, "restore.partial")),
+        };
+      }).pipe(
+        Effect.provide(
+          Backups.layer.pipe(
+            Layer.provideMerge(Jobs.layer),
+            Layer.provide([
+              Layer.mock(ActivityLog, { add: () => Effect.void }),
+              Layer.mock(Sources, { kinds: [] }),
+              Layer.mock(Identity, {
+                id: "test",
+                name: "test",
+                url: Option.none(),
+                remoteUrl: Option.none(),
+              }),
+              Layer.mock(Restart, {}),
+            ]),
+          ),
+        ),
+      );
+    }),
+  );
+
+test("an upload that's cut off leaves nothing staged, and its job failed", async () => {
+  const { job, staged } = await runPromise(cutUpload(false));
+
+  expect(staged).toBe(false);
+  expect(job?.state).toBe("failed");
+  expect(job?.detail).toBe(
+    "The upload stopped after 1 of 2 files, so nothing was changed",
+  );
+});
+
+test("an upload cut off by the server stopping isn't reported, and is left for the next start", async () => {
+  const { job, staged } = await runPromise(cutUpload(true));
+
+  expect(staged).toBe(true);
+  expect(job?.lastError).toBeUndefined();
 });
 
 test("a backup that fails part way changes nothing", async () => {

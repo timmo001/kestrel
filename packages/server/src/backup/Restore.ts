@@ -123,7 +123,25 @@ export interface StageOptions {
     total: number,
     bytes: number,
   ) => Effect.Effect<void>;
+  /** Run once the backup is staged, with nothing able to cut in between. */
+  readonly staged?: (manifest: Manifest) => Effect.Effect<void>;
+  /**
+   * Completes when there's no time to remove what's staged, such as while the
+   * server stops, leaving it for `discard` at the next start.
+   */
+  readonly abandon?: Effect.Effect<void>;
 }
+
+/** Removes what a restore that didn't finish has staged. */
+export const discard = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+
+  yield* fs.remove(path.join(yield* stateFolder, partialName), {
+    recursive: true,
+    force: true,
+  });
+}).pipe(Effect.ignore);
 
 /**
  * Reads a backup and stages its files for the next start, returning its
@@ -185,28 +203,27 @@ export const stage = <E extends { readonly message: string }>(
 
     if (manifest === undefined) return yield* notABackup();
 
-    yield* fs.writeFileString(
-      path.join(partial, planName),
-      encodePlan({ recordings: options.recordings, manifest }),
-      { mode: 0o600 },
-    );
-    yield* fs.remove(ready, { recursive: true, force: true });
-    yield* fs.rename(partial, ready);
+    const read = manifest;
 
-    return manifest;
+    yield* Effect.gen(function* () {
+      yield* fs.writeFileString(
+        path.join(partial, planName),
+        encodePlan({ recordings: options.recordings, manifest: read }),
+        { mode: 0o600 },
+      );
+      yield* fs.remove(ready, { recursive: true, force: true });
+      yield* fs.rename(partial, ready);
+      yield* options.staged?.(read) ?? Effect.void;
+    }).pipe(Effect.uninterruptible);
+
+    return read;
   }).pipe(
-    Effect.tapError(() =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-
-        yield* fs
-          .remove(path.join(yield* stateFolder, partialName), {
-            recursive: true,
-            force: true,
-          })
-          .pipe(Effect.ignore);
-      }),
+    // A finalizer can't be interrupted, so each side of the race says it can
+    Effect.onError(() =>
+      Effect.raceFirst(
+        Effect.interruptible(options.abandon ?? Effect.never),
+        Effect.interruptible(discard),
+      ),
     ),
     Effect.mapError(asBackupError),
   );
