@@ -1,15 +1,11 @@
-On a phone or tablet, full screen in Recordings now shows only the cameras until you tap.
+Kestrel can now find what its cameras saw from a description, such as "a red car", once you turn on search by description.
 
 ### Highlights
 
-- **Changed:** Full screen recordings show only the cameras until tapped
+- **New:** Find what your cameras saw by describing it
 
-### Full screen on a touch screen
+### Search by description
 
-In full screen, the controls and the timeline took room from the picture, and a tap played or paused. Now the cameras have the whole screen. Tap the picture for the controls and the timeline over it, and tap again to hide them. While playing they also go by themselves after three seconds, and while paused they stay until you tap.
+Finding one visit meant scrolling through events and recordings. Turn on **Search by description** under Settings, Detection, and Events gets a box to say what you're looking for. It shows up to 12 pictures of the closest matches, nearest first, each with its camera, time and kind. Press a picture to see it large, or Play to open Recordings a few seconds before. They're guesses, and Kestrel says so when nothing looks close. See [Search by description](https://kestrel.timmo.dev/running#search-by-description).
 
-A tap no longer plays, pauses or picks a camera there: use the play button, and double tap a camera to see it alone. Swipes and pinch work as before. A window, full screen with a mouse and Live are unchanged.
-
-### Other changes
-
-- **Web app**: Moves to Groundwork 0.109.0.
+It's off until you turn it on, and needs detection on for at least one camera. While on, the server keeps a small picture of each person, vehicle, animal and parcel found for 30 days, up to 1 GB. It downloads a 221 MB model first and uses about 1.2 GB of memory while searching, and the detector takes about 1 GB more, shared with parcel detection. Only what's found from then on can be searched.
