@@ -1556,11 +1556,9 @@ export const livePage = (): LivePage => {
 
         // Its name, in a button that hides every camera's label
         const caption = element("figcaption");
-        const name = captionButton(toggleCaptions);
         const sights = element("div");
 
-        name.show([cameraLabel(stream.id)]);
-        caption.append(name.button);
+        caption.append(captionButton(cameraLabel(stream.id), toggleCaptions));
         sights.className = "live-sights";
         figure.append(hold, sights, caption);
 
@@ -2284,13 +2282,9 @@ export const livePage = (): LivePage => {
 
       placeCaption(
         caption,
-        [
-          shown === null
-            ? undefined
-            : pictureBox(shown, zoomTileOf(tile).size(), tile.figure),
-        ],
-        // A camera's other view sits in its bottom corner
-        false,
+        shown === null
+          ? undefined
+          : pictureBox(shown, zoomTileOf(tile).size(), tile.figure),
       );
     }
   });

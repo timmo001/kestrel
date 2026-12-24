@@ -27,14 +27,6 @@ import { isText, keep, keptAt } from "@timmo001/groundwork-ui/kept.ts";
 import { Option, Schema } from "effect";
 import { SavedCamera } from "./addresses.ts";
 import { call } from "./api.ts";
-import {
-  captionButton,
-  captionKey,
-  eachFrame,
-  pictureBox,
-  placeCaption,
-  showCaptions,
-} from "./caption.ts";
 import { cameraLabel, fileName } from "./cameras.ts";
 import {
   phBellRinging,
@@ -73,7 +65,6 @@ import {
 import {
   clipUrl,
   fromSeconds,
-  fullView,
   toSeconds,
   type Clip,
 } from "./recording-player.ts";
@@ -89,7 +80,6 @@ import {
   actionsColumn,
   clock,
   controlIcon,
-  dayFormat,
   element,
   eventTime,
   eventTones,
@@ -231,8 +221,6 @@ const kept = () => {
     quality: isQuality(quality) ? quality : "automatic",
     smart: tiling !== "fixed",
     eventsOnly: values?.["eventsOnly"] === true,
-    /** Whether the caption over the picture shows, or only its button. */
-    captions: values?.["captions"] !== false,
     // A preset kept as text before, or any span a pinch or drag left
     timelineZoom:
       Number.isFinite(Number(timelineZoom)) &&
@@ -288,7 +276,6 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
   const view = find("div", "playback-view");
   const stage = find("div", "player-stage");
   const screen = find("div", "player-screen");
-  const caption = find("span", "player-caption");
   const problem = find("gw-alert", "player-problem");
   const playerClock = find("span", "player-clock");
   const playButton = find("gw-button", "control-play");
@@ -441,28 +428,6 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
   /** Set below: makes another playing camera the picked one. */
   let pickCamera: (picked: CameraId) => void = () => undefined;
-
-  /** Set below: puts the caption clear of the picture, once a frame. */
-  let placeCaptions: () => void = () => undefined;
-
-  /** Whether the caption shows over the picture, or only its button; kept in this browser. */
-  let captionsShown = saved.captions;
-
-  // What's playing, in a button that hides it down to an icon and back
-  const toggleCaptions = () => {
-    captionsShown = !captionsShown;
-    keep(storageKey, { captions: captionsShown });
-
-    if (stage !== null) showCaptions(stage, captionsShown);
-
-    placeCaptions();
-  };
-
-  const captionParts = captionButton(toggleCaptions);
-
-  caption?.append(captionParts.button);
-
-  if (stage !== null) showCaptions(stage, captionsShown);
 
   // A player per camera on one clock; it runs on into the next recording,
   // as the recorder's client does. Each tile shows its own problems
@@ -859,30 +824,6 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
       else downloadButton.setAttribute("href", clipUrl(clip, true));
     }
 
-    if (caption !== null) {
-      const shown = player?.playing() ?? fullView;
-
-      caption.hidden = idle;
-      captionParts.show(
-        clip === undefined
-          ? []
-          : [
-              ticked.length > 1 && !alone
-                ? `${ticked.length} cameras`
-                : cameraLabel(clip.camera),
-              dayFormat.format(localDate(clip.begin)),
-              `${clock(clip.begin)} to ${clock(clip.end)}`,
-              // The sub stream, or key frames only
-              ...(shown.stream === "sub"
-                ? ["sub stream"]
-                : shown.every === undefined
-                  ? []
-                  : ["key frames"]),
-            ],
-      );
-      placeCaptions();
-    }
-
     if (idle && playerClock !== null) playerClock.textContent = "--:--:--";
   };
 
@@ -1242,44 +1183,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     zoomFit: zoomFitButton,
     zoomIn: zoomInButton,
     fit: fitToggle,
-    onChange: () => placeCaptions(),
   });
-
-  // Clear of every camera's picture as it shows, zoomed or not, and of the
-  // space under them while the controls are over it
-  placeCaptions = eachFrame(() => {
-    if (caption === null || caption.hidden) return;
-
-    const over = stage?.hasAttribute("data-overlay") === true;
-    const controls = stage?.querySelector("gw-control-bar");
-
-    placeCaption(
-      caption,
-      (player?.tiles() ?? []).map((tile) =>
-        pictureBox(tile.video, zoomTileOf(tile).size(), tile.figure),
-      ),
-      !over,
-      over && controls instanceof HTMLElement ? controls : undefined,
-    );
-  });
-
-  if (screen !== null) {
-    const resized = new ResizeObserver(placeCaptions);
-
-    resized.observe(screen);
-
-    if (grid !== null) resized.observe(grid);
-
-    // The controls taking more rows, or fewer
-    const controls = stage?.querySelector("gw-control-bar");
-
-    if (controls instanceof HTMLElement) resized.observe(controls);
-
-    // A picture's size known or changed, which media events tell only the video
-    for (const type of ["loadedmetadata", "resize", "emptied"]) {
-      screen.addEventListener(type, placeCaptions, { capture: true });
-    }
-  }
 
   /** Shows the picked camera alone, or every ticked camera again, as Live does. */
   const setAlone = (on: boolean) => {
@@ -2042,7 +1946,6 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     ["w", () => skipEvent(-1)],
     ["e", () => skipEvent(1)],
     ["o", () => setEventsOnly(!eventsOnly)],
-    [captionKey, toggleCaptions],
     ["q", () => setQuality(nextQuality(quality))],
   ]);
 

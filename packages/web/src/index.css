@@ -615,11 +615,10 @@ gw-table gw-sheet {
   }
 }
 
-/* The caption over the cameras: Live's camera name, or the recording playing.
-   Top right, clear of the camera's own channel and clock overlays, until it's
-   placed in the space around the picture, from its top left */
-.live-tile figcaption,
-.player-caption {
+/* A camera's name on Live. Top right, clear of the camera's own channel and
+   clock overlays, until it's placed in the space around the picture, from its
+   top left */
+.live-tile figcaption {
   position: absolute;
   inset-block-start: var(--gw-space-2);
   inset-inline-end: var(--gw-space-2);
@@ -633,12 +632,11 @@ gw-table gw-sheet {
     visibility var(--gw-motion-normal, 200ms);
 }
 
-.live-tile figcaption[data-side],
-.player-caption[data-side] {
+.live-tile figcaption[data-side] {
   inset-inline-end: auto;
 }
 
-/* A press on it hides it (to its icon on Recordings, or away on Live) */
+/* A press on it hides the names */
 .caption-button {
   position: relative;
   display: block;
@@ -674,35 +672,13 @@ gw-table gw-sheet {
   content: "";
 }
 
-.caption-text > span + span::before {
-  content: " · ";
-}
-
-/* Beside the picture, a part to a line, toward the picture */
-:is([data-side="after"], [data-side="before"]) .caption-text > span {
-  display: block;
-}
-
-:is([data-side="after"], [data-side="before"])
-  .caption-text
-  > span
-  + span::before {
-  content: none;
-}
-
+/* Beside the picture, toward it */
 [data-side="before"] > .caption-button {
   text-align: end;
 }
 
-.caption-icon {
-  display: none;
-  width: 1.25em;
-  height: 1.25em;
-  fill: currentColor;
-}
-
-/* On Live, the control bar's button brings the labels back, so hidden
-   labels clear the tiles altogether instead of leaving an icon on each */
+/* The control bar's button brings the labels back, so hidden labels clear
+   the tiles altogether */
 .live-stage[data-captions-hidden] .live-tile figcaption {
   visibility: hidden;
   opacity: 0;
@@ -710,30 +686,6 @@ gw-table gw-sheet {
 
 .live-stage[data-captions-hidden] .live-tile .caption-button {
   pointer-events: none;
-}
-
-/* On Recordings, hiding the caption leaves its icon in place to bring it
-   back, fading with the controls while they're over the picture */
-.player-stage[data-captions-hidden] .caption-text {
-  display: none;
-}
-
-.player-stage[data-captions-hidden] .caption-icon {
-  display: block;
-}
-
-.player-stage[data-captions-hidden] .caption-button {
-  padding: var(--gw-space-1);
-  opacity: 0.7;
-}
-
-.player-stage[data-captions-hidden] .caption-button:is(:hover, :focus-visible) {
-  opacity: 1;
-}
-
-.player-stage[data-captions-hidden][data-controls-hidden] .player-caption {
-  visibility: hidden;
-  opacity: 0;
 }
 
 /* On a small tile, the size Move goes solo from, the name is a small chip
