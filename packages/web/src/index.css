@@ -183,6 +183,13 @@ gw-table gw-sheet {
   inset-inline-start: calc(100% + 2px);
 }
 
+/* On About's What's new row, apart from its button and level with it */
+gw-setting-row:has(> .whats-new-dot)::part(control) {
+  display: flex;
+  align-items: center;
+  gap: var(--gw-space-2);
+}
+
 /* The players fill the window from where they start down to the page's
    bottom padding: under the app bar, and any banner or alert above them,
    which the page measures into --gw-fill-top as they come and go. Until it
