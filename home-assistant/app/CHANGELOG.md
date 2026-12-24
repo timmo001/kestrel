@@ -1,35 +1,28 @@
-You can now pick the picture quality on Live and Recordings, and a camera whose picture stops comes back by itself.
+The Android app now has home screen widgets for your cameras, one for a single camera and one for all of them or the ones you pick.
 
 ### Highlights
 
-- **New:** Pick Automatic, Clear or Fluent quality
-- **Fixed:** Two cameras at high speed no longer lose quality needlessly
-- **New:** Frozen live pictures and silent detection streams restart themselves
-- **Changed:** Standalone Reolink cameras' small stream uses Reolink's protocol
+- **New:** Android widgets show your cameras on the home screen
+- **Fixed:** Pages no longer hang after several loads on localhost
 
-### Pick the quality
+### Camera widgets on Android
 
-Live and Recordings each have a Quality menu, also on Q. It's there on a phone on its side and in full screen, with speed beside it on Recordings.
+Add either from your home screen's widget picker, then pick what it shows:
 
-- **Automatic** is the default and lets Kestrel choose.
-- **Clear** always plays the full picture. At high speeds, with several cameras on one recorder, it shows fewer pictures a second to keep it.
-- **Fluent** plays the small stream where the camera or recorder has one. On other recordings it shows fewer pictures from 4x up.
+- **Camera** shows one camera.
+- **Cameras** shows all your cameras or only the ones you pick, up to a full page. Set to all, it includes cameras you add later.
 
-Live and Recordings each remember their own choice on that device. Downloads and stills keep their full quality. Live hides the menu when none of the cameras showing has a small stream, and an embed can hide it with `?hide=quality`. The [docs](https://kestrel.timmo.dev) have the details.
+Pictures show whole, never cropped, and aren't live. They're fetched when you add or change a widget, when you tap its refresh button and after you sign in. Tap a camera to open it in the app. Where the tiles are too small to press one at a time, a tap opens them all. A camera you picked that goes offline keeps its last picture, with the time it's from.
 
-### Full quality with several cameras at speed
+The widgets sign in as a device of their own that only sees pictures: it can't open recordings or events, watch live or change anything. To sign them out, remove that device in Settings, Devices. They need the server on 0.7.55 or later.
 
-Playing two cameras together at 8x could drop a recorder's camera to its small, blurry stream, even when the other camera was playing from Kestrel's own files and asked nothing of the recorder. Automatic now counts only the cameras really playing from that recorder.
+See [Widgets](https://kestrel.timmo.dev/running#widgets) for the details.
 
-### Pictures that stop come back
+### Pages that hung on localhost
 
-A camera that dropped out could leave Live frozen, or leave detection connected with no pictures and nothing saying so. Live now starts a picture again after about 10 seconds without a new frame, holding the last one meanwhile, and waits longer each time that doesn't help, up to a minute. Detection opens a camera's stream again after 20 seconds without a picture and reports it. A stream that's slow to start gets a minute for its first picture.
-
-### Reolink's small stream
-
-Some Reolink cameras send several copies of their small stream at once over RTSP, which could freeze Live and damage some of the pictures detection looks at. For a camera connected directly, not through a hub or recorder, Kestrel now reads that stream over Reolink's own protocol, as it already does for recording. If the camera refuses, Kestrel goes back to RTSP. This adds a second connection to the camera.
+With Kestrel open over plain HTTP at `localhost`, a page you left or closed could keep its connection to the server until the next camera event. A browser allows only six, so after about six loads the next page waited with nothing playing and no error. Pages now let go of it as they close.
 
 ### Other changes
 
-- **Server**: Detection asks cameras for video only.
-- **Web app**: On narrow phones, the zoom, quality and Next camera buttons stay inside their bars. Speed keeps its icon on a phone on its side. On an upright phone, Stop in Recordings is under More.
+- **Web app**: Live's More layouts menu closes on Escape. In the light theme on a phone, the picked layout is marked in the right place.
+- **Android app**: Alert links open through the app's shared shell. Dependencies are updated, including Groundwork 0.103.1.
