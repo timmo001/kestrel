@@ -118,6 +118,32 @@ export const detectionSection = (
 
   const live = () => state.cameras.filter((camera) => camera.live !== null);
 
+  const searchPart = element("div");
+  const search = element("gw-checkbox");
+
+  const needsDetection = element(
+    "gw-alert",
+    "Search needs detection on for at least one camera. Until then, nothing new is kept.",
+  );
+
+  searchPart.className = "detection-search";
+  needsDetection.setAttribute("tone", "warning");
+  marked(search, "search");
+  searchPart.append(search, needsDetection);
+
+  const showSearch = () => {
+    const about = describe("search");
+
+    search.label = about.label;
+    search.hint = about.help;
+    search.checked = state.search.enabled;
+    needsDetection.hidden = state.detection.some((each) => each.enabled);
+  };
+
+  search.addEventListener("change", () => {
+    state.search = { enabled: search.checked };
+  });
+
   const pickedCamera = () =>
     live().find((camera) => camera.id === picked) ?? live()[0];
 
@@ -140,6 +166,7 @@ export const detectionSection = (
   const changed = () => {
     options.changed();
     refresh();
+    showSearch();
   };
 
   /** One camera's part of the section. */
@@ -526,16 +553,18 @@ export const detectionSection = (
     const camera = pickedCamera();
 
     picked = camera?.id;
+    showSearch();
 
     if (camera === undefined) {
       container.replaceChildren(
+        searchPart,
         none("The cameras show here once their sources connect."),
       );
 
       return;
     }
 
-    container.replaceChildren(list.frame);
+    container.replaceChildren(searchPart, list.frame);
     refresh();
     list.editor.replaceChildren(cameraEditor(camera));
   };

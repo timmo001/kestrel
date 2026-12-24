@@ -115,6 +115,100 @@ gw-page {
   --gw-table-max-height: 50vh;
 }
 
+/* Search by description, above the events: its own field and button, apart
+   from the table's filter */
+.event-search {
+  display: grid;
+  gap: var(--gw-space-3);
+}
+
+.event-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--gw-space-2);
+}
+
+.event-search-form[hidden] {
+  display: none;
+}
+
+.event-search-form gw-input {
+  flex: 1 1 20rem;
+  max-inline-size: 32rem;
+}
+
+.event-search-status {
+  display: flex;
+  align-items: center;
+  gap: var(--gw-space-2);
+  margin: 0;
+  color: var(--gw-color-text-quiet);
+}
+
+.event-search-status:empty {
+  display: none;
+}
+
+.event-search-status[data-heard] {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.event-search-results {
+  display: grid;
+  gap: var(--gw-space-3);
+}
+
+.event-search-results:empty {
+  display: none;
+}
+
+.event-search-results h3,
+.event-search-results > p {
+  margin: 0;
+}
+
+.event-search-results > p {
+  color: var(--gw-color-text-quiet);
+}
+
+.event-search-picture {
+  display: block;
+  inline-size: 100%;
+  padding: 0;
+  margin-block-end: var(--gw-space-2);
+  border: 0;
+  border-radius: var(--gw-radius-control);
+  background: var(--gw-color-fill-neutral-quiet);
+  cursor: zoom-in;
+}
+
+.event-search-picture:focus-visible {
+  outline: var(--gw-focus-width, 2px) solid var(--gw-color-focus);
+}
+
+.event-search-picture img {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+
+.event-search-results gw-row gw-button {
+  margin-inline-start: auto;
+}
+
+.detection-search {
+  display: grid;
+  gap: var(--gw-space-2);
+  margin-block-end: var(--gw-space-4);
+}
+
 /* Activity's tables have several long text columns, so each takes the
    width its text needs and wraps past that, rather than the first taking
    all the spare width */

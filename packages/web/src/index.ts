@@ -300,6 +300,8 @@ const events = eventsPage({
         search: { camera, date: at.slice(0, 10), at },
       }),
     ),
+  onSearch: (q) =>
+    navigate(href("events", { search: q === undefined ? {} : { q } })),
 });
 
 const sources = sourcesPage();
@@ -529,6 +531,10 @@ const showPage = (location: Location) => {
   if (location.name === "live") live.open(location.search);
 
   if (location.name === "embed") live.open({ ...location.search, embed: true });
+
+  // Events follows the search by description in the address
+  if (location.name === "events") events.open(location.search.q);
+  else events.leave();
 
   // Settings follows its section in the address, asking first when the one
   // shown has edits

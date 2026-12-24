@@ -65,7 +65,7 @@ export const sections: Readonly<Record<SectionId, Section>> = {
   },
   detection: {
     title: "Detection",
-    hint: "People, vehicles, animals, parcels, masks and zones",
+    hint: "People, vehicles, animals, parcels, masks, zones and search",
     icon: phCrosshair,
     saves: true,
   },
@@ -370,6 +370,12 @@ export const settingsOf = (scope: SettingsScope): ReadonlyArray<Setting> => [
     "Background work waits while the server uses more than this share of the CPU.",
   ),
 
+  entry(
+    "search",
+    "detection",
+    "Search by description",
+    "Find things on Events by describing them. Keeps a small picture of each person, vehicle, animal and parcel found for 30 days on the server, and uses about 1.2 GB of memory while searching. Turning it on first downloads a 221 MB model.",
+  ),
   ...scope.cameras.filter((camera) => camera.live).flatMap(detectionSettings),
 
   entry(

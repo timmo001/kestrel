@@ -144,12 +144,19 @@ export interface SettingsSearch extends Schema.Schema.Type<
   typeof SettingsSearch
 > {}
 
+/** Events: the words searched for by description, such as `?q=a red car`. */
+export const EventsSearch = Schema.Struct({
+  q: Schema.optional(Schema.NonEmptyString),
+});
+
+export interface EventsSearch extends Schema.Schema.Type<typeof EventsSearch> {}
+
 export const routes = {
   live: route("/", NoParams, LiveSearch),
   /** Live alone, for an iframe or a window of its own. */
   embed: route("/embed", NoParams, EmbedSearch),
   recordings: route("/recordings", NoParams, RecordingsSearch),
-  events: route("/events", NoParams, NoSearch),
+  events: route("/events", NoParams, EventsSearch),
   sources: route("/sources", NoParams, NoSearch),
   activity: route("/activity", NoParams, NoSearch),
   "whats-new": route("/whats-new", NoParams, NoSearch),

@@ -14,6 +14,7 @@ import {
 import type { TableColumn, TableRow } from "@timmo001/groundwork-ui";
 import { call } from "./api.ts";
 import { cameraLabel } from "./cameras.ts";
+import { eventSearch } from "./event-search.ts";
 import { phPlay } from "./icons.ts";
 import type { Clip } from "./recording-player.ts";
 import {
@@ -32,6 +33,8 @@ export interface EventsOptions {
   readonly onPlay: (clip: Clip) => void;
   /** Plays a camera on the Recordings page from a time, such as `2026-11-12T08:30:00`. */
   readonly onOpen: (camera: CameraId, at: string) => void;
+  /** Puts the words searched for by description in the address, or takes them out. */
+  readonly onSearch: (q: string | undefined) => void;
 }
 
 export interface EventsPage {
@@ -42,6 +45,10 @@ export interface EventsPage {
   ) => Promise<void>;
   /** Adds an event as it arrives, at the top. */
   readonly showEvent: (event: CameraEvent) => void;
+  /** Shows the search by description the address asks for. */
+  readonly open: (q: string | undefined) => void;
+  /** Closes anything open over the page as it's left. */
+  readonly leave: () => void;
 }
 
 const eventRow = (event: CameraEvent): TableRow => ({
@@ -143,8 +150,10 @@ export const eventsPage = (options: EventsOptions): EventsPage => {
     },
   });
 
+  const byWords = eventSearch(options);
+
   shownDay = events.day();
-  place?.prepend(events.table);
+  place?.prepend(byWords.element, events.table);
 
   if (clipsTable !== null) {
     clipsTable.columns = [
@@ -181,11 +190,14 @@ export const eventsPage = (options: EventsOptions): EventsPage => {
 
   return {
     start: async (cameras, today) => {
+      byWords.refresh();
       await Promise.all([showEvents(), showClips(cameras, today)]);
     },
     showEvent: (event) => {
       rows = [eventRow(event), ...rows];
       events.setRows(rows);
     },
+    open: byWords.open,
+    leave: byWords.leave,
   };
 };

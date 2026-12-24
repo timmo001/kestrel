@@ -507,6 +507,30 @@ After changing the server, restart it with `mise run serve:server:restart`.
 If it doesn't come up without a saved login, `op run` may be waiting for
 1Password to be unlocked.
 
+## Search by description
+
+Turn it on in Settings, Detection, to find things on Events by describing
+them, such as "a red car" or "someone with a dog". While it's on, Kestrel
+keeps a small picture of each person, vehicle, animal and parcel found, for 30
+days and up to 1 GB, the oldest going first, in `search` in the state folder.
+Only paired devices with full access can see them. They stay out of Kestrel's
+backups. Turning it off stops adding to them, and what's kept goes as it
+reaches 30 days.
+
+It needs detection on for at least one camera, as the detector reads each
+picture. What a camera finds itself is kept too, from a picture taken as it
+reports it. It starts empty and fills as things are found, and nothing is read
+from older recordings.
+
+Turning it on downloads the text model, 221 MB, first. A search then starts a
+process of its own, which takes about 1.2 GB of memory and goes after a minute
+without a search, so it only starts with 1.5 GB free. The first search takes a
+few seconds. The detector also takes about 1 GB more for reading the pictures,
+once, shared with Parcels. What you type isn't logged or kept.
+
+The closest matches are guesses. Colours at night, in infrared, and small or
+far things are the hardest.
+
 ## Backups
 
 A backup holds everything a server needs to come back as it was: the

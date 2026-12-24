@@ -35,6 +35,8 @@ recorder's channel 3, and its routes take the two as path segments.
 | `GET /api/events/`                                   | The newest 200 events, newest first; `?date=` for a whole day's, `?camera=` and `?kind=` to narrow them |
 | `GET /api/events/live`                               | Events as server-sent events                                                                            |
 | `GET /api/events/active`                             | What the detector has found and not yet seen end, in each zone, as the event that started it            |
+| `GET /api/events/search?q=…`                         | The kept finds closest to a description, closest first; see below                                       |
+| `GET /api/events/pictures/:id`                       | A kept find's picture, as a JPEG                                                                        |
 | `GET /api/health`                                    | 204 while the server is up                                                                              |
 | `GET /api/activity/jobs`                             | Each background job's state, progress, last run and last error                                          |
 | `GET /api/activity/usage`                            | Memory, CPU and disk use against the limits, and the last hour's readings                               |
@@ -113,6 +115,18 @@ starts nor ends: it comes once, as they leave.
 The server keeps
 them for 30 days, up to 50 MB in all, filed by the day they happened, and
 they go in backups.
+
+With [search by description](/running#search-by-description) on,
+`/api/events/search?q=a%20red%20car` returns up to 12 kept finds, the closest
+first, each with its `id`, `camera`, `kind` (`person`, `vehicle`, `animal` or
+`parcel`), `zone` or `null`, `time`, when its picture was taken, and `score`,
+how close its picture is to the words. `score` only orders them: it isn't a
+percentage, and the closest may still not be what was asked for. It returns
+`[]` while nothing is kept. Its picture is at `/api/events/pictures/:id`.
+Errors carry a `message` fit to show: `BadSearch` (400, no words or more than
+200 characters), `SearchOff` (409), and `SearchDownloading`, `SearchNoMemory`
+or `SearchUnavailable` (503). A picture that's gone is a 404, `NoPicture`.
+Both need full access, so a device paired for pictures only gets 403.
 
 ## Pairing
 
