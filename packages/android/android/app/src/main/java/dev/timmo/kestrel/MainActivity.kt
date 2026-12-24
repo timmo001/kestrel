@@ -52,6 +52,9 @@ class MainActivity : ShellActivity() {
   /** Whether the push subscription was sent again since the app started. */
   private var pushRefreshed = false
 
+  /** Ends the watch for a widget starting to wait, while the app is on screen. */
+  private var stopWatching: (() -> Unit)? = null
+
   /** What the page shows full screen, such as a player, while it does. */
   private var fullScreen: Pair<View, WebChromeClient.CustomViewCallback>? = null
 
@@ -213,16 +216,36 @@ class MainActivity : ShellActivity() {
     WidgetSignIn.appOpened(this, ::refreshWidgets)
   }
 
+  /** [pairWidgets], unless the page showing isn't at Kestrel's address. */
+  private fun pairFromKestrel() {
+    val address = Address.get(this) ?: return
+
+    if (webView.url?.let(Address::originOf) == Address.originOf(address)) pairWidgets()
+  }
+
+  /**
+   * A widget can start waiting while the app is on screen, such as when the
+   * app was opened before its refresh had answered. Off screen nothing is
+   * watched, so a load never pairs.
+   */
+  override fun onStart() {
+    super.onStart()
+    stopWatching = WidgetSignIn.whenWanted(this, ::pairFromKestrel)
+  }
+
+  override fun onStop() {
+    stopWatching?.invoke()
+    stopWatching = null
+    super.onStop()
+  }
+
   /**
    * An app already up loads no page on the way back to it, so a widget that was
    * unpaired meanwhile signs in again here.
    */
   override fun onResume() {
     super.onResume()
-
-    val address = Address.get(this) ?: return
-
-    if (webView.url?.let(Address::originOf) == Address.originOf(address)) pairWidgets()
+    pairFromKestrel()
   }
 
   /**

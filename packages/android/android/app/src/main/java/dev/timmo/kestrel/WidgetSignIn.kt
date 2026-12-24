@@ -11,6 +11,7 @@
 package dev.timmo.kestrel
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.webkit.CookieManager
 import dev.timmo.groundwork.shell.ShellHttp
@@ -103,6 +104,22 @@ object WidgetSignIn {
   fun want(context: Context) = prefs(context).edit().putBoolean(WAITING, true).apply()
 
   /**
+   * Runs [wanted] on the main thread when something starts waiting for a
+   * sign-in, until the answer is run.
+   */
+  fun whenWanted(context: Context, wanted: () -> Unit): () -> Unit {
+    val prefs = prefs(context.applicationContext)
+    val listener =
+      SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == WAITING && prefs.getBoolean(WAITING, false)) wanted()
+      }
+
+    prefs.registerOnSharedPreferenceChangeListener(listener)
+
+    return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+  }
+
+  /**
    * The token for [address], pairing when there's none. Blocks, so call it off
    * the main thread, and only while the person is there: never from a load.
    */
@@ -110,7 +127,11 @@ object WidgetSignIn {
     synchronized(pairing) {
       val prefs = prefs(context)
 
-      token(context, address)?.let { return Pairing.Paired(it, prefs.getString(DEVICE, null).orEmpty()) }
+      token(context, address)?.let {
+        // Or the next to start waiting would go unnoticed
+        prefs.edit().remove(WAITING).apply()
+        return Pairing.Paired(it, prefs.getString(DEVICE, null).orEmpty())
+      }
 
       val before = prefs.getString(DEVICE, null)?.takeIf { prefs.getString(ADDRESS, null) == address }
       val send = { method: String, path: String, body: String? ->
