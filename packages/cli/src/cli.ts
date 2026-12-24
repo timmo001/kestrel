@@ -966,6 +966,77 @@ const bytesText = (bytes: number) =>
 /** An ISO time as `2026-11-13 19:20`. */
 const shortTime = (iso: string) => iso.replace("T", " ").slice(0, 16);
 
+/** Why an upload stopped `sent` bytes into a backup of `size`. */
+const uploadStopped = (sent: number, size: number) =>
+  sent < size
+    ? `The upload stopped after ${bytesText(sent)} of ${bytesText(size)}, so nothing on the server changed. For a large backup or a poor connection, copy the file into \`backups\` in the server's state folder with a tool that can carry on, such as rsync, keeping a name like kestrel-….kestrel-backup, then restore it by that name`
+    : "All of the backup was sent, but the server didn't answer. `kestrel jobs` shows whether it's restoring";
+
+/** Sends a backup file to restore, saying how far it is on one line where `show`. */
+const uploadBackup = Effect.fn("uploadBackup")(function* (
+  file: string,
+  options: {
+    readonly recordings: RestoreMode;
+    readonly passphrase: string | undefined;
+    readonly show: boolean;
+  },
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const client = yield* ServerClient;
+  const size = Number((yield* fs.stat(file)).size);
+  const { passphrase } = options;
+  let sent = 0;
+  let line = "";
+
+  const data = fs.stream(file).pipe(
+    Stream.tap((chunk) =>
+      Effect.sync(() => {
+        sent += chunk.length;
+
+        const next = `Sent ${bytesText(sent)} of ${bytesText(size)}`;
+
+        if (options.show && next !== line) {
+          line = next;
+          process.stderr.write(`\r\u001B[K${line}`);
+        }
+      }),
+    ),
+  );
+
+  const endLine = Effect.sync(() => {
+    if (line !== "") process.stderr.write("\n");
+
+    line = "";
+  });
+
+  yield* client
+    .call((api) =>
+      api.backups
+        .upload({
+          query: { recordings: options.recordings },
+          headers: {
+            [passphraseHeader]:
+              passphrase === undefined
+                ? undefined
+                : encodeURIComponent(passphrase),
+          },
+          payload: data,
+        })
+        .pipe(
+          // Anything but the server's own answer, or its turning this CLI away
+          Effect.mapError((error) =>
+            HttpClientError.isHttpClientError(error) && !isRefused(error)
+              ? new Error(uploadStopped(sent, size))
+              : error,
+          ),
+        ),
+    )
+    .pipe(
+      Effect.ensuring(endLine),
+      Effect.onInterrupt(() => Console.error(uploadStopped(sent, size))),
+    );
+});
+
 /**
  * The passphrase a backup locks or opens with: `KESTREL_BACKUP_PASSPHRASE`,
  * else typed at the terminal, so it's never on a command line. `twice` asks
@@ -1305,18 +1376,11 @@ const backupsRestore = Command.make(
       : undefined;
 
     if (here) {
-      yield* client.call((api) =>
-        api.backups.upload({
-          query: { recordings },
-          headers: {
-            [passphraseHeader]:
-              passphrase === undefined
-                ? undefined
-                : encodeURIComponent(passphrase),
-          },
-          payload: fs.stream(backup),
-        }),
-      );
+      yield* uploadBackup(backup, {
+        recordings,
+        passphrase,
+        show: !json && process.stderr.isTTY === true,
+      });
     } else {
       yield* client.call((api) =>
         api.backups.restore({
