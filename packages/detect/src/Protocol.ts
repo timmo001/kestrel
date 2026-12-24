@@ -126,6 +126,16 @@ export interface EmbeddedMessage {
   readonly message: string | null;
 }
 
+/**
+ * To the detector run as search's text half: the words to embed, answered by
+ * an `embedded` with the same `id`.
+ */
+export interface WordsRequest {
+  readonly type: "words";
+  readonly id: number;
+  readonly words: string;
+}
+
 /** To the server: something went wrong, such as a stream that won't open. */
 export interface ProblemMessage {
   readonly type: "problem";

@@ -35,6 +35,8 @@ import { bestFrames } from "./BestFrame.ts";
 import { pictureReader, type Picture } from "./Frames.ts";
 import { motionWatcher } from "./Motion.ts";
 import * as Parcels from "./Parcels.ts";
+import { textSearch } from "./TextSearch.ts";
+import { turns } from "./Turns.ts";
 import type {
   Box,
   Incoming,
@@ -55,9 +57,30 @@ const { values: options } = parseArgs({
     ffmpeg: { type: "string", default: "ffmpeg" },
     device: { type: "string", default: "GPU" },
     parcels: { type: "string" },
+    mode: { type: "string" },
+    tokenizer: { type: "string" },
     help: { type: "boolean", default: false },
   },
 });
+
+// Before any model loads, as search's text half needs none of the detector's
+if (options.mode === "text") {
+  if (
+    options.runtime === undefined ||
+    options.model === undefined ||
+    options.tokenizer === undefined
+  ) {
+    process.exit(2);
+  }
+
+  await textSearch({
+    runtime: options.runtime,
+    model: options.model,
+    tokenizer: options.tokenizer,
+  });
+
+  process.exit(0);
+}
 
 // So the server knows it among its processes, such as to leave its memory out of Kestrel's limit
 process.title = "kestrel-detect";
@@ -146,12 +169,15 @@ const visionRequest = (file: string) =>
     return each.createInferRequest();
   }));
 
-/** SigLIP's last look, as its one request can't take two at once. */
-let looked: Promise<unknown> = Promise.resolve();
+/** SigLIP's looks, one at a time, as its one request can't take two at once. */
+const siglipTurn = turns();
 
-/** SigLIP's embedding of a box of a picture, or none when it gives none. */
-const embeddingOf = (file: string, picture: Picture, box: Box) => {
-  const embedding = looked.then(async () => {
+/**
+ * SigLIP's embedding of a box of a picture, or none when it gives none. The
+ * parcel look goes `first`, as the detection loop waits for it.
+ */
+const embeddingOf = (file: string, picture: Picture, box: Box, first = false) =>
+  siglipTurn(async () => {
     const vision = await visionRequest(file);
 
     const result = await vision.inferAsync([
@@ -164,12 +190,7 @@ const embeddingOf = (file: string, picture: Picture, box: Box) => {
       ?.getData();
 
     return output instanceof Float32Array ? output.slice() : undefined;
-  });
-
-  looked = embedding.catch(() => {});
-
-  return embedding;
-};
+  }, first);
 
 const base64Of = (floats: Float32Array) =>
   Buffer.from(floats.buffer, floats.byteOffset, floats.byteLength).toString(
@@ -425,7 +446,7 @@ const sendParcel = (camera: Watching, parcel: Delivered<Kept> | undefined) => {
 const parcelLookAt =
   (picture: Picture, at: number, file: string): Look<Kept> =>
   async (box, hold) => {
-    const embedding = await embeddingOf(file, picture, box);
+    const embedding = await embeddingOf(file, picture, box, true);
 
     if (embedding === undefined) return undefined;
 

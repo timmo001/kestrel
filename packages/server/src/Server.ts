@@ -52,6 +52,7 @@ import { Library } from "./Library.ts";
 import { Push } from "./Push.ts";
 import * as Recording from "./Recording.ts";
 import { Releases } from "./Releases.ts";
+import { Search } from "./Search.ts";
 import { SearchStore } from "./SearchStore.ts";
 import { Restart } from "./Restart.ts";
 import { Sources } from "./Sources.ts";
@@ -481,6 +482,7 @@ export const layer = (options: ServeOptions) =>
         ingressPort: options.ingressPort,
       }),
     ),
+    Layer.provide(Search.layer),
     Layer.provide([
       Go2rtc.layer,
       Attention.layer,

@@ -120,6 +120,9 @@ test("a device that can only see pictures reads cameras and pictures, and nothin
         ["GET", "/api/devices/", 403],
         ["DELETE", "/api/devices/before", 403],
         ["GET", "/api/alerts/pictures/abc", 403],
+        // Search by description and what it keeps are for full access alone
+        ["GET", "/api/events/search?q=a+red+car", 403],
+        ["GET", "/api/events/pictures/abc", 403],
         ["GET", "/go2rtc/api/ws", 403],
         ["GET", "/go2rtc/api/streams", 403],
         ["GET", "/go2rtc", 403],

@@ -123,6 +123,24 @@ const job: Job = {
   since: "",
 };
 
+/** What runs the detector: Node, and the detector's script. */
+export const detectorProgram = Effect.gen(function* () {
+  const path = yield* Path.Path;
+
+  const node = yield* Config.String("KESTREL_NODE").pipe(
+    Config.withDefault("node"),
+  );
+
+  // The detector built into the app, or else its source beside the server's
+  const script = yield* Config.String("KESTREL_DETECT").pipe(
+    Config.withDefault(
+      path.join(import.meta.dir, "..", "..", "detect", "src", "main.ts"),
+    ),
+  );
+
+  return { node, script };
+});
+
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const sources = yield* Sources;
@@ -132,18 +150,7 @@ export const layer = Layer.effectDiscard(
     const pictures = yield* Pictures;
     const searchStore = yield* SearchStore;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const path = yield* Path.Path;
-
-    const node = yield* Config.String("KESTREL_NODE").pipe(
-      Config.withDefault("node"),
-    );
-
-    // The detector built into the app, or else its source beside the server's
-    const script = yield* Config.String("KESTREL_DETECT").pipe(
-      Config.withDefault(
-        path.join(import.meta.dir, "..", "..", "detect", "src", "main.ts"),
-      ),
-    );
+    const { node, script } = yield* detectorProgram;
 
     const ffmpeg = yield* Config.String("KESTREL_FFMPEG").pipe(
       Config.withDefault("ffmpeg"),

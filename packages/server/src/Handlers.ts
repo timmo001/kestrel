@@ -32,7 +32,9 @@ import { AlertPictures } from "./AlertPictures.ts";
 import { Pictures } from "./Pictures.ts";
 import { Releases } from "./Releases.ts";
 import { Alerts } from "./Alerts.ts";
-import { Api, passphraseHeader, sessionCookie } from "./Api.ts";
+import { Api, NoPicture, passphraseHeader, sessionCookie } from "./Api.ts";
+import { Search } from "./Search.ts";
+import { SearchStore } from "./SearchStore.ts";
 import { Attention } from "./Attention.ts";
 import { Backups, type Download } from "./Backups.ts";
 import { cookieOptions, Devices } from "./Devices.ts";
@@ -309,8 +311,30 @@ const EventsHandlers = HttpApiBuilder.group(
   "events",
   Effect.fn(function* (handlers) {
     const store = yield* EventStore;
+    const search = yield* Search;
+    const searchStore = yield* SearchStore;
 
     return handlers
+      .handle("search", ({ query }) => search.find(query.q))
+      .handle("picture", ({ params }) =>
+        searchStore.still(params.id).pipe(
+          Effect.flatMap(
+            Option.match({
+              onNone: () =>
+                Effect.fail(
+                  new NoPicture({ message: "That picture is no longer kept." }),
+                ),
+              onSome: (data) =>
+                Effect.succeed(
+                  HttpServerResponse.uint8Array(data, {
+                    contentType: "image/jpeg",
+                    headers: { "cache-control": "private, max-age=86400" },
+                  }),
+                ),
+            }),
+          ),
+        ),
+      )
       .handle("recent", ({ query }) =>
         (query.date === undefined ? store.recent : store.day(query.date)).pipe(
           Effect.map((list) =>

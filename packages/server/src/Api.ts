@@ -16,6 +16,7 @@ import {
   CameraKey,
   Details,
   EventKind,
+  FoundMatch,
   InvalidSettings,
   KindInfo,
   Limits,
@@ -57,11 +58,46 @@ export const RecordedStream = Schema.Literals(["main", "sub"]);
 /** A camera's id, as the two path segments of its routes. */
 const cameraParams = { source: SourceId, camera: CameraKey };
 
-/** No alert picture has that id, or it's gone, or a camera has no frame to give right now. */
+/** No alert picture or find's picture has that id, or it's gone, or a camera has no frame to give right now. */
 export class NoPicture extends Schema.TaggedError<NoPicture>()(
   "NoPicture",
   { message: Schema.String },
   { httpApiStatus: 404 },
+) {}
+
+/** There are no words to search for, or too many. */
+export class BadSearch extends Schema.TaggedError<BadSearch>()(
+  "BadSearch",
+  { message: Schema.String },
+  { httpApiStatus: 400 },
+) {}
+
+/** Search by description is off in the settings. */
+export class SearchOff extends Schema.TaggedError<SearchOff>()(
+  "SearchOff",
+  { message: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
+/** The text model search needs hasn't arrived yet. */
+export class SearchDownloading extends Schema.TaggedError<SearchDownloading>()(
+  "SearchDownloading",
+  { message: Schema.String },
+  { httpApiStatus: 503 },
+) {}
+
+/** Too little memory is free to start the text model. */
+export class SearchNoMemory extends Schema.TaggedError<SearchNoMemory>()(
+  "SearchNoMemory",
+  { message: Schema.String },
+  { httpApiStatus: 503 },
+) {}
+
+/** This machine can't run the search, or couldn't get what it needs to. */
+export class SearchUnavailable extends Schema.TaggedError<SearchUnavailable>()(
+  "SearchUnavailable",
+  { message: Schema.String },
+  { httpApiStatus: 503 },
 ) {}
 
 /** A camera's errors, on top of its own route's. */
@@ -295,6 +331,29 @@ export class EventsGroup extends HttpApiGroup.make("events")
      */
     HttpApiEndpoint.get("active", "/active", {
       success: Schema.Array(CameraEvent),
+    }),
+    /**
+     * The kept finds closest to a description, closest first. Needs search by
+     * description on. What's asked isn't logged or kept.
+     */
+    HttpApiEndpoint.get("search", "/search", {
+      query: { q: Schema.String },
+      success: Schema.Array(FoundMatch),
+      error: [
+        BadSearch,
+        SearchOff,
+        SearchDownloading,
+        SearchNoMemory,
+        SearchUnavailable,
+      ],
+    }),
+    /** A find's picture, by the id `search` gives, as a JPEG. */
+    HttpApiEndpoint.get("picture", "/pictures/:id", {
+      params: { id: Schema.String },
+      success: Schema.Uint8Array.pipe(
+        HttpApiSchema.asUint8Array({ contentType: "image/jpeg" }),
+      ),
+      error: [NoPicture],
     }),
   )
   .prefix("/api/events") {}

@@ -55,3 +55,18 @@ export const CameraEvent = Schema.Struct({
 });
 
 export interface CameraEvent extends Schema.Schema.Type<typeof CameraEvent> {}
+
+/** A find that search by description matched against the words asked. */
+export const FoundMatch = Schema.Struct({
+  /** Its picture is at `/api/events/pictures/<id>`. */
+  id: Schema.String,
+  camera: CameraId,
+  kind: Schema.Literals(["person", "vehicle", "animal", "parcel"]),
+  zone: Schema.NullOr(Schema.String),
+  /** When its picture was taken, as an ISO time. */
+  time: Schema.String,
+  /** How close its picture is to the words, higher being closer. */
+  score: Schema.Number,
+});
+
+export interface FoundMatch extends Schema.Schema.Type<typeof FoundMatch> {}
