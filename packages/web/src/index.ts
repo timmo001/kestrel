@@ -63,7 +63,7 @@ import { followAlertSounds } from "./alert-sounds.ts";
 import { pairPage } from "./pair.ts";
 import { recordingsPage } from "./recordings.ts";
 import { currentLocation, href, navigate, type Location } from "./router.ts";
-import { barDragIgnore, find } from "./shared.ts";
+import { barDragIgnore, find, isoDay } from "./shared.ts";
 import { settingsPage } from "./settings.ts";
 import { activityPage } from "./activity.ts";
 import { attentionAlert, isStorageNote, sourcesPage } from "./sources.ts";
@@ -251,7 +251,17 @@ let cameras: ReadonlyArray<Camera> | undefined;
 
 // Recordings: its cameras, day and the time to play from live in the address
 const recordings = recordingsPage({
-  onPick: (search) => navigate(href("recordings", { search })),
+  onPick: (search) => {
+    const next = href("recordings", { search });
+
+    // Today asked for while a day that has passed shows can leave the address
+    // as it is, so it's followed here
+    if (new URL(next, location.href).href === location.href) {
+      recordings.open(search);
+    } else {
+      navigate(next);
+    }
+  },
 });
 
 // Events: a clip plays on the Recordings page, on its own day and camera,
@@ -399,10 +409,29 @@ const showSources = async (list: ReadonlyArray<SourceInfo>) => {
 
   const clock = await sources.show(list, attention);
 
-  today = clock?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
+  today = clock?.slice(0, 10) ?? isoDay(new Date());
 
+  recordings.today(today);
   commands.update({ sources: list, today });
 };
+
+/**
+ * Back on Recordings, from another page or the background: today is read at
+ * once rather than at the next check, so it moves on before anything's pressed.
+ */
+const backToRecordings = async () => {
+  const list = await call((api) => api.sources.list()).catch(() => null);
+
+  if (list !== null) await showSources(list);
+
+  recordings.today(today, true);
+};
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && currentPage === "recordings") {
+    void backToRecordings();
+  }
+});
 
 // Pages: one shown at a time, from the router's current location, so each
 // has an address of its own and back and forward move between them
@@ -489,6 +518,8 @@ const showPage = (location: Location) => {
   if (page === left) return;
 
   currentPage = page;
+
+  if (page === "recordings" && left !== undefined) void backToRecordings();
 
   // The embed is Live alone, with nothing of the app around it
   document.documentElement.toggleAttribute("data-embed", page === "embed");

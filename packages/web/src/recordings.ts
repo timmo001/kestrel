@@ -4,13 +4,13 @@
  * filling the window, with the clip and the day's recordings below. Play,
  * Stop, a frame at a time, the recordings either side, speed, quality, Cut for a
  * clip, Capture for a still and Download, then the recorder's clock, zoom
- * and full screen. The cameras and day come from the address; where it was,
- * its speed, quality and the timeline's zoom are kept in this browser for next
- * time, and the picture's zoom only while the page is open.
+ * and full screen. The cameras and day come from the address, without a day
+ * it's today; where it was, its speed, quality and the timeline's zoom are kept
+ * in this browser for next time, and the picture's zoom only while the page is
+ * open.
  */
 import {
   cameraParts,
-  LocalDate,
   LocalTime,
   type Camera,
   type CameraId,
@@ -190,7 +190,6 @@ const Position = Schema.Struct({
 const decodePosition = Schema.decodeUnknownOption(Position);
 const decodeCamera = Schema.decodeUnknownOption(SavedCamera);
 const decodeCameras = Schema.decodeUnknownOption(Schema.Array(SavedCamera));
-const isDate = Schema.is(LocalDate);
 
 /** What's kept, each part checked, since anyone can edit it. */
 const kept = () => {
@@ -207,7 +206,6 @@ const kept = () => {
 
   const position = Option.getOrUndefined(decodePosition(values?.["position"]));
   const positionCamera = position?.camera ?? position?.channel;
-  const date = values?.["date"];
   const speed = values?.["speed"];
   const quality = values?.["quality"];
   const tiling = values?.["tiling"];
@@ -216,7 +214,6 @@ const kept = () => {
   return {
     camera,
     cameras: ticked !== undefined && ticked.length > 0 ? ticked : undefined,
-    date: isDate(date) ? date : undefined,
     speed: isText(speed) && isSpeed(Number(speed)) ? speed : "1",
     quality: isQuality(quality) ? quality : "automatic",
     smart: tiling !== "fixed",
@@ -259,6 +256,11 @@ export interface RecordingsPage {
   readonly start: (today: string, cameras: ReadonlyArray<Camera>) => void;
   /** Shows what the address asks for: cameras, a day and a time to play. */
   readonly open: (search: RecordingsSearch) => void;
+  /**
+   * Today, each time it's read, and whether the page has just been come back
+   * to, from another page or the background.
+   */
+  readonly today: (today: string, back?: boolean) => void;
   /** Pauses, for when the page is left. */
   readonly pause: () => void;
   /** Gives the player the focus, so the keyboard controls work at once. */
@@ -371,6 +373,12 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
   /** What the address asked for before the cameras were known. */
   let waiting: RecordingsSearch | undefined;
+
+  /** What the address last asked for. */
+  let asked: RecordingsSearch | undefined;
+
+  /** Whether this is the page showing. */
+  let showing = false;
 
   /** The last `at` played, so the same address doesn't play it again. */
   let playedAt: string | undefined;
@@ -1569,8 +1577,15 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
           date,
         };
 
+  /**
+   * Asks the address for cameras and a day, today left out, so the address
+   * doesn't hold on to it once it has passed.
+   */
+  const ask = ({ date, ...search }: RecordingsSearch) =>
+    options.onPick(date === lastDay ? search : { ...search, date });
+
   /** Asks the address for the picked day, on these cameras. */
-  const pick = (date: string) => options.onPick(searchFor(date));
+  const pick = (date: string) => ask(searchFor(date));
 
   /** The days with recordings on any camera in a month, such as `2026-11`. */
   const recordedDaysIn = async (month: string) =>
@@ -1643,6 +1658,13 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     b: ReadonlyArray<CameraId>,
   ) => a.length === b.length && a.every((id) => b.includes(id));
 
+  /** Recordings stop at the last day, so there's no day after it to go to. */
+  const showLastDay = () => {
+    if (dayPicker !== null) dayPicker.max = lastDay;
+
+    if (nextDay !== null) nextDay.disabled = lastDay !== "" && day >= lastDay;
+  };
+
   /** Shows cameras and a day: the month's recorded days and the day's recordings. */
   const show = async (picked: {
     camera: CameraId;
@@ -1661,7 +1683,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     camera = picked.camera;
     ticked = picked.cameras;
     day = picked.date;
-    keep(storageKey, { camera, cameras: [...ticked], date: day });
+    keep(storageKey, { camera, cameras: [...ticked] });
 
     // On the same day, the cameras ticked show at once, those just added
     // shimmering on the player and the timeline until their recordings come,
@@ -1697,13 +1719,9 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
     if (cameraSelect !== null) cameraSelect.values = [...ticked];
 
-    // Recordings stop at the last day, so there's no day after it to go to
-    if (dayPicker !== null) {
-      dayPicker.value = day;
-      dayPicker.max = lastDay;
-    }
+    if (dayPicker !== null) dayPicker.value = day;
 
-    if (nextDay !== null) nextDay.disabled = lastDay !== "" && day >= lastDay;
+    showLastDay();
 
     // The recordings don't wait on the month's days
     const shown = showRecordings();
@@ -1776,7 +1794,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
       if (only !== undefined && placeOf(only) !== -1) {
         cameraSelect.close();
-        options.onPick({ camera: only, date: day });
+        ask({ camera: only, date: day });
 
         return;
       }
@@ -1786,12 +1804,12 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
         .slice(-mostCameras);
 
       if (picks.length === 0) {
-        options.onPick({ cameras: [], date: day });
+        ask({ cameras: [], date: day });
 
         return;
       }
 
-      options.onPick({
+      ask({
         camera: picks.includes(camera) ? camera : (picks[0] ?? camera),
         ...(picks.length > 1 && { cameras: inOrder(picks) }),
         date: day,
@@ -1799,7 +1817,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     });
   }
 
-  pickCamera = (picked) => options.onPick(searchFor(day, picked));
+  pickCamera = (picked) => ask(searchFor(day, picked));
 
   /** Shows what the address asks for, filling in what it leaves out. */
   const follow = async (search: RecordingsSearch) => {
@@ -1808,7 +1826,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
     // An address with no cameras at all, as Clear leaves, plays none
     if (search.camera === undefined && search.cameras?.length === 0) {
-      const date = search.date ?? day;
+      const date = search.date ?? lastDay;
 
       if (date !== day || ticked.length > 0) {
         await show({ camera: "", cameras: [], date });
@@ -1836,7 +1854,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     const wanted = {
       camera: lead,
       cameras: set,
-      date: search.date ?? saved.date ?? lastDay,
+      date: search.date ?? lastDay,
     };
 
     if (wanted.date !== day || !sameCameras(wanted.cameras, ticked)) {
@@ -1880,6 +1898,29 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     }
 
     resumed = true;
+  };
+
+  /**
+   * Moves an address with no day on to today once the day shown has passed. It
+   * never stops anything playing, and in view it leaves a loaded recording be.
+   */
+  const moveOn = (back: boolean) => {
+    if (
+      !showing ||
+      document.hidden ||
+      asked?.date !== undefined ||
+      day === "" ||
+      day === lastDay ||
+      player?.paused() === false ||
+      (!back && player?.clip() !== undefined)
+    ) {
+      return;
+    }
+
+    // Else the day left stays on the screen where today has nothing yet
+    player?.stop();
+    hideNote();
+    void show({ camera, cameras: ticked, date: lastDay });
   };
 
   // Keyboard controls, as YouTube's: they work anywhere on the page but in a
@@ -2089,7 +2130,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
         const lead = left.includes(camera) ? camera : (left[0] ?? list[0]?.id);
 
         if (lead !== undefined) {
-          options.onPick({
+          ask({
             camera: lead,
             ...(left.length > 1 && { cameras: left }),
             date: day,
@@ -2098,10 +2139,19 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
       }
     },
     open: (search) => {
+      asked = search;
+      showing = true;
+
       if (cameras.length === 0) waiting = search;
       else void follow(search);
     },
+    today: (today, back = false) => {
+      lastDay = today;
+      showLastDay();
+      moveOn(back);
+    },
     pause: () => {
+      showing = false;
       player?.pause();
       keepPosition(true);
     },

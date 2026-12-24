@@ -464,7 +464,7 @@ export const searchOptions = (data: SearchData): ReadonlyArray<OptionItem> => {
           value: encodeValue({
             kind: "recordings",
             ...(data.camera !== undefined && { camera: data.camera }),
-            date,
+            ...(offset > 0 && { date }),
           }),
           label: `Recordings: ${dayName(date, data.today, offset)}`,
           icon: phCalendarBlank,
@@ -556,7 +556,6 @@ const actions = (
             value: encodeValue({
               kind: "recordings",
               ...(data.camera !== undefined && { camera: data.camera }),
-              date: data.today,
             }),
             label: "Jump to today's recordings",
             icon: phFilmStrip,
@@ -571,7 +570,6 @@ const actions = (
               value: encodeValue({
                 kind: "recordings",
                 camera: camera.id,
-                date: data.today,
               }),
               label: `Play back ${cameraName(camera)} today`,
               icon: phCamera,
@@ -671,7 +669,7 @@ export const linkOptions = (
               value: encodeValue({
                 kind: "recordings",
                 camera: camera.id,
-                ...(day !== undefined && { date: day }),
+                ...(date !== undefined && { date }),
                 ...(at !== undefined && { at }),
               }),
               label: `Play back ${name}${day === undefined ? "" : ` on ${day}`}`,

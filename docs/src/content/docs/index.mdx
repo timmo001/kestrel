@@ -76,7 +76,8 @@ sessions, passes on what they report, and runs go2rtc for the video. See
 - **Pages:** Live, Recordings, Events, Sources, Activity and Settings each
   have an address of their own, such as `/recordings?camera=swann/1&date=2026-11-11`, or
   `/recordings?camera=swann/1&cameras=swann/1,swann/3,swann/4&date=2026-11-11`
-  for several cameras together. Live takes the same: `/?camera=swann/1`
+  for several cameras together. Without a `date`, Recordings opens on today.
+  Live takes the same: `/?camera=swann/1`
   shows that camera alone, and `/?cameras=swann/1,swann/3` those cameras,
   without changing where Live is left for next time. A camera's id is its
   source's and its own, such as `swann/3` for the recorder's channel 3.
