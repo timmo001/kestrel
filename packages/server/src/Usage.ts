@@ -7,7 +7,8 @@
  * recordings use every 10 minutes. Background work, such as copying from
  * sources, waits in `whenRoom` while Kestrel or the machine is past a
  * limit; live view and recording never do. Kestrel's memory limit leaves
- * out the detector's, which stays the same while detection is on.
+ * out the detector's, which stays the same while detection is on, and
+ * search's, which goes about a minute after the last search.
  *
  * @module
  */
@@ -51,8 +52,8 @@ const ticksPerSecond = 100;
 
 const megabyte = 1024 * 1024;
 
-/** The name Kestrel's detector gives its process (see `packages/detect`). */
-const detectorName = "kestrel-detect";
+/** The names of the processes that hold a model (see `packages/detect`). */
+const modelNames = new Set(["kestrel-detect", "kestrel-search"]);
 
 /**
  * How much of the last 10 seconds something waited for memory or the disk,
@@ -339,9 +340,9 @@ export class Usage extends Context.Service<
           load: loadavg()[0] ?? 0,
           kestrelMemory: each.reduce(
             (total, proc) =>
-              // The detector's model and GPU buffers stay the same size, so
-              // they'd only ever hold background work back
-              proc.name === detectorName ? total : total + proc.memory,
+              // A model would only ever hold background work back: the
+              // detector's stays the same size, and search's soon goes
+              modelNames.has(proc.name) ? total : total + proc.memory,
             0,
           ),
           kestrelCpu: each.reduce((total, proc) => total + proc.cpu, 0),
