@@ -187,8 +187,8 @@
     },
     "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetSetup.kt": {
       "item": "android-widgets",
-      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
-      "hash": "1db46ac475b28511d89eea9d15e9759214616499109a37445f0c245c498561dc"
+      "sha": "d2d5554f57576a1372d7664116deb73527b4eefd",
+      "hash": "582ff49033baa487da1a6812cccfee444b85eee4b60825df35bea81b87034d5b"
     },
     "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetStore.kt": {
       "item": "android-widgets",
@@ -197,8 +197,8 @@
     },
     "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetTicks.kt": {
       "item": "android-widgets",
-      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
-      "hash": "5412730a041e4b50b12465920930fcf0eeedf4ca73620bc37b050a74fe9e7e4e"
+      "sha": "d2d5554f57576a1372d7664116deb73527b4eefd",
+      "hash": "a9b06c990a4c7b6d78502df6cc215a08bc068c7dc1e5598b3ef2ed9bb0531072"
     },
     "packages/android/android/widgets/src/main/res/drawable/gw_widget_background.xml": {
       "item": "android-widgets",

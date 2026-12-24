@@ -204,11 +204,12 @@ abstract class WidgetSetup : ComponentActivity() {
 
   private fun list(found: List<WidgetItem>) {
     val ids = found.map { it.id }
+    val before = WidgetStore(this).choice(id)
 
     items = found
 
     if (!restored) {
-      ticks = WidgetTicks.of(WidgetStore(this).choice(id), many)
+      ticks = WidgetTicks.of(before, many)
       restored = true
     }
 
@@ -242,7 +243,7 @@ abstract class WidgetSetup : ComponentActivity() {
       box.minHeight = dp(56)
       box.setPaddingRelative(dp(12), dp(4), 0, dp(4))
       box.setOnClickListener {
-        ticks = if (many) ticks.tick(item.id, box.isChecked, ids) else WidgetTicks(setOf(item.id))
+        ticks = if (many) ticks.tick(item.id, box.isChecked, ids, before) else WidgetTicks(setOf(item.id))
         changed()
       }
       boxes.add(box)

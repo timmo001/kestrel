@@ -10,11 +10,15 @@ internal data class WidgetTicks(val ids: Set<String> = emptySet(), val all: Bool
 
   fun everything(listed: List<String>) = ids.containsAll(listed)
 
-  /** Ticking the last unticked item means all of them. */
-  fun tick(id: String, on: Boolean, listed: List<String>): WidgetTicks {
+  /**
+   * Ticking the last unticked item means all of them, unless that's back to
+   * the picks in [before]: with others away, those can be all that's listed.
+   */
+  fun tick(id: String, on: Boolean, listed: List<String>, before: WidgetChoice?): WidgetTicks {
     val next = if (on) ids + id else ids - id
+    val asBefore = before is WidgetChoice.Picked && next == before.ids.toSet()
 
-    return WidgetTicks(next, all = on && next.containsAll(listed))
+    return WidgetTicks(next, all = on && !asBefore && next.containsAll(listed))
   }
 
   /** The button that ticks everything, or clears it all, listed or not. */
