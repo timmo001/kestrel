@@ -56,7 +56,7 @@ class ShellWidgetJobService : JobService() {
         store.ticket(id)
       } ?: break
       val provider = ShellWidgets.info(context, id)?.let(ShellWidgets::provider) ?: break
-      val task = FutureTask { provider.load(context, id, ticket.choice ?: WidgetChoice.All) }
+      val task = FutureTask { provider.load(context, id, ticket.choice ?: WidgetChoice.All()) }
 
       Thread(task).start()
 

@@ -41,10 +41,11 @@ sealed interface CameraPlan {
 private fun sourceOf(id: String) = id.substringBefore('/')
 
 /**
- * What to show of [listed], in its order, for [choice]. A source that hasn't
- * connected since the server started has no cameras listed, so a camera that
- * isn't listed is only gone when another of its source is. [one] is a widget
- * of one camera, which stays, offline, where a list would leave it out.
+ * What to show of [listed] for [choice], in the order you set, then the
+ * list's. A source that hasn't connected since the server started has no
+ * cameras listed, so a camera that isn't listed is only gone when another of
+ * its source is. [one] is a widget of one camera, which stays, offline, where
+ * a list would leave it out.
  */
 fun planCameras(
   one: Boolean,
@@ -56,7 +57,7 @@ fun planCameras(
     listed
       .filter { camera ->
         when (choice) {
-          WidgetChoice.All -> camera.showing
+          is WidgetChoice.All -> camera.showing
           is WidgetChoice.Picked -> camera.id in choice.ids
         }
       }
@@ -70,7 +71,8 @@ fun planCameras(
     if (one) {
       missing.forEach { id -> tiles.add(CameraTile(id, kept.find { it.id == id }?.name ?: id, fetch = false)) }
     } else {
-      // Each goes after the camera it followed last time, so tiles don't move about
+      // Each goes after the camera it followed last time, so tiles don't move
+      // about when you haven't set an order
       kept.forEachIndexed { index, camera ->
         if (camera.id in missing && camera.at > 0) {
           val before = kept.take(index).asReversed().firstNotNullOfOrNull { earlier ->
@@ -84,8 +86,8 @@ fun planCameras(
   }
 
   return when {
-    tiles.isNotEmpty() -> CameraPlan.Show(tiles)
-    choice == WidgetChoice.All || listed.isEmpty() -> CameraPlan.Empty
+    tiles.isNotEmpty() -> CameraPlan.Show(choice.arrange(tiles) { it.id })
+    choice is WidgetChoice.All || listed.isEmpty() -> CameraPlan.Empty
     else -> CameraPlan.Gone
   }
 }

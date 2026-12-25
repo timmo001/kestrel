@@ -11,18 +11,33 @@ import org.json.JSONArray
 
 /** What a widget shows: everything there is, or the ids picked. */
 sealed interface WidgetChoice {
+  /** Every id in the user's order, ticked or not, listed or not. Empty until they reorder. */
+  val order: List<String>
+
   /** Everything, including items added later. */
-  data object All : WidgetChoice
+  data class All(override val order: List<String> = emptyList()) : WidgetChoice
 
   /** Only these, so a new item doesn't join by itself. One item is one id. */
-  data class Picked(val ids: List<String>) : WidgetChoice
+  data class Picked(val ids: List<String>, override val order: List<String> = emptyList()) : WidgetChoice
 
-  /** The chosen [items], in their own order. */
+  /** The chosen [items], in the user's order. */
   fun <T> from(items: List<T>, id: (T) -> String): List<T> =
-    when (this) {
-      All -> items
-      is Picked -> items.filter { id(it) in ids }
-    }
+    arrange(
+      when (this) {
+        is All -> items
+        is Picked -> items.filter { id(it) in ids }
+      },
+      id,
+    )
+
+  /** [items] in the user's order, with any it doesn't name last, in their own. */
+  fun <T> arrange(items: List<T>, id: (T) -> String): List<T> {
+    if (order.isEmpty()) return items
+
+    val places = order.withIndex().associate { it.value to it.index }
+
+    return items.sortedBy { places[id(it)] ?: order.size }
+  }
 }
 
 /** How a widget's last load ended. */
@@ -70,13 +85,12 @@ class WidgetStore(private val context: Context) {
   /** What the widget shows, or null until it's been set up. */
   fun choice(id: Int): WidgetChoice? =
     prefs.getString("$id.choice", null)?.let { stored ->
-      if (stored == ALL) {
-        WidgetChoice.All
-      } else {
-        val ids = JSONArray(stored)
-        WidgetChoice.Picked(List(ids.length(), ids::getString))
-      }
+      val order = prefs.getString("$id.order", null)?.let(::ids).orEmpty()
+
+      if (stored == ALL) WidgetChoice.All(order) else WidgetChoice.Picked(ids(stored), order)
     }
+
+  private fun ids(json: String): List<String> = JSONArray(json).let { List(it.length(), it::getString) }
 
   /** The widget's own folder for pictures and the like, removed with it. */
   fun directory(id: Int): File = File(context.noBackupFilesDir, "groundwork-widgets/$id")
@@ -93,23 +107,30 @@ class WidgetStore(private val context: Context) {
     return file
   }
 
-  /** Sets what the widget shows, forgetting content loaded for an earlier choice. */
+  /**
+   * Sets what the widget shows, forgetting content loaded for other items. A
+   * new order alone keeps it on screen until the next load.
+   */
   internal fun choose(id: Int, choice: WidgetChoice) {
     val stored =
       when (choice) {
-        WidgetChoice.All -> ALL
+        is WidgetChoice.All -> ALL
         is WidgetChoice.Picked -> JSONArray(choice.ids).toString()
       }
+    val order = choice.order.takeIf { it.isNotEmpty() }?.let { JSONArray(it).toString() }
+    val sameItems = prefs.getString("$id.choice", null) == stored
 
-    if (prefs.getString("$id.choice", null) == stored) return
+    if (sameItems && prefs.getString("$id.order", null) == order) return
 
-    directory(id).deleteRecursively()
-    prefs.edit()
-      .putString("$id.choice", stored)
-      .remove("$id.content")
-      .remove("$id.status")
-      .remove("$id.loadedAt")
-      .apply()
+    // A null value removes the key
+    val edit = prefs.edit().putString("$id.choice", stored).putString("$id.order", order)
+
+    if (!sameItems) {
+      directory(id).deleteRecursively()
+      edit.remove("$id.content").remove("$id.status").remove("$id.loadedAt")
+    }
+
+    edit.apply()
   }
 
   internal fun state(id: Int): WidgetState =
@@ -190,16 +211,19 @@ class WidgetStore(private val context: Context) {
    */
   internal fun restore(oldIds: IntArray, newIds: IntArray) {
     // Read them all first: a new id may be another widget's old one
-    val choices = oldIds.map { prefs.getString("$it.choice", null) }
+    val choices = oldIds.map { prefs.getString("$it.choice", null) to prefs.getString("$it.order", null) }
 
     remove(oldIds)
 
     val edit = prefs.edit()
 
-    newIds.zip(choices).forEach { (id, choice) ->
+    newIds.zip(choices).forEach { (id, kept) ->
+      val (choice, order) = kept
+
       KEYS.forEach { edit.remove("$id.$it") }
       directory(id).deleteRecursively()
       choice?.let { edit.putString("$id.choice", it) }
+      order?.let { edit.putString("$id.order", it) }
     }
 
     edit.apply()
@@ -215,6 +239,6 @@ class WidgetStore(private val context: Context) {
   private companion object {
     const val ALL = "all"
 
-    val KEYS = listOf("choice", "status", "content", "loadedAt", "loading", "asked")
+    val KEYS = listOf("choice", "order", "status", "content", "loadedAt", "loading", "asked")
   }
 }

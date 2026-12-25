@@ -84,13 +84,40 @@ class WidgetCamerasTest {
         case.one,
         planCameras(true, WidgetChoice.Picked(listOf(camera)), case.listed, case.kept),
       )
-      assertEquals("all, ${case.name}", case.all, planCameras(false, WidgetChoice.All, case.listed, case.kept))
+      assertEquals("all, ${case.name}", case.all, planCameras(false, WidgetChoice.All(), case.listed, case.kept))
       assertEquals(
         "picked, ${case.name}",
         case.picked,
         planCameras(false, WidgetChoice.Picked(listOf(camera, "gate/1")), case.listed, case.kept),
       )
     }
+  }
+
+  @Test
+  fun followsTheOrderYouSet() {
+    val order = listOf("gate/1", camera, "yard/1")
+
+    assertEquals(
+      "all, with a new camera",
+      show("gate/1" to true, camera to true, "yard/1" to true, "barn/1" to true),
+      planCameras(
+        false,
+        WidgetChoice.All(order),
+        listOf(listed("barn/1"), listed(camera), listed("yard/1"), listed("gate/1")),
+        emptyList(),
+      ),
+    )
+    // Kept from before the order was set, so last time's place isn't the order's
+    assertEquals(
+      "picked, with a missing camera",
+      show("gate/1" to true, camera to false, "yard/1" to true),
+      planCameras(
+        false,
+        WidgetChoice.Picked(listOf(camera, "yard/1", "gate/1"), order),
+        listOf(listed("yard/1"), listed("gate/1")),
+        listOf(kept(camera), kept("yard/1"), kept("gate/1")),
+      ),
+    )
   }
 
   @Test

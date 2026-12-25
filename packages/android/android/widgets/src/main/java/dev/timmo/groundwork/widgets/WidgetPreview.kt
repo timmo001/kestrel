@@ -40,7 +40,7 @@ object WidgetPreview {
             context,
             AppWidgetManager.INVALID_APPWIDGET_ID,
             size,
-            WidgetChoice.All,
+            WidgetChoice.All(),
             WidgetStatus.Ready,
             content,
             System.currentTimeMillis(),

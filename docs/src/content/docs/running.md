@@ -175,6 +175,12 @@ A widget set to all cameras follows your list: new cameras appear, and ones
 you turn off with Show leave it. A camera you picked keeps its place when
 it's turned off or its source is down, with its last picture marked offline.
 
+To set the order in Cameras, drag a camera by the handle at the end of its
+row under Choose what to show, then press Add widget, or Save on a widget you
+already have. Cameras you haven't ticked can be moved too. Until you move one,
+the widget keeps to your list's order. After that, new cameras come after the
+ones you've ordered.
+
 Pictures aren't live. A widget fetches them when you add or change it, when
 you tap its refresh button and after you sign in, never on a timer, and shows
 the time it last did. Tapping a picture opens that camera in the app. When the

@@ -26,14 +26,18 @@ internal data class WidgetTicks(val ids: Set<String> = emptySet(), val all: Bool
     if (everything(listed)) WidgetTicks() else WidgetTicks(ids + listed, all = true)
 
   /** What to store over [before], or null when nothing listed is ticked. */
-  fun choice(listed: List<String>, before: WidgetChoice?): WidgetChoice? {
+  fun choice(
+    listed: List<String>,
+    before: WidgetChoice?,
+    order: List<String> = before?.order.orEmpty(),
+  ): WidgetChoice? {
     if (listed.none { it in ids }) return null
-    if (all) return WidgetChoice.All
+    if (all) return WidgetChoice.All(order)
 
-    // In the stored order, so saving with nothing changed stores the same
+    // As stored, so saving with nothing changed stores the same
     val kept = (before as? WidgetChoice.Picked)?.ids.orEmpty().filter { it in ids }
 
-    return WidgetChoice.Picked(kept + (ids - kept.toSet()))
+    return WidgetChoice.Picked(kept + (ids - kept.toSet()), order)
   }
 
   companion object {

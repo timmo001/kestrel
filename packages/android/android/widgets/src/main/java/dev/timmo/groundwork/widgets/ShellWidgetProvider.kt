@@ -201,7 +201,7 @@ internal object ShellWidgets {
               context,
               id,
               size,
-              state.choice ?: WidgetChoice.All,
+              state.choice ?: WidgetChoice.All(),
               state.status,
               state.content,
               state.loadedAt,

@@ -20,6 +20,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.CompoundButton
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RadioButton
@@ -57,11 +58,13 @@ abstract class WidgetSetup : ComponentActivity() {
 
   private val work = Executors.newSingleThreadExecutor()
   private var ticks = WidgetTicks()
+  private var order = WidgetOrder()
   private var items: List<WidgetItem>? = null
   private var restored = false
   private var id = AppWidgetManager.INVALID_APPWIDGET_ID
 
   private lateinit var palette: WidgetPalette
+  private lateinit var middle: FrameLayout
   private lateinit var body: LinearLayout
   private lateinit var save: Button
 
@@ -89,6 +92,7 @@ abstract class WidgetSetup : ComponentActivity() {
       ticks = WidgetTicks(it.toSet(), savedInstanceState.getBoolean(ALL))
       restored = true
     }
+    order = WidgetOrder(savedInstanceState?.getStringArrayList(ORDER))
 
     setContentView(screen(background))
     load()
@@ -100,6 +104,7 @@ abstract class WidgetSetup : ComponentActivity() {
       outState.putStringArrayList(TICKED, ArrayList(ticks.ids))
       outState.putBoolean(ALL, ticks.all)
     }
+    order.moved?.let { outState.putStringArrayList(ORDER, ArrayList(it)) }
   }
 
   override fun onDestroy() {
@@ -132,6 +137,8 @@ abstract class WidgetSetup : ComponentActivity() {
     save.isEnabled = false
     save.alpha = 0.5f
 
+    middle = FrameLayout(this).apply { addView(ScrollView(context).apply { addView(body) }) }
+
     val actions = LinearLayout(this).apply {
       gravity = Gravity.END
       setPadding(dp(16), dp(8), dp(16), dp(8))
@@ -143,10 +150,7 @@ abstract class WidgetSetup : ComponentActivity() {
       orientation = LinearLayout.VERTICAL
       setBackgroundColor(background)
       addView(title)
-      addView(
-        ScrollView(context).apply { addView(body) },
-        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
-      )
+      addView(middle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
       addView(actions)
 
       ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
@@ -215,14 +219,37 @@ abstract class WidgetSetup : ComponentActivity() {
 
     ticks = ticks.list(ids)
 
-    val boxes = ArrayList<CompoundButton>()
+    val boxes = LinkedHashMap<String, CompoundButton>()
+    var rows: WidgetList? = null
     val all = button("", filled = false) {}
 
     fun changed() {
-      boxes.forEachIndexed { index, box -> box.isChecked = ids[index] in ticks.ids }
+      boxes.forEach { (item, box) -> box.isChecked = item in ticks.ids }
+      rows?.ticked()
       all.setText(if (ticks.everything(ids)) R.string.gw_widget_setup_none else R.string.gw_widget_setup_all)
       save.isEnabled = ids.any { it in ticks.ids }
       save.alpha = if (save.isEnabled) 1f else 0.5f
+    }
+
+    fun box(): CompoundButton {
+      val box: CompoundButton = if (many) CheckBox(this) else RadioButton(this)
+
+      box.textSize = 16f
+      box.setTextColor(palette.color(WidgetColor.TextPrimary))
+      box.buttonTintList = ColorStateList.valueOf(palette.color(WidgetColor.Accent))
+      box.minHeight = dp(56)
+      box.setPaddingRelative(dp(12), dp(4), 0, dp(4))
+
+      return box
+    }
+
+    fun bind(box: CompoundButton, item: WidgetItem) {
+      box.text = label(item)
+      box.isChecked = item.id in ticks.ids
+      box.setOnClickListener {
+        ticks = if (many) ticks.tick(item.id, box.isChecked, ids, before) else WidgetTicks(setOf(item.id))
+        changed()
+      }
     }
 
     if (many) {
@@ -230,24 +257,32 @@ abstract class WidgetSetup : ComponentActivity() {
         ticks = ticks.toggle(ids)
         changed()
       }
-      body.addView(all)
     }
 
-    found.forEach { item ->
-      val box: CompoundButton = if (many) CheckBox(this) else RadioButton(this)
+    val width = ViewGroup.LayoutParams.MATCH_PARENT
+    val height = ViewGroup.LayoutParams.WRAP_CONTENT
 
-      box.text = label(item)
-      box.textSize = 16f
-      box.setTextColor(palette.color(WidgetColor.TextPrimary))
-      box.buttonTintList = ColorStateList.valueOf(palette.color(WidgetColor.Accent))
-      box.minHeight = dp(56)
-      box.setPaddingRelative(dp(12), dp(4), 0, dp(4))
-      box.setOnClickListener {
-        ticks = if (many) ticks.tick(item.id, box.isChecked, ids, before) else WidgetTicks(setOf(item.id))
-        changed()
+    if (many && found.size > 1) {
+      val byId = found.associateBy { it.id }
+      val shown = order.shown(ids, before).map(byId::getValue)
+
+      rows = WidgetList(this, palette, all, shown, ::box, ::bind) { item, to ->
+        order = order.move(item, to, ids, before)
+      }.apply {
+        setPadding(dp(16), 0, dp(16), dp(16))
+        clipToPadding = false
       }
-      boxes.add(box)
-      body.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+      middle.removeAllViews()
+      middle.addView(rows)
+    } else {
+      if (many) body.addView(all)
+      found.forEach { item ->
+        val box = box()
+
+        bind(box, item)
+        boxes[item.id] = box
+        body.addView(box, LinearLayout.LayoutParams(width, height))
+      }
     }
 
     changed()
@@ -271,7 +306,8 @@ abstract class WidgetSetup : ComponentActivity() {
 
     synchronized(ShellWidgets.lock) {
       val before = store.choice(id)
-      val choice = ticks.choice(found.map { it.id }, before) ?: return
+      val ids = found.map { it.id }
+      val choice = ticks.choice(ids, before, order.stored(ids, before)) ?: return
 
       // An unchanged choice leaves a widget that's showing content alone
       if (choice != before || store.state(id).status != WidgetStatus.Ready) {
@@ -310,5 +346,6 @@ abstract class WidgetSetup : ComponentActivity() {
   private companion object {
     const val TICKED = "ticked"
     const val ALL = "all"
+    const val ORDER = "order"
   }
 }

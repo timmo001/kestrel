@@ -84,7 +84,8 @@ class CamerasWidget : ShellWidgetProvider() {
 
   override fun render(widget: WidgetRender): RemoteViews =
     WidgetFrame.header(widget, widget.context.getString(R.string.widget_cameras)) { content ->
-      val cameras = keptCameras(content)
+      // The content can be from before you set a new order
+      val cameras = widget.choice.arrange(keptCameras(content)) { it.id }
       val width = (widget.size.width - 16).coerceAtLeast(40f)
       val height = (widget.size.height - 64).coerceAtLeast(40f)
       val rows = rows(cameras, width / height)
@@ -95,7 +96,7 @@ class CamerasWidget : ShellWidgetProvider() {
       val small = cell < 48 || (height - 2 * (rows.size - 1)) / rows.size.coerceAtLeast(1) < 48
       val narrowest = NARROW_TILE * widget.context.resources.configuration.fontScale
       val together =
-        if (widget.choice == WidgetChoice.All) "./" else "./?cameras=" + cameras.joinToString(",") { it.id }
+        if (widget.choice is WidgetChoice.All) "./" else "./?cameras=" + cameras.joinToString(",") { it.id }
 
       WidgetGrid.rows(
         widget.context,

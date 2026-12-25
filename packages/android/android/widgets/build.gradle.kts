@@ -1,7 +1,8 @@
 /**
  * Home screen widgets on the shell. Apps include this module as the sync
  * copies it, subclass `ShellWidgetProvider` and `WidgetSetup`, and declare
- * both in their own manifest. It adds no dependency to the shell's.
+ * both in their own manifest. It adds one dependency to the shell's,
+ * RecyclerView, for reordering on the setup screen.
  */
 plugins { id("com.android.library") }
 
@@ -24,6 +25,7 @@ android {
 
 dependencies {
   api(project(":shell"))
+  implementation("androidx.recyclerview:recyclerview:1.4.0")
   testImplementation("junit:junit:4.13.2")
   testImplementation("org.robolectric:robolectric:4.18.1")
 }
