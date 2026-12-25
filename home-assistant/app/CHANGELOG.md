@@ -1,12 +1,16 @@
-Search by description now offers Play only where there's a recording to play, and screen readers can tell each result apart.
+The Cameras widget on Android now shows your cameras in the order you choose.
 
 ### Highlights
 
-- **Fixed:** Play no longer opens a different camera's recordings
-- **Fixed:** Screen readers say which find each Play opens
+- **New:** Put the cameras in your Android widget in any order
 
-### Other changes
+### Your own order in the Cameras widget
 
-- **Web app**: A find from a camera with no recordings, or one that's turned off, has no Play button, on its card or on the large picture. Each result's Play button is read with what was found, where and when, and the results' headings run in order.
-- **Web app**: The [search by description](https://kestrel.timmo.dev/running#search-by-description) setting says the detector holds about 1 GB more memory from the first find, for as long as it runs.
-- **Docs**: [Running it](https://kestrel.timmo.dev/running) says the same.
+The widget used to follow Kestrel's own list, and setup only let you pick which cameras to show. Each camera under Choose what to show now has a handle at the end of its row. Drag it to move the camera, or press it for Move up, Move down, Move to top and Move to bottom. The arrow keys move it too, and with TalkBack each camera has the same moves as actions.
+
+- A widget you already have keeps its order until you move a camera.
+- With all your cameras ticked, new ones still appear, after the ones you've ordered.
+- Cameras you haven't ticked can be moved too, so they're in the right place if you tick them later.
+- A camera that's offline keeps its place in the order.
+
+See [Widgets](https://kestrel.timmo.dev/running#widgets) for the details.
