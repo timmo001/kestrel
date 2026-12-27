@@ -96,8 +96,8 @@ the settings, the API and the protocol.
 ## Developing
 
 ```sh
-mise run check   # lint, types, formatting and the docs
-mise run test
+mise run check   # lint, types, formatting, the docs and the quick tests
+mise run test    # every test, with the slower tear models
 ```
 
 Where it's heading is in

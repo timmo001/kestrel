@@ -137,8 +137,14 @@ run = "pitchfork stop server"
 
 [tasks.test]
 description = "Run every package's tests, and the Python connector's and Home Assistant integration's"
-depends = ["install", "test:connector", "test:integration", "test:tear"]
-run = "bun run --filter './packages/*' test"
+depends = ["test:packages", "test:connector", "test:integration", "test:tear"]
+
+# A property test can pass bun's 5 second limit when the machine is busy, so
+# each test gets longer.
+[tasks."test:packages"]
+description = "Run every package's tests"
+depends = ["install"]
+run = "bun run --filter './packages/*' test --timeout 60000"
 
 # The *.tear.ts models drive a part through seeded sequences of actions,
 # such as alerts as time passes, and shrink a failure to a replay token.
@@ -261,9 +267,19 @@ description = "Build every package that has a build"
 depends = ["install"]
 run = "bun run --filter './packages/*' --if-present build"
 
+# Dependency updates that pass this are pushed, so it runs the quick tests
+# too. The tear models take over a minute, so they stay in `test`.
 [tasks.check]
-description = "Lint, type-check, verify formatting and check the docs"
-depends = ["lint", "typecheck", "format:check", "docs:check"]
+description = "Lint, type-check, verify formatting, check the docs and run every test but the tear models"
+depends = [
+  "lint",
+  "typecheck",
+  "format:check",
+  "docs:check",
+  "test:packages",
+  "test:connector",
+  "test:integration",
+]
 
 # The Android app's tools and tasks live in packages/android/mise.toml, so
 # only building the app installs a JDK and the Android SDK.
