@@ -1,4 +1,7 @@
-/** Loads one widget, with the job's id being the widget's. */
+/**
+ * Loads one widget, with the job's id being the widget's. A tap's job and the
+ * timer's are told apart by their namespaces.
+ */
 package dev.timmo.groundwork.widgets
 
 import android.app.job.JobParameters
@@ -10,6 +13,8 @@ import java.util.concurrent.TimeUnit
 
 class ShellWidgetJobService : JobService() {
   override fun onStartJob(params: JobParameters): Boolean {
+    if (params.jobNamespace == ShellWidgets.TIMER_NAMESPACE) return startTimed(params)
+
     val id = params.jobId
     val run = Thread { load(params) }
 
@@ -24,10 +29,30 @@ class ShellWidgetJobService : JobService() {
     return true
   }
 
+  private fun startTimed(params: JobParameters): Boolean {
+    val id = params.jobId
+
+    synchronized(ShellWidgets.lock) {
+      // This turn is skipped while a tap's load is waiting or running
+      if (ShellWidgets.pending(this, id) || timed[id]?.isAlive == true) return false
+
+      Log.d(TAG, "Loading widget $id on its timer")
+      timed[id] = Thread { loadTimed(params) }.apply { start() }
+    }
+
+    return true
+  }
+
   override fun onStopJob(params: JobParameters): Boolean {
     val id = params.jobId
 
     synchronized(ShellWidgets.lock) {
+      // Nothing showed that a timed load was on, so the widget stays as it was
+      if (params.jobNamespace == ShellWidgets.TIMER_NAMESPACE) {
+        timed[id]?.interrupt()
+        return false
+      }
+
       runs.remove(id)?.interrupt()
 
       // Cancelled by the app: replaced or removed, and already dealt with. The
@@ -47,6 +72,14 @@ class ShellWidgetJobService : JobService() {
     val id = params.jobId
     val context = applicationContext
     val store = WidgetStore(context)
+
+    // Never both at once, so a timed load ends first
+    try {
+      synchronized(ShellWidgets.lock) { timed[id] }?.join(ShellWidgets.LOAD_LIMIT_MS)
+    } catch (stopped: InterruptedException) {
+      return
+    }
+
     val deadline = SystemClock.elapsedRealtime() + ShellWidgets.LOAD_LIMIT_MS
     var again = false
 
@@ -60,18 +93,8 @@ class ShellWidgetJobService : JobService() {
 
       Thread(task).start()
 
-      val result =
-        try {
-          task.get((deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
-        } catch (stopped: InterruptedException) {
-          // The job was stopped, and `onStopJob` has dealt with the widget
-          task.cancel(true)
-          return
-        } catch (error: Exception) {
-          task.cancel(true)
-          Log.w(TAG, "Couldn't load widget $id", error)
-          WidgetLoad.Offline
-        }
+      // Null once the job is stopped, and `onStopJob` has dealt with the widget
+      val result = await(id, task, deadline) ?: return
 
       val finish = synchronized(ShellWidgets.lock) {
         if (runs[id] !== Thread.currentThread()) return
@@ -93,10 +116,55 @@ class ShellWidgetJobService : JobService() {
     }
   }
 
+  /** One quiet load: no spinner, no alarm, and `loading` stays a tap's. */
+  private fun loadTimed(params: JobParameters) {
+    val id = params.jobId
+    val context = applicationContext
+    val store = WidgetStore(context)
+    val ticket = synchronized(ShellWidgets.lock) { store.timedTicket(id) }
+    val provider = ShellWidgets.info(context, id)?.let(ShellWidgets::provider) ?: return jobFinished(params, false)
+    val task = FutureTask { provider.load(context, id, ticket.choice ?: WidgetChoice.All()) }
+    val worker = Thread(task).apply { start() }
+    val result = await(id, task, SystemClock.elapsedRealtime() + ShellWidgets.LOAD_LIMIT_MS)
+
+    synchronized(ShellWidgets.lock) {
+      if (result != null && !Thread.currentThread().isInterrupted) {
+        store.finishTimed(id, ticket, result, System.currentTimeMillis())
+        jobFinished(params, false)
+        ShellWidgets.draw(context, id)
+      }
+    }
+
+    // A load past its limit may still be running, and a tap's waits for this thread
+    try {
+      worker.join()
+    } catch (stopped: InterruptedException) {
+      Log.d(TAG, "Stopped waiting for widget $id's load")
+    }
+    // Removing the widget stops the job, so nothing above saw it go
+    synchronized(ShellWidgets.lock) { store.clearRemoved(id) }
+  }
+
+  /** What [task] found, offline when it fails or passes [deadline], or null when interrupted. */
+  private fun await(id: Int, task: FutureTask<WidgetLoad>, deadline: Long): WidgetLoad? =
+    try {
+      task.get((deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
+    } catch (stopped: InterruptedException) {
+      task.cancel(true)
+      null
+    } catch (error: Exception) {
+      task.cancel(true)
+      Log.w(TAG, "Couldn't load widget $id", error)
+      WidgetLoad.Offline
+    }
+
   private companion object {
     const val TAG = "GroundworkWidgets"
 
-    /** The thread loading each widget, only read under [ShellWidgets.lock]. */
+    /** The thread loading each widget after a tap, only read under [ShellWidgets.lock]. */
     val runs = HashMap<Int, Thread>()
+
+    /** Each widget's last timed load, only read under [ShellWidgets.lock]. */
+    val timed = HashMap<Int, Thread>()
   }
 }

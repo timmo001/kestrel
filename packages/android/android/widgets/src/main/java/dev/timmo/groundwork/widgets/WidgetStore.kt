@@ -155,8 +155,7 @@ class WidgetStore(private val context: Context) {
   /** Keeps what a load found, unless the widget moved on while it ran. */
   internal fun finish(id: Int, ticket: WidgetTicket, load: WidgetLoad, now: Long): WidgetFinish {
     if (!prefs.getBoolean("$id.loading", false)) {
-      // A removed widget's load may have written after its folder went
-      if (!prefs.contains("$id.asked")) directory(id).deleteRecursively()
+      clearRemoved(id)
 
       return WidgetFinish.Dropped
     }
@@ -168,23 +167,37 @@ class WidgetStore(private val context: Context) {
 
     prefs.edit()
       .apply {
-        when (load) {
-          is WidgetLoad.Ready -> {
-            putString("$id.status", WidgetStatus.Ready.name)
-            putString("$id.content", load.content)
-            putLong("$id.loadedAt", now)
-          }
-          WidgetLoad.Offline -> putString("$id.status", WidgetStatus.Offline.name)
-          WidgetLoad.SignedOut -> forget(id, WidgetStatus.SignedOut)
-          WidgetLoad.Empty -> forget(id, WidgetStatus.Empty)
-          WidgetLoad.Gone -> forget(id, WidgetStatus.Gone)
-        }
+        keep(id, load, now)
 
         if (!again) putBoolean("$id.loading", false)
       }
       .apply()
 
     return if (again) WidgetFinish.Again else WidgetFinish.Done
+  }
+
+  /** The start of a timed load, which asks for nothing. */
+  internal fun timedTicket(id: Int): WidgetTicket = WidgetTicket(prefs.getInt("$id.asked", 0), choice(id))
+
+  /** Keeps what a timed load found, leaving `loading` to a tap that's waiting. */
+  internal fun finishTimed(id: Int, ticket: WidgetTicket, load: WidgetLoad, now: Long): WidgetFinish {
+    if (clearRemoved(id) || choice(id) != ticket.choice) return WidgetFinish.Dropped
+
+    prefs.edit().apply { keep(id, load, now) }.apply()
+
+    return WidgetFinish.Done
+  }
+
+  /**
+   * Whether the widget was removed, deleting what a load of its may have written
+   * after its folder went.
+   */
+  internal fun clearRemoved(id: Int): Boolean {
+    if (prefs.contains("$id.asked")) return false
+
+    directory(id).deleteRecursively()
+
+    return true
   }
 
   /** Ends a load that couldn't run, keeping the last content. */
@@ -227,6 +240,20 @@ class WidgetStore(private val context: Context) {
     }
 
     edit.apply()
+  }
+
+  private fun SharedPreferences.Editor.keep(id: Int, load: WidgetLoad, now: Long) {
+    when (load) {
+      is WidgetLoad.Ready -> {
+        putString("$id.status", WidgetStatus.Ready.name)
+        putString("$id.content", load.content)
+        putLong("$id.loadedAt", now)
+      }
+      WidgetLoad.Offline -> putString("$id.status", WidgetStatus.Offline.name)
+      WidgetLoad.SignedOut -> forget(id, WidgetStatus.SignedOut)
+      WidgetLoad.Empty -> forget(id, WidgetStatus.Empty)
+      WidgetLoad.Gone -> forget(id, WidgetStatus.Gone)
+    }
   }
 
   private fun SharedPreferences.Editor.forget(id: Int, status: WidgetStatus) {

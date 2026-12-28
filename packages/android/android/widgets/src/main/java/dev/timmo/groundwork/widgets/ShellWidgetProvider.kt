@@ -26,8 +26,18 @@ import android.util.Log
 import android.util.SizeF
 import android.widget.RemoteViews
 import dev.timmo.groundwork.shell.ShellTheme
+import kotlin.time.Duration
 
 abstract class ShellWidgetProvider : AppWidgetProvider() {
+  /**
+   * How often each placed widget loads by itself, such as `15.minutes`, or
+   * null, the default, for only when asked. 15 minutes is the shortest, and
+   * Android may run it later, such as while the phone is idle. A timed load
+   * shows no spinner and runs with nobody looking, so keep [load] light on a
+   * server.
+   */
+  open val refreshEvery: Duration? = null
+
   /**
    * Gets the content for [choice]. Runs in the background and may block, for
    * no longer than [ShellWidgets.LOAD_LIMIT_MS] before it counts as offline.
@@ -93,13 +103,17 @@ internal object ShellWidgets {
   private const val START_LIMIT_MS = 15_000L
   const val ASKED = "asked"
   private const val NAMESPACE = "groundwork.widgets"
+  // Apart from the taps' jobs, so neither replaces nor cancels the other
+  const val TIMER_NAMESPACE = "groundwork.widgets.timer"
   private const val TAG = "GroundworkWidgets"
 
   val lock = Any()
 
-  /** Draws a widget, and loads it when it never has been. */
+  /** Draws a widget, sets its timer, and loads it when it never has been. */
   fun update(context: Context, id: Int): Unit = synchronized(lock) {
     val state = WidgetStore(context).state(id)
+
+    info(context, id)?.let { setTimer(context, it, id) }
 
     if (state.status == WidgetStatus.NeverLoaded && !state.loading) refresh(context, id) else draw(context, id)
   }
@@ -107,6 +121,8 @@ internal object ShellWidgets {
   fun refresh(context: Context, id: Int): Unit = synchronized(lock) {
     val info = info(context, id) ?: return
     val store = WidgetStore(context)
+
+    setTimer(context, info, id)
 
     if (needsSetup(info, store.choice(id))) return draw(context, id)
 
@@ -132,14 +148,7 @@ internal object ShellWidgets {
   fun schedule(context: Context, id: Int): Boolean {
     val asked = SystemClock.elapsedRealtime()
     val job = { expedited: Boolean ->
-      JobInfo.Builder(id, ComponentName(context, ShellWidgetJobService::class.java))
-        // Not the plain "any network", which needs one that reaches the internet
-        .setRequiredNetwork(
-          NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-            .build(),
-        )
+      loadJob(context, id)
         .setExtras(PersistableBundle().apply { putLong(ASKED, asked) })
         .setExpedited(expedited)
         // An expedited job can't have a deadline
@@ -155,6 +164,33 @@ internal object ShellWidgets {
     if (scheduled) expect(context, id, asked)
 
     return scheduled
+  }
+
+  /** A widget's load, for a tap's job or a timer's. */
+  private fun loadJob(context: Context, id: Int): JobInfo.Builder =
+    JobInfo.Builder(id, ComponentName(context, ShellWidgetJobService::class.java))
+      // Not the plain "any network", which needs one that reaches the internet
+      .setRequiredNetwork(
+        NetworkRequest.Builder()
+          .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+          .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+          .build(),
+      )
+
+  /** Sets the widget's timer to what its provider asks for. */
+  private fun setTimer(context: Context, info: AppWidgetProviderInfo, id: Int) {
+    val timers = scheduler(context, TIMER_NAMESPACE)
+    val every =
+      provider(info)?.refreshEvery?.takeUnless { needsSetup(info, WidgetStore(context).choice(id)) }
+        ?: return timers.cancel(id)
+    val interval = every.inWholeMilliseconds.coerceAtLeast(JobInfo.getMinPeriodMillis())
+
+    // Scheduling it again would restart the period
+    if (timers.getPendingJob(id)?.intervalMillis == interval) return
+
+    // With the default flex, the whole period, Android may run it at once and
+    // then twice back to back
+    timers.schedule(loadJob(context, id).setPeriodic(interval, interval / 3).build())
   }
 
   /** Ends the wait for a load whose job isn't running by now. */
@@ -221,12 +257,12 @@ internal object ShellWidgets {
   }
 
   fun remove(context: Context, ids: IntArray) = synchronized(lock) {
-    ids.forEach { cancel(context, it) }
+    ids.forEach { forget(context, it) }
     WidgetStore(context).remove(ids)
   }
 
   fun restore(context: Context, oldIds: IntArray, newIds: IntArray) = synchronized(lock) {
-    oldIds.forEach { cancel(context, it) }
+    oldIds.forEach { forget(context, it) }
     WidgetStore(context).restore(oldIds, newIds)
     newIds.forEach { refresh(context, it) }
   }
@@ -245,10 +281,11 @@ internal object ShellWidgets {
       info.configure != null &&
       info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL == 0
 
-  private fun scheduler(context: Context): JobScheduler =
-    context.getSystemService(JobScheduler::class.java).forNamespace(NAMESPACE)
+  private fun scheduler(context: Context, namespace: String = NAMESPACE): JobScheduler =
+    context.getSystemService(JobScheduler::class.java).forNamespace(namespace)
 
-  private fun pending(context: Context, id: Int) = scheduler(context).getPendingJob(id) != null
+  /** Whether a tap's load is waiting or running. */
+  fun pending(context: Context, id: Int): Boolean = scheduler(context).getPendingJob(id) != null
 
   private fun executing(context: Context, id: Int) =
     scheduler(context).getPendingJobReason(id) == JobScheduler.PENDING_JOB_REASON_EXECUTING
@@ -256,6 +293,12 @@ internal object ShellWidgets {
   private fun cancel(context: Context, id: Int) {
     scheduler(context).cancel(id)
     ended(context, id)
+  }
+
+  /** Takes away the load and the timer of a widget that's gone. */
+  private fun forget(context: Context, id: Int) {
+    cancel(context, id)
+    scheduler(context, TIMER_NAMESPACE).cancel(id)
   }
 
   /** One alarm per widget: [asked] isn't part of what tells them apart. */

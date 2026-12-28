@@ -152,8 +152,8 @@
     },
     "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/ShellWidgetJobService.kt": {
       "item": "android-widgets",
-      "sha": "14d31e1dd67451260fb4c6aa4990ec78f3d6529a",
-      "hash": "b8461161fed6a53bfc8de87c40fd309691ea5231dd0071d2b6823353d091f28f"
+      "sha": "9e88d3e3fd794052d8ab335a930f0d0c999e1223",
+      "hash": "be5e2986ee5832e3f58aa695de6c4b9915848494ca4a95b76ffd5dc24ce59756"
     },
     "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/ShellWidgetOverdueReceiver.kt": {
       "item": "android-widgets",
@@ -162,8 +162,8 @@
     },
     "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/ShellWidgetProvider.kt": {
       "item": "android-widgets",
-      "sha": "14d31e1dd67451260fb4c6aa4990ec78f3d6529a",
-      "hash": "2d8e4a67ca9c00bd336817680ce3f4f715317761c247c18d8019f87e9c290849"
+      "sha": "9e88d3e3fd794052d8ab335a930f0d0c999e1223",
+      "hash": "355b6b08e31f9d0d52f2739b322dd525db948abffd71f3ce22bf6353d186322d"
     },
     "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetFrame.kt": {
       "item": "android-widgets",
@@ -217,8 +217,8 @@
     },
     "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetStore.kt": {
       "item": "android-widgets",
-      "sha": "14d31e1dd67451260fb4c6aa4990ec78f3d6529a",
-      "hash": "66f18d6ba8a7f0887663b1f8c1a5c099de17c93291b5ad01c9e55bb48d980708"
+      "sha": "9e88d3e3fd794052d8ab335a930f0d0c999e1223",
+      "hash": "e4036a8e7f928b08cbaf631fba25fd0956e9b5ab2215b1ea4e012938b0dd0c27"
     },
     "packages/android/android/widgets/src/main/java/dev/timmo/groundwork/widgets/WidgetTicks.kt": {
       "item": "android-widgets",
