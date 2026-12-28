@@ -88,7 +88,7 @@ jobs:
         run: .scripts/set-version.sh "$VERSION"
 
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -128,7 +128,7 @@ jobs:
 
       # Only nFPM is needed, which mise x installs
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           install: false
 
@@ -183,7 +183,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: timmo001/workflows/.github/workflows/build-container-image.yml@ec83ce0c29daba5e0b7beac14cf27ec2f2b814ec # 20261215.0
+    uses: timmo001/workflows/.github/workflows/build-container-image.yml@637dc264365ccb89a21275deb5c95f12d08e4ccf # 20261223.1
     with:
       image: ghcr.io/timmo001/kestrel
       version: ${{ github.event_name == 'release' && needs.version.outputs.version || '' }}
@@ -218,7 +218,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: timmo001/workflows/.github/workflows/build-container-image.yml@ec83ce0c29daba5e0b7beac14cf27ec2f2b814ec # 20261215.0
+    uses: timmo001/workflows/.github/workflows/build-container-image.yml@637dc264365ccb89a21275deb5c95f12d08e4ccf # 20261223.1
     with:
       image: ghcr.io/timmo001/kestrel-app
       version: ${{ github.event_name == 'release' && needs.version.outputs.version || '' }}
@@ -248,7 +248,7 @@ jobs:
   app-changelog:
     name: Home Assistant app changelog
     if: github.event_name == 'release'
-    uses: timmo001/workflows/.github/workflows/home-assistant-app-changelog.yml@ec83ce0c29daba5e0b7beac14cf27ec2f2b814ec # 20261215.0
+    uses: timmo001/workflows/.github/workflows/home-assistant-app-changelog.yml@637dc264365ccb89a21275deb5c95f12d08e4ccf # 20261223.1
     with:
       changelog-path: home-assistant/app/CHANGELOG.md
     secrets:
@@ -260,7 +260,7 @@ jobs:
     name: Home Assistant apps repository
     if: github.event_name == 'release'
     needs: image-app
-    uses: timmo001/workflows/.github/workflows/home-assistant-app-dispatch.yml@ec83ce0c29daba5e0b7beac14cf27ec2f2b814ec # 20261215.0
+    uses: timmo001/workflows/.github/workflows/home-assistant-app-dispatch.yml@637dc264365ccb89a21275deb5c95f12d08e4ccf # 20261223.1
     with:
       repository: timmo001/home-assistant-apps
     secrets:
@@ -280,7 +280,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
 
       - name: Set the version
         working-directory: connector/python
@@ -444,7 +444,7 @@ jobs:
 
       # Verify with: gh attestation verify <file> -R timmo001/kestrel
       - name: Attest and attach to the release
-        uses: timmo001/workflows/.github/actions/publish-release-assets@ec83ce0c29daba5e0b7beac14cf27ec2f2b814ec # 20261215.0
+        uses: timmo001/workflows/.github/actions/publish-release-assets@637dc264365ccb89a21275deb5c95f12d08e4ccf # 20261223.1
         with:
           release-tag: ${{ github.event.release.tag_name }}
           # One file each, as the action needs
@@ -476,7 +476,7 @@ jobs:
           ref: ${{ env.RELEASE_VERSION }}
 
       - name: Render PKGBUILD
-        uses: timmo001/workflows/.github/actions/prepare-arch-bin@ec83ce0c29daba5e0b7beac14cf27ec2f2b814ec # 20261215.0
+        uses: timmo001/workflows/.github/actions/prepare-arch-bin@637dc264365ccb89a21275deb5c95f12d08e4ccf # 20261223.1
         with:
           releaseVersion: ${{ env.RELEASE_VERSION }}
           packageName: kestrel-nvr
@@ -501,7 +501,7 @@ jobs:
   arch-bin:
     name: Arch package (kestrel-nvr-bin)
     needs: prepare-arch-bin
-    uses: timmo001/workflows/.github/workflows/build-arch-package.yml@ec83ce0c29daba5e0b7beac14cf27ec2f2b814ec # 20261215.0
+    uses: timmo001/workflows/.github/workflows/build-arch-package.yml@637dc264365ccb89a21275deb5c95f12d08e4ccf # 20261223.1
     with:
       package-name: kestrel-nvr-bin
       package-files-artifact-name: arch-kestrel-nvr-bin-${{ github.run_id }}
@@ -516,7 +516,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: timmo001/workflows/.github/workflows/attach-release-arch-package.yml@ec83ce0c29daba5e0b7beac14cf27ec2f2b814ec # 20261215.0
+    uses: timmo001/workflows/.github/workflows/attach-release-arch-package.yml@637dc264365ccb89a21275deb5c95f12d08e4ccf # 20261223.1
     with:
       artifact-name: ${{ needs.arch-bin.outputs.artifact-name }}
       release-tag: ${{ github.event.release.tag_name }}
@@ -527,7 +527,7 @@ jobs:
     needs: prepare-arch-bin
     permissions:
       contents: read
-    uses: timmo001/workflows/.github/workflows/publish-aur.yml@ec83ce0c29daba5e0b7beac14cf27ec2f2b814ec # 20261215.0
+    uses: timmo001/workflows/.github/workflows/publish-aur.yml@637dc264365ccb89a21275deb5c95f12d08e4ccf # 20261223.1
     with:
       package-name: kestrel-nvr-bin
       artifact-name: arch-kestrel-nvr-bin-${{ github.run_id }}
