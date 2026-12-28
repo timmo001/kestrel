@@ -27,10 +27,10 @@
       "devDependencies": {
         "@alchemy.run/cloudflare": "2.0.0-beta.88",
         "@alchemy.run/github": "2.0.0-beta.88",
-        "@effect/platform-bun": "4.2.1",
+        "@effect/platform-bun": "4.2.2",
         "alchemy": "2.0.0-beta.88",
         "astro": "7.5.3",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
         "prettier": "3.10.3",
         "wrangler": "4.176.0",
       },
@@ -44,7 +44,7 @@
         "@timmo001/groundwork-pwa": "0.109.0",
         "@timmo001/groundwork-tokens": "0.109.0",
         "@timmo001/groundwork-ui": "0.109.0",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@effect/tsgo": "0.78.3",
@@ -64,10 +64,10 @@
         "kestrel": "./src/cli.ts",
       },
       "dependencies": {
-        "@effect/platform-bun": "4.2.1",
+        "@effect/platform-bun": "4.2.2",
         "@timmo001/kestrel-core": "workspace:*",
         "@timmo001/kestrel-server": "workspace:*",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
         "uqr": "0.1.3",
       },
       "devDependencies": {
@@ -85,7 +85,7 @@
       "version": "0.0.0",
       "dependencies": {
         "bonjour-service": "1.4.4",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@effect/tsgo": "0.78.3",
@@ -118,11 +118,11 @@
       "version": "0.0.0",
       "dependencies": {
         "@timmo001/kestrel-core": "workspace:*",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
         "mediabunny": "1.66.8",
       },
       "devDependencies": {
-        "@effect/platform-bun": "4.2.1",
+        "@effect/platform-bun": "4.2.2",
         "@effect/tsgo": "0.78.3",
         "@oxlint/plugins": "1.96.0",
         "@timmo001/oxlint-rules": "0.7.1",
@@ -136,10 +136,10 @@
       "name": "@timmo001/kestrel-format-tar",
       "version": "0.0.0",
       "dependencies": {
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
-        "@effect/platform-bun": "4.2.1",
+        "@effect/platform-bun": "4.2.2",
         "@effect/tsgo": "0.78.3",
         "@oxlint/plugins": "1.96.0",
         "@timmo001/oxlint-rules": "0.7.1",
@@ -154,11 +154,11 @@
       "version": "0.0.0",
       "dependencies": {
         "@timmo001/kestrel-format-mp4": "workspace:*",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@anomaly/tear": "0.4.0",
-        "@effect/platform-bun": "4.2.1",
+        "@effect/platform-bun": "4.2.2",
         "@effect/tsgo": "0.78.3",
         "@oxlint/plugins": "1.96.0",
         "@timmo001/oxlint-rules": "0.7.1",
@@ -172,8 +172,8 @@
       "name": "@timmo001/kestrel-protocol-baichuan",
       "version": "0.0.0",
       "dependencies": {
-        "@effect/platform-node-shared": "4.2.1",
-        "effect": "4.2.1",
+        "@effect/platform-node-shared": "4.2.2",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@effect/tsgo": "0.78.3",
@@ -189,8 +189,8 @@
       "name": "@timmo001/kestrel-protocol-ftp",
       "version": "0.0.0",
       "dependencies": {
-        "@effect/platform-node-shared": "4.2.1",
-        "effect": "4.2.1",
+        "@effect/platform-node-shared": "4.2.2",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@effect/tsgo": "0.78.3",
@@ -206,9 +206,9 @@
       "name": "@timmo001/kestrel-protocol-raysharp",
       "version": "0.0.0",
       "dependencies": {
-        "@effect/platform-node-shared": "4.2.1",
+        "@effect/platform-node-shared": "4.2.2",
         "@timmo001/kestrel-core": "workspace:*",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@effect/tsgo": "0.78.3",
@@ -224,8 +224,8 @@
       "name": "@timmo001/kestrel-server",
       "version": "0.0.0",
       "dependencies": {
-        "@effect/platform-bun": "4.2.1",
-        "@effect/platform-node-shared": "4.2.1",
+        "@effect/platform-bun": "4.2.2",
+        "@effect/platform-node-shared": "4.2.2",
         "@timmo001/groundwork-pwa": "0.109.0",
         "@timmo001/groundwork-tokens": "0.109.0",
         "@timmo001/kestrel-core": "workspace:*",
@@ -239,7 +239,7 @@
         "@timmo001/kestrel-source-reolink": "workspace:*",
         "@timmo001/kestrel-source-stream": "workspace:*",
         "@timmo001/kestrel-source-web": "workspace:*",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
         "web-push": "4.0.0",
       },
       "devDependencies": {
@@ -257,11 +257,11 @@
       "name": "@timmo001/kestrel-source-bambu",
       "version": "0.0.0",
       "dependencies": {
-        "@effect/platform-node-shared": "4.2.1",
+        "@effect/platform-node-shared": "4.2.2",
         "@timmo001/kestrel-core": "workspace:*",
         "@timmo001/kestrel-format-mp4": "workspace:*",
         "basic-ftp": "6.2.8",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@effect/tsgo": "0.78.3",
@@ -279,7 +279,7 @@
       "dependencies": {
         "@timmo001/kestrel-core": "workspace:*",
         "@timmo001/kestrel-protocol-raysharp": "workspace:*",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@effect/tsgo": "0.78.3",
@@ -295,11 +295,11 @@
       "name": "@timmo001/kestrel-source-reolink",
       "version": "0.0.0",
       "dependencies": {
-        "@effect/platform-node-shared": "4.2.1",
+        "@effect/platform-node-shared": "4.2.2",
         "@timmo001/kestrel-core": "workspace:*",
         "@timmo001/kestrel-format-mp4": "workspace:*",
         "@timmo001/kestrel-protocol-baichuan": "workspace:*",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@effect/tsgo": "0.78.3",
@@ -316,7 +316,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@timmo001/kestrel-core": "workspace:*",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@effect/tsgo": "0.78.3",
@@ -332,9 +332,9 @@
       "name": "@timmo001/kestrel-source-web",
       "version": "0.0.0",
       "dependencies": {
-        "@effect/platform-node-shared": "4.2.1",
+        "@effect/platform-node-shared": "4.2.2",
         "@timmo001/kestrel-core": "workspace:*",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@effect/tsgo": "0.78.3",
@@ -361,7 +361,7 @@
         "@timmo001/groundwork-ui": "0.109.0",
         "@timmo001/kestrel-core": "workspace:*",
         "@timmo001/kestrel-server": "workspace:*",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
       },
       "devDependencies": {
         "@effect/tsgo": "0.78.3",
@@ -382,7 +382,7 @@
     "workerd",
   ],
   "overrides": {
-    "effect": "4.2.1",
+    "effect": "4.2.2",
   },
   "packages": {
     "@ai-sdk/gateway": ["@ai-sdk/gateway@4.0.175", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.96", "@vercel/oidc": "6.0.3" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-2vp2xuRxAwXhM9xt3MI5ZW0btXgLO35NQuSbtHw20OBoCy7e5Eiv6zYD6BY26EQL9zEE4alCm8arZnVlpj5SnA=="],
@@ -565,11 +565,11 @@
 
     "@distilled.cloud/s3": ["@distilled.cloud/s3@1.0.0-rc.23", "", { "dependencies": { "@distilled.cloud/aws4signer": "1.0.0-rc.23", "@distilled.cloud/core": "1.0.0-rc.23" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-CKyBlzzVj2PIwbHDUwNpFQdBwizlqiQQNZ6zoqGBMtfoZV73JHRkPUpB8Oyyh5aAVr7Nfm9iYnUHSET0GxGq5w=="],
 
-    "@effect/platform-bun": ["@effect/platform-bun@4.2.1", "", { "dependencies": { "@effect/platform-node-shared": "4.2.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-Qlb5gRX487De7gpTTcBkpBhkLqbX2LLF9PXkXDXu1Ayz6FQ7pmWc6396aa/6tGbf1rcOl5ETlprzsGQXMOflMw=="],
+    "@effect/platform-bun": ["@effect/platform-bun@4.2.2", "", { "dependencies": { "@effect/platform-node-shared": "4.2.2" }, "peerDependencies": { "effect": "^4.2.2" } }, "sha512-J04zPWXD/M5PnWtPervc2QJx+tNgp8Du/atRtqZoudlAi+wsmhK9NKFXfl6gUn+dZnX0bC7m3paOweBJ6Esx6g=="],
 
     "@effect/platform-node": ["@effect/platform-node@4.2.1", "", { "dependencies": { "@effect/platform-node-shared": "4.2.1", "undici": "^8.14.0" }, "peerDependencies": { "effect": "^4.2.1", "redis": ">=5.1.0 <7.0.0" } }, "sha512-CnhbuIoM8oxEzgsRznv7cCyaQtN8XBMoDuUtd7z/V759GlJOBZccu6L84Su5LQb+i1ywoZQ+K2laF8ZX9v7rHQ=="],
 
-    "@effect/platform-node-shared": ["@effect/platform-node-shared@4.2.1", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.23.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-c2dtjIuXQZ9O5NfizsFnV5ecIDGx/AekcS8dMXT1WVAf+hreBypVyYnpWYjkKqCxaJUqBfFkByJWsm8yruzsMQ=="],
+    "@effect/platform-node-shared": ["@effect/platform-node-shared@4.2.2", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.23.1" }, "peerDependencies": { "effect": "^4.2.2" } }, "sha512-Q61yhwkWlxfDVQnkl32talb9ZXkeE+Y9TL3l/3iOrpeaSyAz+s2m3HBKlcj9dREdtcaXc4C2IXmWpWkXw3HC5A=="],
 
     "@effect/sql-d1": ["@effect/sql-d1@4.2.1", "", { "dependencies": { "@cloudflare/workers-types": "^5.20261128.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-zZY9r3Maefehz3ZmauZNrczJyXpHO+hp4/lqhKw5nvEZ3DG0aelVuoFV0vCUna2+DfeKCR1LUWKfbcYqYd3bnw=="],
 
@@ -1455,7 +1455,7 @@
 
     "ee-first": ["ee-first@1.1.1", "", {}, "sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow=="],
 
-    "effect": ["effect@4.2.1", "", {}, "sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw=="],
+    "effect": ["effect@4.2.2", "", {}, "sha512-iYBilUlMJY+NaRfUTB9XmljxG4Dm/q7NDTo6CP5qocYvB91+3XzcFtJnVxKHqU09HZ509TxPtQegXad6Uqnrpg=="],
 
     "ejs": ["ejs@3.1.10", "", { "dependencies": { "jake": "^10.8.5" }, "bin": { "ejs": "bin/cli.js" } }, "sha512-UeJmFfOrAQS8OJWPZ4qtgHyWExa088/MtK5UEyoJGFH67cDEXkZSviOiKRCZ4Xij0zxI3JECgYs3oKx+AizQBA=="],
 
@@ -2414,6 +2414,8 @@
     "@cloudflare/vite-plugin/wrangler": ["wrangler@4.175.0", "", { "dependencies": { "@cloudflare/kv-asset-handler": "0.5.1", "@cloudflare/unenv-preset": "2.16.2", "@cloudflare/workers-types": "5.20261210.1", "@cloudflare/workers-utils": "0.66.0", "@cspotcode/source-map-support": "0.8.1", "@types/yargs": "17.0.24", "cloudflare": "5.2.0", "devtools-protocol": "0.0.1182435", "esbuild": "0.28.2", "miniflare": "5.20261210.1", "path-to-regexp": "6.3.0", "undici": "8.13.1", "unenv": "2.0.0-rc.24", "workerd": "1.20261210.1" }, "optionalDependencies": { "fsevents": "2.3.3" }, "bin": { "wrangler": "./bin/wrangler.js", "wrangler2": "./bin/wrangler.js", "cf-wrangler": "./bin/cf-wrangler.js" } }, "sha512-tUPQf16fLCQk/JtsgVz5PksgL3+5xTbHek/pxw/PgJ4zxWA2KCUdKDiEZKlwvOIP6FYgBx9Y/EtmzJSnjIkFkQ=="],
 
     "@cloudflare/workers-utils/dotenv": ["dotenv@16.3.1", "", {}, "sha512-IPzF4w4/Rd94bA9imS68tZBaYyBWSCE47V1RGuMrB94iyTOIEwRmVL2x/4An+6mETpLrKJ5hQkB8W4kFAadeIQ=="],
+
+    "@effect/platform-node/@effect/platform-node-shared": ["@effect/platform-node-shared@4.2.1", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.23.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-c2dtjIuXQZ9O5NfizsFnV5ecIDGx/AekcS8dMXT1WVAf+hreBypVyYnpWYjkKqCxaJUqBfFkByJWsm8yruzsMQ=="],
 
     "@effect/platform-node/undici": ["undici@8.14.1", "", {}, "sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ=="],
 

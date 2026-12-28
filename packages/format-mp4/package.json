@@ -14,11 +14,11 @@
   },
   "dependencies": {
     "@timmo001/kestrel-core": "workspace:*",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "mediabunny": "1.66.8"
   },
   "devDependencies": {
-    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-bun": "4.2.2",
     "@effect/tsgo": "0.78.3",
     "@oxlint/plugins": "1.96.0",
     "@timmo001/oxlint-rules": "0.7.1",

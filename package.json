@@ -16,7 +16,7 @@
     "prettier": "3.10.3"
   },
   "overrides": {
-    "effect": "4.2.1"
+    "effect": "4.2.2"
   },
   "trustedDependencies": [
     "esbuild",
