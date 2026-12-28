@@ -181,10 +181,11 @@ already have. Cameras you haven't ticked can be moved too. Until you move one,
 the widget keeps to your list's order. After that, new cameras come after the
 ones you've ordered.
 
-Pictures aren't live. A widget fetches them when you add or change it, when
-you tap its refresh button and after you sign in, never on a timer, and shows
-the time it last did. Tapping a picture opens that camera in the app. When the
-tiles are too small to press one at a time, a tap opens them all.
+Pictures aren't live. A widget fetches new ones about every 15 minutes, or
+later while the phone is idle, and shows the time it last did. It also fetches
+them when you add or change it, when you tap its refresh button and after you
+sign in. Tapping a picture opens that camera in the app. When the tiles are
+too small to press one at a time, a tap opens them all.
 
 The widgets sign in as a device of their own, named Widgets on your phone's
 model, which [only sees pictures](/api#devices-that-only-see-pictures): it can

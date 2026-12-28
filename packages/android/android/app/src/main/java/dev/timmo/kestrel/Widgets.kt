@@ -34,6 +34,7 @@ import java.util.Date
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.minutes
 import dev.timmo.groundwork.widgets.R as WidgetsR
 
 /** A drawn camera for the picker, never a real one. */
@@ -56,6 +57,8 @@ fun hasWidgets(context: Context): Boolean {
 fun refreshWidgets(context: Context) = widgets().forEach { it.refresh(context) }
 
 class CameraWidget : ShellWidgetProvider() {
+  override val refreshEvery = 15.minutes
+
   override fun load(context: Context, id: Int, choice: WidgetChoice): WidgetLoad =
     loadCameras(context, id, choice, one = true)
 
@@ -77,6 +80,8 @@ class CameraWidget : ShellWidgetProvider() {
 }
 
 class CamerasWidget : ShellWidgetProvider() {
+  override val refreshEvery = 15.minutes
+
   override fun load(context: Context, id: Int, choice: WidgetChoice): WidgetLoad =
     loadCameras(context, id, choice, one = false)
 
