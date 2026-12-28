@@ -15,6 +15,7 @@ import dev.timmo.groundwork.widgets.WidgetStore
 import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 private const val LOAD_MS = 25_000L
@@ -59,10 +60,24 @@ fun loadCameras(context: Context, id: Int, choice: WidgetChoice, one: Boolean): 
     )
   }
 
+  // Its timeouts are for each read, so a list that trickles in could outlast
+  // them. On a thread of its own, off the pool, it holds up no pictures.
+  val listing = FutureTask { get("api/cameras", 10_000) }
+
+  Thread(listing).start()
+
+  val list =
+    runCatching {
+        listing.get((deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
+      }
+      .getOrElse {
+        listing.cancel(true)
+        return WidgetLoad.Offline
+      }
   val listed =
-    when (val result = get("api/cameras", 10_000)) {
+    when (list) {
       is ShellHttpResult.Ok ->
-        runCatching { listedCameras(result.bytes.decodeToString()) }.getOrElse { return WidgetLoad.Offline }
+        runCatching { listedCameras(list.bytes.decodeToString()) }.getOrElse { return WidgetLoad.Offline }
       ShellHttpResult.SignedOut -> return signedOut()
       is ShellHttpResult.HttpError, is ShellHttpResult.NetworkError -> return WidgetLoad.Offline
     }
