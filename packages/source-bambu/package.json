@@ -16,7 +16,7 @@
     "@effect/platform-node-shared": "4.2.1",
     "@timmo001/kestrel-core": "workspace:*",
     "@timmo001/kestrel-format-mp4": "workspace:*",
-    "basic-ftp": "6.2.6",
+    "basic-ftp": "6.2.8",
     "effect": "4.2.1"
   },
   "devDependencies": {
