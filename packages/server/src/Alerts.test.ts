@@ -6,7 +6,11 @@
  * car's alert fighting a person's for the top.
  */
 import { BunServices } from "@effect/platform-bun";
-import type { CameraEvent } from "@timmo001/kestrel-core";
+import {
+  type CameraEvent,
+  type DetectionLabel,
+  Settings,
+} from "@timmo001/kestrel-core";
 import type { PushPayload } from "@timmo001/groundwork-pwa/push";
 import { expect, test } from "bun:test";
 import {
@@ -18,6 +22,7 @@ import {
   Option,
   Queue,
   Ref,
+  Schema,
   Stream,
   Struct,
 } from "effect";
@@ -65,13 +70,16 @@ const alertFor = (overrides: Partial<CameraEvent> = {}) => {
   return alertOf(found, start.value, "Front Door", "2026-12-04T14:04:02Z");
 };
 
-test("only a start of a camera's motion, PIR or detection alerts, or a parcel", () => {
+test("only a start of a camera's motion, PIR or detection alerts, or a parcel or doorbell press", () => {
   expect(Option.isSome(startOf(event()))).toBe(true);
   expect(Option.isNone(startOf(event({ active: false })))).toBe(true);
   expect(Option.isNone(startOf(event({ active: null })))).toBe(true);
   expect(Option.isSome(startOf(event({ kind: "parcel", active: null })))).toBe(
     true,
   );
+  expect(
+    Option.isSome(startOf(event({ kind: "doorbell", active: null }))),
+  ).toBe(true);
   expect(Option.isNone(startOf(event({ camera: null })))).toBe(true);
   expect(Option.isNone(startOf(event({ kind: "video loss" })))).toBe(true);
 });
@@ -153,8 +161,9 @@ test("a person outranks a vehicle, which outranks an animal, which outranks moti
   expect(outranked("vehicle", ["vehicle"])).toBe(false);
   expect(outranked("PIR", ["motion"])).toBe(false);
 
-  // A parcel is news of its own
+  // A parcel and a doorbell press are news of their own
   expect(outranked("parcel", ["person"])).toBe(false);
+  expect(outranked("doorbell", ["person"])).toBe(false);
   expect(outranked("motion", ["parcel"])).toBe(false);
 });
 
@@ -182,11 +191,14 @@ test("a push is given up on once its alert expires, and a camera's after ten min
   );
 });
 
-test("only someone at the door and a parcel play a sound until a device picks its own", () => {
+test("only someone at the door, a parcel and the doorbell play a sound until a device picks its own", () => {
   const rules = defaultRules("phone");
 
   expect(playsSound(rules, alertFor())).toBe(true);
   expect(playsSound(rules, alertFor({ kind: "parcel", active: null }))).toBe(
+    true,
+  );
+  expect(playsSound(rules, alertFor({ kind: "doorbell", active: null }))).toBe(
     true,
   );
   expect(playsSound(rules, alertFor({ kind: "vehicle" }))).toBe(false);
@@ -288,9 +300,13 @@ interface Camera {
 /**
  * Runs `program` with `Alerts` over a new, empty state folder, the Front
  * Door camera's events from `report`, and one phone with the default
- * rules, whose pushes it keeps.
+ * rules, whose pushes it keeps. Kestrel's own detection looks for `labels`
+ * on it.
  */
-const run = <A>(program: (camera: Camera) => Effect.Effect<A>) =>
+const run = <A>(
+  program: (camera: Camera) => Effect.Effect<A>,
+  labels: ReadonlyArray<DetectionLabel> = [],
+) =>
   Effect.gen(function* () {
     const events = yield* Queue.unbounded<CameraEvent>();
     const pushes = yield* Ref.make<ReadonlyArray<PushPayload>>([]);
@@ -305,6 +321,11 @@ const run = <A>(program: (camera: Camera) => Effect.Effect<A>) =>
         labels: Effect.succeed([
           { camera: "reolink-front-door/1", label: "Front Door" },
         ]),
+        settings: Schema.decodeUnknownEffect(Settings)({
+          sources: [],
+          cameras: [],
+          detection: [{ camera: "reolink-front-door/1", labels }],
+        }).pipe(Effect.orDie),
       }),
       Layer.mock(EventStore, { live: Stream.fromQueue(events) }),
       Layer.mock(Attention, { list: Effect.succeed([]) }),
@@ -346,6 +367,29 @@ const run = <A>(program: (camera: Camera) => Effect.Effect<A>) =>
     Effect.provide(BunServices.layer),
     Effect.runPromise,
   );
+
+test("a delivery that both the camera and Kestrel's detector see alerts once, as Kestrel's", async () => {
+  const deliver = (camera: Camera) =>
+    Effect.gen(function* () {
+      const parcel = { kind: "parcel", active: null } as const;
+
+      yield* camera.report({ ...parcel, zone: "Camera's" });
+
+      const own = (yield* camera.pushes).length;
+
+      yield* camera.report({ ...parcel, by: "kestrel" });
+
+      return { own, all: yield* camera.pushes };
+    });
+
+  const looking = await run(deliver, ["person", "parcel"]);
+
+  expect(looking.own).toBe(0);
+  expect(looking.all.map((each) => each.body)).toEqual(["In Drive"]);
+
+  // Where Kestrel only looks for people, the camera's own parcel is the news
+  expect((await run(deliver, ["person"])).own).toBe(1);
+});
 
 test("someone walking from the door to the drive ends as they leave both, not when they leave one", async () => {
   const pushes = await run((camera) =>

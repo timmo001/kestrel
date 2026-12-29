@@ -6,9 +6,9 @@
  * their camera. A channel's sound plays even while the app is closed, and
  * the person can change any of them in the phone's settings.
  *
- * Kinds rank as the server ranks them: a person, a parcel and a problem with
- * the server pop up on the screen, a vehicle, an animal, motion and PIR only
- * sound. A channel's importance and sound can't change once it's made, so a
+ * Kinds rank as the server ranks them: a person, the doorbell, a parcel and a
+ * problem with the server pop up on the screen, a vehicle, an animal, motion
+ * and PIR only sound. A channel's importance and sound can't change once it's made, so a
  * change needs new channel ids, and the old ones are deleted here.
  */
 package dev.timmo.kestrel
@@ -49,6 +49,7 @@ object AlertChannels {
   private val kinds =
     linkedMapOf(
       "person" to Kind(R.raw.person, R.string.channel_person, 0),
+      "doorbell" to Kind(R.raw.doorbell, R.string.channel_doorbell, 0),
       "parcel" to Kind(R.raw.parcel, R.string.channel_parcel, 0),
       "vehicle" to Kind(R.raw.vehicle, R.string.channel_vehicle, 1),
       "animal" to Kind(R.raw.animal, R.string.channel_animal, 2),

@@ -9,6 +9,7 @@
   <string name="channel_quiet">Ended and outranked alerts</string>
   <string name="channel_quiet_description">Alerts once what set them off has gone, and those beneath a more important one from the same camera, without a sound</string>
   <string name="channel_person">People</string>
+  <string name="channel_doorbell">Doorbell</string>
   <string name="channel_parcel">Parcels</string>
   <string name="channel_vehicle">Vehicles</string>
   <string name="channel_animal">Animals</string>

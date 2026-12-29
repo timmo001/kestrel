@@ -1,7 +1,7 @@
 /**
  * What each device is alerted to, and sending it: a camera's motion, PIR or
- * what Kestrel's detector found as it starts, a parcel as it's left, and
- * what needs you, such as a
+ * what it or Kestrel's detector found as it starts, a parcel as it's left, a
+ * press of a doorbell, and what needs you, such as a
  * lost connection. Each device keeps its own rules, by the push client id its
  * browser or app keeps, in `alerts.json` in the state folder; a device with
  * none takes the default ones, and can limit a camera's people, vehicles or
@@ -9,8 +9,9 @@
  * every five minutes, so a busy drive doesn't buzz a phone all afternoon.
  *
  * An alert goes to each client's push subscription, saying whether the
- * device plays its sound: by default only for someone at the door and a
- * parcel.
+ * device plays its sound: by default only for someone at the door, a parcel
+ * and the doorbell. Where Kestrel's detector looks for parcels on a camera,
+ * the camera's own parcels don't alert, so one delivery doesn't ring twice.
  *
  * A camera's alert carries its picture as it alerted. A person, vehicle,
  * animal or motion stays live while what set it off is still in view, as a
@@ -18,12 +19,12 @@
  * it lasted. A camera shows one live alert at a time: a person outranks a
  * vehicle, which outranks an animal, which outranks motion and PIR. A higher
  * kind takes over, and turns a lower one that's live quiet; a lower kind
- * that starts beneath it arrives quiet. Parcels stand apart.
+ * that starts beneath it arrives quiet. Parcels and the doorbell stand apart.
  *
  * Every alert carries when it expires, which Android times it out by and
  * browsers close it by: a detection 5 minutes after it ends, and at most
- * `keepFor` its kind after it started, a parcel after 12 hours and a
- * problem with the server after a day, or 5 minutes after it clears.
+ * `keepFor` its kind after it started, a parcel or a doorbell press after 12
+ * hours and a problem with the server after a day, or 5 minutes after it clears.
  *
  * @module
  */
@@ -100,6 +101,7 @@ export const keepFor = {
   motion: Duration.minutes(2),
   PIR: Duration.minutes(2),
   parcel: Duration.hours(12),
+  doorbell: Duration.hours(12),
   attention: Duration.hours(24),
 } as const satisfies { readonly [Kind in AnyAlertKind]: Duration.Duration };
 
@@ -109,10 +111,17 @@ export const afterEnd = Duration.minutes(5);
 /** How long a test alert stays live, so its end can be seen too. */
 const testLiveFor = Duration.seconds(20);
 
+/** The kinds that come once, neither starting nor ending. */
+const OneOffKind = Schema.Literals(["parcel", "doorbell"]);
+
+type OneOffKind = typeof OneOffKind.Type;
+
+const isOneOff = Schema.is(OneOffKind);
+
 /**
  * How a camera's kinds rank: a higher one takes over a lower one that's
- * live on the same camera. Parcels aren't ranked, since one is news of its
- * own.
+ * live on the same camera. Parcels and doorbell presses aren't ranked, since
+ * each is news of its own.
  */
 export const ranks = {
   person: 3,
@@ -121,11 +130,10 @@ export const ranks = {
   motion: 0,
   PIR: 0,
 } as const satisfies {
-  readonly [Kind in Exclude<AlertKind, "parcel">]: number;
+  readonly [Kind in Exclude<AlertKind, OneOffKind>]: number;
 };
 
-const rankOf = (kind: AlertKind) =>
-  kind === "parcel" ? undefined : ranks[kind];
+const rankOf = (kind: AlertKind) => (isOneOff(kind) ? undefined : ranks[kind]);
 
 /** Whether a kind is beneath one of the kinds live on its camera, so it arrives quiet and doesn't take over. */
 export const outranked = (
@@ -277,19 +285,20 @@ const titles = {
   vehicle: "Vehicle",
   animal: "Animal",
   parcel: "Parcel",
+  doorbell: "Doorbell",
 } as const satisfies { readonly [Kind in AlertKind]: string };
 
 /**
  * The camera and kind of an event that alerts as it starts, or as it's seen
- * for a parcel, which neither starts nor ends; none for an end, or a kind
- * that doesn't alert.
+ * for a parcel or a doorbell press, which neither starts nor ends; none for
+ * an end, or a kind that doesn't alert.
  */
 export const startOf = (
   event: CameraEvent,
 ): Option.Option<{ readonly camera: CameraId; readonly kind: AlertKind }> => {
   const { camera, kind, active } = event;
 
-  const starts = active === true || (active === null && kind === "parcel");
+  const starts = active === true || (active === null && isOneOff(kind));
 
   return camera === null || !starts || !isAlertKind(kind)
     ? Option.none()
@@ -384,6 +393,7 @@ const tones = {
   vehicle: "info",
   animal: "success",
   parcel: "accent",
+  doorbell: "important",
   attention: "warning",
 } as const;
 
@@ -812,6 +822,21 @@ export class Alerts extends Context.Service<
         if (Option.isNone(start)) return;
 
         const { camera, kind } = start.value;
+
+        // Kestrel's own detector alerts to the same delivery, so it doesn't ring twice
+        if (
+          kind === "parcel" &&
+          event.by === undefined &&
+          (yield* sources.settings).detection.some(
+            (each) =>
+              each.camera === camera &&
+              each.enabled &&
+              each.labels.includes("parcel"),
+          )
+        ) {
+          return;
+        }
+
         const tag = tagOf(camera, kind);
         const key = cooldownKey(camera, kind, event.zone);
 

@@ -1,10 +1,10 @@
 /**
  * Writes the alert sounds, one WAV for each kind of alert, made here from
  * sine waves and noise rather than recorded, so there's nothing to license:
- * three marimba notes rising for a person, a knock for a parcel, a horn for
- * a vehicle, a chirp for an animal, rustling leaves for motion, a sonar ping
- * for PIR, and a machine winding down for a problem with the server. Each
- * is brought to the same loudness as a phone's speaker plays it, so none
+ * three marimba notes rising for a person, a knock for a parcel, a ding-dong
+ * for the doorbell, a horn for a vehicle, a chirp for an animal, rustling
+ * leaves for motion, a sonar ping for PIR, and a machine winding down for a
+ * problem with the server. Each is brought to the same loudness as a phone's speaker plays it, so none
  * startles more than another. The noise
  * comes from a fixed seed, so running it again writes the same files.
  * Change a sound here and run `bun run sounds`; pass a folder to write them
@@ -264,6 +264,21 @@ const sounds = {
     mix(out, knock(1), 0);
     mix(out, knock(2), 0.2);
     mix(out, knock(3), 0.4);
+
+    return out;
+  },
+  /** Ding-dong: a door chime's two bells, the second lower and left to ring. */
+  doorbell: () => {
+    const out = silence(1.6);
+
+    const bell = [
+      [1, 1],
+      [2, 0.35],
+      [3, 0.12],
+    ] as const;
+
+    mix(out, struck(659.25, 0.9, 0.3, bell), 0);
+    mix(out, struck(523.25, 1.2, 0.4, bell), 0.4);
 
     return out;
   },

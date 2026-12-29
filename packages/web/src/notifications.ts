@@ -82,11 +82,13 @@ const kindNames: Record<AlertKind, string> = {
   vehicle: "Vehicles",
   animal: "Animals",
   parcel: "Parcels",
+  doorbell: "Doorbell",
 };
 
 /** Every kind that can play a sound, in the order the Sounds group lists them: the door first. */
 const soundKinds: ReadonlyArray<AnyAlertKind> = [
   "person",
+  "doorbell",
   "parcel",
   "vehicle",
   "animal",

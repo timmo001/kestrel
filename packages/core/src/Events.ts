@@ -15,8 +15,13 @@ export const EventKind = Schema.Literals([
   "person",
   "vehicle",
   "animal",
-  /** Something handed over or left at a zone, seen once as whoever brought it leaves. */
+  /**
+   * Something handed over or left, seen once: by Kestrel's detector as
+   * whoever brought it leaves, or by a camera that spots packages.
+   */
   "parcel",
+  /** A press of a doorbell's button, seen once. */
+  "doorbell",
   "video loss",
   "alarm input",
   "disk alarm",

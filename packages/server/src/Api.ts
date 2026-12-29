@@ -784,6 +784,7 @@ export const AlertKind = Schema.Literals([
   "vehicle",
   "animal",
   "parcel",
+  "doorbell",
 ]);
 
 export type AlertKind = typeof AlertKind.Type;
@@ -795,6 +796,7 @@ export const defaultAlertKinds: ReadonlyArray<AlertKind> = [
   "vehicle",
   "animal",
   "parcel",
+  "doorbell",
 ];
 
 /** What an alert can be about: a camera's kind of event, or a problem with the server. */
@@ -805,10 +807,11 @@ export const AnyAlertKind = Schema.Union([
 
 export type AnyAlertKind = typeof AnyAlertKind.Type;
 
-/** The kinds whose alerts play a sound on a device that hasn't picked: someone at the door, and a parcel left there. */
+/** The kinds whose alerts play a sound on a device that hasn't picked: someone at the door, a parcel left there, and the doorbell. */
 export const defaultAlertSounds: ReadonlyArray<AnyAlertKind> = [
   "person",
   "parcel",
+  "doorbell",
 ];
 
 /** The zones a kind only alerts from, such as vehicles on the Drive alone. */
