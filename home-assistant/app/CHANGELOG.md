@@ -1,22 +1,16 @@
-Home Assistant can now start a camera's small stream before a smart display asks for it, so the picture is ready to open when someone rings the bell.
+On Android, moving a camera, unpausing Live and changing quality no longer make the cameras flash black.
 
 ### Highlights
 
-- **New:** Start a small stream early from a Home Assistant automation
-- **Changed:** Small streams are less far behind on Cast displays
+- **Fixed:** Cameras no longer flash black when pressing Move or Done
+- **Fixed:** Cameras keep their picture when unpausing or changing quality
 
-### Start a small stream early
+### Move without the flash
 
-Nothing reads a camera's small stream until a display asks for it, so the display waits while it starts. The new **Prepare small stream** action, `kestrel.prepare_stream`, starts it early, such as when a sensor sees someone walk up to the door. Call it about 20 seconds or more before the display asks.
+On Android, pressing **Move** or **Done** could show the cameras black for a moment as they changed places. They now glide to their new places instead.
 
-The stream stops by itself. It stays ready for 60 seconds after the latest call, or for the `duration` you set, from 10 to 300 seconds. If something is playing it by then, it stops once that does. Calling the action again while it runs doesn't interrupt a display, and only moves the end later. Nothing runs until you call it.
+### The last picture stays until the new one is ready
 
-While it runs, Home Assistant reads the camera all the time, so use a sensor that's on for minutes a day rather than hours, and leave it out for a camera that runs on a battery. It works on the Small stream entities only, which are off until you turn them on.
+A camera now keeps its last picture until its new video is really showing. Before, the picture went as soon as the video started to play, which on Android is a moment before there's anything to see, so unpausing and changing quality flashed black too.
 
-[Open it faster](https://kestrel.timmo.dev/home-assistant#open-it-faster) has an example automation.
-
-### Less far behind on Cast displays
-
-A Cast display starts a few pieces of video behind the camera, however long each piece is. Home Assistant now cuts a small stream into shorter pieces, so the display is closer to live, whether or not you start the stream early. Your other camera entities don't change.
-
-Both changes are in the integration, so update it in Home Assistant to get them.
+Live can still flash black on Android when you open a page or change its layout in other ways. That's being worked on in timmo001/kestrel#33.
