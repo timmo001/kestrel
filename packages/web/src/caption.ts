@@ -233,7 +233,7 @@ export const captionButton = (name: string, onPress: () => void) => {
 
   button.type = "button";
   button.className = "caption-button";
-  button.title = `Hide the caption (${captionKey.toUpperCase()})`;
+  button.title = `Hide the camera labels (${captionKey.toUpperCase()})`;
   button.setAttribute("aria-keyshortcuts", captionKey);
 
   for (const type of ["pointerdown", "pointerup", "click", "dblclick"]) {
