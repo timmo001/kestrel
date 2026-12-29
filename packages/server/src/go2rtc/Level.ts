@@ -99,9 +99,11 @@ export const markingOf = (output: string): Marking | undefined => {
     return undefined;
   }
 
-  const rates = [...(video[2] ?? "").matchAll(/([\d.]+) (?:fps|tbr)\b/g)]
+  const rates = (video[2] ?? "")
+    .matchAll(/([\d.]+) (?:fps|tbr)\b/g)
     .map((each) => Number(each[1]))
-    .filter((rate) => rate > 0 && rate <= 120);
+    .filter((rate) => rate > 0 && rate <= 120)
+    .toArray();
 
   const rate = rates.length === 0 ? usualRate : Math.max(...rates);
   // Interlaced video counts its height in pairs of macroblocks

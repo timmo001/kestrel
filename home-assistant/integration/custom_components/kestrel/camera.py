@@ -65,20 +65,17 @@ async def async_setup_entry(
     @callback
     def add_small() -> None:
         """Add each small stream once the server has it, which can be after its camera."""
-        new = [
-            (camera, view)
-            for camera in data.coordinator.data.cameras.values()
-            for view in camera.views or (None,)
-            if (live := camera.live if view is None else view.live) is not None
-            and live.small is not None
-            and (camera.id, view and view.key) not in small_added
-        ]
-        small_added.update((camera.id, view and view.key) for camera, view in new)
+        new = []
+        for camera in data.coordinator.data.cameras.values():
+            for view in camera.views or (None,):
+                live = camera.live if view is None else view.live
+                key = (camera.id, None if view is None else view.key)
+                if live is None or live.small is None or key in small_added:
+                    continue
+                small_added.add(key)
+                new.append(KestrelSmallCamera(data.coordinator, camera, view))
         if new:
-            async_add_entities(
-                KestrelSmallCamera(data.coordinator, camera, view)
-                for camera, view in new
-            )
+            async_add_entities(new)
 
     add_small()
     entry.async_on_unload(data.coordinator.async_add_listener(add_small))
