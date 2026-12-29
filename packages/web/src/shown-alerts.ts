@@ -1,11 +1,19 @@
 /**
- * Shows the worker's alerts and closes the ones that have expired, never both
- * at once. Chromium forgets a notification it's still putting up when the
- * ones showing are read meanwhile: it stays on the desktop, but a tap on it
- * does nothing and it's never closed.
+ * Shows the worker's alerts, reads the ones showing and closes those that
+ * have expired, never showing and reading at once. Chromium forgets a
+ * notification it's still putting up when the ones showing are read
+ * meanwhile: it stays on the desktop, but a tap on it does nothing and it's
+ * never closed.
  */
 import { decodePushPayload } from "@timmo001/groundwork-pwa/push";
 import type { PushNotificationOptions } from "@timmo001/groundwork-pwa/worker";
+
+/** An alert the browser is showing. */
+interface ShownAlert {
+  readonly tag: string;
+  readonly data: unknown;
+  readonly close: () => void;
+}
 
 /** The parts of the worker's registration that alerts are shown and closed with. */
 export interface AlertRegistration {
@@ -13,14 +21,15 @@ export interface AlertRegistration {
     title: string,
     options?: PushNotificationOptions,
   ) => Promise<void>;
-  readonly getNotifications: () => Promise<
-    ReadonlyArray<{
-      readonly tag: string;
-      readonly data: unknown;
-      readonly close: () => void;
-    }>
-  >;
+  readonly getNotifications: (filter?: {
+    readonly tag: string;
+  }) => Promise<ReadonlyArray<ShownAlert>>;
 }
+
+/** Whether an alert has passed its `data.expires`. */
+const expired = ({ data }: Pick<ShownAlert, "data">) =>
+  Number(decodePushPayload(JSON.stringify(data))?.data?.["expires"]) <=
+  Date.now();
 
 export const shownAlerts = (registration: AlertRegistration) => {
   const showing = new Set<Promise<void>>();
@@ -30,13 +39,21 @@ export const shownAlerts = (registration: AlertRegistration) => {
 
   /**
    * Shows an alert, after a read that's already going. It doesn't wait for
-   * another alert, whose picture may be slow to come.
+   * another alert. `servePush` shows one again once its picture has loaded,
+   * as a data: address, which leaves out an alert that has expired: it may
+   * have been closed since.
    */
   const show = (title: string, options?: PushNotificationOptions) => {
-    latest = options?.tag ?? "";
+    const again = options?.image?.startsWith("data:") === true;
+
+    if (!again) latest = options?.tag ?? "";
 
     const shown = (reading ?? Promise.resolve())
-      .then(() => registration.showNotification(title, options))
+      .then(() =>
+        again && expired({ data: options.data })
+          ? undefined
+          : registration.showNotification(title, options),
+      )
       .finally(() => showing.delete(shown));
 
     showing.add(shown);
@@ -45,45 +62,55 @@ export const shownAlerts = (registration: AlertRegistration) => {
   };
 
   /**
-   * Closes the alerts whose `data.expires` has passed, once those on their way
-   * are showing, but for the last of these: it has only just arrived, and a
-   * push that shows nothing costs the site its push in some browsers. A
-   * browser can't time a notification out itself.
+   * Reads the alerts showing into `use`, once those on their way are up and
+   * any other read is done. Alerts that arrive wait for `use` too, so what it
+   * closes is never one of theirs. A show only ever waits for a read that has
+   * started, so the two can't hold each other up.
    */
-  const closeExpired = async () => {
-    let arrived = false;
+  const read = async <A>(
+    use: (shown: ReadonlyArray<ShownAlert>, arrived: string | undefined) => A,
+    filter?: { readonly tag: string },
+  ): Promise<A> => {
+    let waited = false;
 
     while (showing.size > 0 || reading !== undefined) {
-      if (showing.size > 0) arrived = true;
+      if (showing.size > 0) waited = true;
 
       await Promise.allSettled([...showing, reading]);
     }
 
     // Read after the wait, as another alert may have arrived during it
-    const keep = arrived ? latest : undefined;
+    const arrived = waited ? latest : undefined;
 
-    reading = registration
-      .getNotifications()
-      .then((shown) => {
-        const now = Date.now();
+    const used = registration
+      .getNotifications(filter)
+      .then((shown) => use(shown, arrived));
 
-        for (const notification of shown) {
-          const expires = Number(
-            decodePushPayload(JSON.stringify(notification.data))?.data?.[
-              "expires"
-            ],
-          );
+    const done = () => {
+      reading = undefined;
+    };
 
-          if (notification.tag !== keep && expires <= now) notification.close();
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        reading = undefined;
-      });
+    reading = used.then(done, done);
 
-    await reading;
+    return used;
   };
 
-  return { show, closeExpired };
+  /** The alerts showing with a tag, for `servePush`. */
+  const getNotifications = (filter: { readonly tag: string }) =>
+    read((shown) => shown, filter);
+
+  /**
+   * Closes the alerts whose `data.expires` has passed, but for the last of
+   * those it waited for: it has only just arrived, and a push that shows
+   * nothing costs the site its push in some browsers. A browser can't time a
+   * notification out itself.
+   */
+  const closeExpired = () =>
+    read((shown, arrived) => {
+      for (const notification of shown)
+        if (notification.tag !== arrived && expired(notification))
+          notification.close();
+    }).catch(() => undefined);
+
+  return { show, getNotifications, closeExpired };
 };

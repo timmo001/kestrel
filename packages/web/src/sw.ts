@@ -90,7 +90,7 @@ servePush(
     addEventListener: self.addEventListener.bind(self),
     registration: {
       showNotification: alerts.show,
-      getNotifications: (filter) => registration.getNotifications(filter),
+      getNotifications: alerts.getNotifications,
     },
   },
   config,

@@ -1,9 +1,16 @@
 /**
  * Checks what nobody would notice until they tapped an alert and nothing
  * happened: an alert the browser forgets as expired ones are closed beside
- * it, one closed as it arrives, and an expired one that's never closed.
+ * it, one closed as it arrives, an expired one that's never closed or that
+ * comes back, and alerts that wait on a read that waits on them.
  */
 import { expect, test } from "bun:test";
+import {
+  servePush,
+  type ShellNotificationEvent,
+  type ShellPushEvent,
+} from "@timmo001/groundwork-pwa/worker";
+import config from "../pwa.config.ts";
 import { shownAlerts } from "./shown-alerts.ts";
 
 const pause = (millis: number) =>
@@ -27,21 +34,27 @@ const browser = () => {
       await pause(2);
       displayed.add(tag);
     },
-    getNotifications: async () => {
+    getNotifications: async (filter) => {
       const seen = new Set(displayed);
 
       await pause(2);
 
       for (const tag of known.keys()) if (!seen.has(tag)) known.delete(tag);
 
-      return [...known].map(([tag, data]) => ({
-        tag,
-        data,
-        close: () => {
-          known.delete(tag);
-          displayed.delete(tag);
-        },
-      }));
+      return [...known].flatMap(([tag, data]) =>
+        filter === undefined || tag === filter.tag
+          ? [
+              {
+                tag,
+                data,
+                close: () => {
+                  known.delete(tag);
+                  displayed.delete(tag);
+                },
+              },
+            ]
+          : [],
+      );
     },
   });
 
@@ -62,7 +75,7 @@ const browser = () => {
     ]);
   };
 
-  return { push, closeExpired: alerts.closeExpired, known };
+  return { ...alerts, push, known };
 };
 
 const minute = 60_000;
@@ -108,6 +121,80 @@ test("the last of two alerts that arrive expired together stays", async () => {
   await Promise.all([push("pictured", -1, "picture"), push("last", -1)]);
 
   expect([...known.keys()]).toEqual(["last"]);
+});
+
+test("alerts, their pictures and the reads between never wait on each other for good", async () => {
+  const { show, getNotifications, closeExpired, known } = browser();
+
+  const listeners: Array<(event: ShellPushEvent) => void> = [];
+
+  servePush(
+    {
+      location: { href: "https://kestrel.test/sw.js" },
+      registration: { showNotification: show, getNotifications },
+      clients: { matchAll: async () => [], openWindow: async () => null },
+      addEventListener: (
+        ...[type, listener]:
+          | ["push", (event: ShellPushEvent) => void]
+          | ["notificationclick", (event: ShellNotificationEvent) => void]
+      ) => {
+        if (type === "push") listeners.push(listener);
+      },
+    },
+    config,
+  );
+
+  const pushed: Array<Promise<unknown>> = [];
+
+  for (const tag of ["first", "second", "first", "third"]) {
+    const text = JSON.stringify({
+      title: tag,
+      tag,
+      image: "data:image/png;base64,AAAA",
+      data: { expires: String(Date.now() + minute) },
+    });
+
+    for (const listener of listeners)
+      listener(
+        Object.assign(new Event("push"), {
+          data: { text: () => text },
+          waitUntil: (work: Promise<unknown>) => {
+            pushed.push(work);
+          },
+        }),
+      );
+
+    pushed.push(closeExpired());
+    await pause(1);
+  }
+
+  // A deadlock would run out the test's time here
+  await Promise.all(pushed);
+
+  expect([...known.keys()].toSorted()).toEqual(["first", "second", "third"]);
+});
+
+test("an alert closed as expired doesn't come back with its picture", async () => {
+  const { show, getNotifications, closeExpired, known } = browser();
+
+  const data = {
+    title: "brief",
+    tag: "brief",
+    data: { expires: String(Date.now() + 20) },
+  };
+
+  await show("brief", { tag: "brief", data });
+
+  // Still showing as its picture loads, then closed just before it's added
+  expect(await getNotifications({ tag: "brief" })).toHaveLength(1);
+  await pause(30);
+
+  await Promise.all([
+    closeExpired(),
+    show("brief", { tag: "brief", data, image: "data:image/png;base64,AAAA" }),
+  ]);
+
+  expect(known.size).toBe(0);
 });
 
 test("a page's load closes the expired alerts", async () => {
