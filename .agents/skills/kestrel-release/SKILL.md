@@ -79,3 +79,16 @@ install or start it.
    `sudo -n systemctl restart kestrel-nvr`, then check
    `systemctl is-active kestrel-nvr`.
 3. `kestrel.status` shows it healthy, with its sources connected.
+
+## Home Assistant
+
+The integration in use is updated through `update.kestrel`. Installing it
+changes nothing until Home Assistant restarts, and so does going back.
+
+Never restart or stop Home Assistant without asking the maintainer right
+before each time, not even to roll back or fix something. The same goes for
+an update to Core, the Supervisor or the operating system, and for rebooting
+the machine it runs on. A yes to a feature, a release or an install doesn't
+cover it. Ask with why it's needed, roughly how long Home Assistant will be
+away, and which automations and scripts are running or waiting, as a restart
+cancels them. Until the answer comes, leave it installed and waiting.
