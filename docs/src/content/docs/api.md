@@ -469,8 +469,10 @@ the Notifications section of its Settings page: what needs you from
 `/api/attention`, once as each starts, and each camera's kinds of event. By
 default those are PIR, people, vehicles, animals, parcels and the doorbell,
 with motion off. A camera's own parcels don't alert while Kestrel's detector
-looks for parcels on it, so one delivery doesn't alert twice. A camera sends each kind at most once every five minutes from each of its
-zones, so a car on the road doesn't hold back one on the drive. An alert's
+is running and looks for parcels on it, so one delivery doesn't alert twice.
+A camera sends each kind at most once every five minutes from each of its
+zones, so a car on the road doesn't hold back one on the drive, and the
+doorbell at most once every 30 seconds, so the next visitor rings. An alert's
 title is like `Person at Front Door`, its body names the zone, such as `In
 Drive`, and it opens the camera on Live. Its two buttons are Live, and
 Recording, which opens Recordings at the camera 5 seconds before the event,

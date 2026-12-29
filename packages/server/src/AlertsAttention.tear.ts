@@ -24,6 +24,7 @@ import { AlertPictures } from "./AlertPictures.ts";
 import { Alerts } from "./Alerts.ts";
 import { Attention } from "./Attention.ts";
 import { EventStore } from "./EventStore.ts";
+import { Jobs } from "./Jobs.ts";
 import { Push } from "./Push.ts";
 import { Sources } from "./Sources.ts";
 
@@ -70,6 +71,7 @@ const open = async (dataDir: string) => {
   const services = Layer.mergeAll(
     Layer.mock(Sources, { kinds: [], labels: Effect.succeed([]) }),
     Layer.mock(EventStore, { live: Stream.never }),
+    Layer.mock(Jobs, {}),
     Layer.mock(Attention, {
       list: Ref.get(links).pipe(
         Effect.map((now) => [

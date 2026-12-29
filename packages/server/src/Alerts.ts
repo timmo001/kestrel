@@ -6,12 +6,14 @@
  * browser or app keeps, in `alerts.json` in the state folder; a device with
  * none takes the default ones, and can limit a camera's people, vehicles or
  * animals to some of its zones. A camera alerts at most once a kind and zone
- * every five minutes, so a busy drive doesn't buzz a phone all afternoon.
+ * every five minutes, so a busy drive doesn't buzz a phone all afternoon, but
+ * a doorbell every 30 seconds, so the next visitor rings.
  *
  * An alert goes to each client's push subscription, saying whether the
  * device plays its sound: by default only for someone at the door, a parcel
- * and the doorbell. Where Kestrel's detector looks for parcels on a camera,
- * the camera's own parcels don't alert, so one delivery doesn't ring twice.
+ * and the doorbell. While Kestrel's detector runs and looks for parcels on a
+ * camera, the camera's own parcels don't alert, so one delivery doesn't ring
+ * twice.
  *
  * A camera's alert carries its picture as it alerted. A person, vehicle,
  * animal or motion stays live while what set it off is still in view, as a
@@ -68,12 +70,20 @@ import { AlertPictures, frameLink, pictureLink } from "./AlertPictures.ts";
 import { Attention } from "./Attention.ts";
 import { EventStore } from "./EventStore.ts";
 import { stateFolder } from "./Folders.ts";
+import { Jobs } from "./Jobs.ts";
 import { Push, type SendOptions } from "./Push.ts";
 import { Sources } from "./Sources.ts";
 import { saver } from "./StateFile.ts";
 
 /** How long a camera waits before alerting the same kind again. */
 export const cooldown = Duration.minutes(5);
+
+/**
+ * How long a doorbell waits before alerting again: long enough for one that
+ * flickers as a press ends, about 15 seconds in, and short enough that the
+ * next visitor rings.
+ */
+export const doorbellCooldown = Duration.seconds(30);
 
 /** How often what needs you is looked at for new alerts. */
 const checkEvery = Duration.seconds(15);
@@ -253,16 +263,17 @@ export const cooldownKey = (
 
 /**
  * Whether a camera may alert again at `now`, given when each last did, by
- * `cooldownKey`.
+ * `cooldownKey`, once it's waited `wait`.
  */
 export const cooledDown = (
   sent: ReadonlyMap<string, number>,
-  tag: string,
+  key: string,
   now: number,
+  wait = cooldown,
 ) => {
-  const last = sent.get(tag);
+  const last = sent.get(key);
 
-  return last === undefined || now - last >= Duration.toMillis(cooldown);
+  return last === undefined || now - last >= Duration.toMillis(wait);
 };
 
 /** The tag shared by a camera's alerts of one kind, so a newer one replaces the last. */
@@ -490,6 +501,7 @@ export class Alerts extends Context.Service<
       const sources = yield* Sources;
       const events = yield* EventStore;
       const attention = yield* Attention;
+      const jobs = yield* Jobs;
       const push = yield* Push;
       const pictures = yield* AlertPictures;
       const directory = yield* stateFolder;
@@ -806,6 +818,27 @@ export class Alerts extends Context.Service<
           );
         });
 
+      /**
+       * Whether Kestrel's detector is running now and looks for parcels on a
+       * camera. One that's starting, or has stopped, would miss a delivery.
+       */
+      const looksForParcels = (camera: CameraId) =>
+        Effect.gen(function* () {
+          const { detection } = yield* sources.settings;
+
+          return (
+            detection.some(
+              (each) =>
+                each.camera === camera &&
+                each.enabled &&
+                each.labels.includes("parcel"),
+            ) &&
+            (yield* jobs.list).some(
+              (job) => job.kind === "detect" && job.state === "running",
+            )
+          );
+        });
+
       const onEvent = Effect.fn("Alerts.onEvent")(function* (
         event: CameraEvent,
       ) {
@@ -827,12 +860,7 @@ export class Alerts extends Context.Service<
         if (
           kind === "parcel" &&
           event.by === undefined &&
-          (yield* sources.settings).detection.some(
-            (each) =>
-              each.camera === camera &&
-              each.enabled &&
-              each.labels.includes("parcel"),
-          )
+          (yield* looksForParcels(camera))
         ) {
           return;
         }
@@ -853,7 +881,12 @@ export class Alerts extends Context.Service<
         });
 
         const due = yield* Ref.modify(sent, (map) =>
-          cooledDown(map, key, now)
+          cooledDown(
+            map,
+            key,
+            now,
+            kind === "doorbell" ? doorbellCooldown : cooldown,
+          )
             ? [true, new Map(map).set(key, now)]
             : [false, map],
         );

@@ -25,6 +25,7 @@ import { AlertPictures } from "./AlertPictures.ts";
 import { Alerts } from "./Alerts.ts";
 import { Attention } from "./Attention.ts";
 import { EventStore } from "./EventStore.ts";
+import { Jobs } from "./Jobs.ts";
 import { Push } from "./Push.ts";
 import { Sources } from "./Sources.ts";
 
@@ -51,6 +52,7 @@ const start = async (dataDir: string) => {
       ),
     }),
     Layer.mock(EventStore, { live: Stream.never, days: Effect.succeed([]) }),
+    Layer.mock(Jobs, {}),
     Layer.mock(Attention, { list: Effect.succeed([]) }),
     Layer.mock(AlertPictures, { take: () => Effect.succeed("picture") }),
     Layer.mock(Push, {

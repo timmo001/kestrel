@@ -426,7 +426,7 @@ export const notificationsPanel = (
       parts.push(
         group(
           "What to alert about",
-          "For this device only. Changes apply as you make them, and a camera alerts each kind at most once every five minutes.",
+          "For this device only. Changes apply as you make them, and a camera alerts each kind at most once every five minutes, or 30 seconds for the doorbell.",
           attention,
           ...cameraRows,
         ),

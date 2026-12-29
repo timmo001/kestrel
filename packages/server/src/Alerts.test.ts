@@ -47,7 +47,9 @@ import {
   wants,
 } from "./Alerts.ts";
 import { Attention } from "./Attention.ts";
+import type { JobState } from "./Api.ts";
 import { EventStore } from "./EventStore.ts";
+import { Jobs } from "./Jobs.ts";
 import { Push } from "./Push.ts";
 import { Sources } from "./Sources.ts";
 
@@ -301,11 +303,12 @@ interface Camera {
  * Runs `program` with `Alerts` over a new, empty state folder, the Front
  * Door camera's events from `report`, and one phone with the default
  * rules, whose pushes it keeps. Kestrel's own detection looks for `labels`
- * on it.
+ * on it, and its detector is in the state `detector`.
  */
 const run = <A>(
   program: (camera: Camera) => Effect.Effect<A>,
   labels: ReadonlyArray<DetectionLabel> = [],
+  detector: JobState = "running",
 ) =>
   Effect.gen(function* () {
     const events = yield* Queue.unbounded<CameraEvent>();
@@ -329,6 +332,18 @@ const run = <A>(
       }),
       Layer.mock(EventStore, { live: Stream.fromQueue(events) }),
       Layer.mock(Attention, { list: Effect.succeed([]) }),
+      Layer.mock(Jobs, {
+        list: Effect.succeed([
+          {
+            id: "detect",
+            kind: "detect" as const,
+            name: "Detect",
+            state: detector,
+            detail: "",
+            since: "",
+          },
+        ]),
+      }),
       Layer.mock(AlertPictures, { take: () => Effect.succeed("picture") }),
       Layer.mock(Push, {
         routes: Layer.empty,
@@ -389,6 +404,32 @@ test("a delivery that both the camera and Kestrel's detector see alerts once, as
 
   // Where Kestrel only looks for people, the camera's own parcel is the news
   expect((await run(deliver, ["person"])).own).toBe(1);
+
+  // And where its detector has stopped, or isn't ready, and would miss it
+  expect((await run(deliver, ["person", "parcel"], "failed")).own).toBe(1);
+  expect((await run(deliver, ["person", "parcel"], "waiting")).own).toBe(1);
+});
+
+test("a doorbell that flickers alerts once, and the next visitor rings 30 seconds on", async () => {
+  const pushes = await run((camera) =>
+    Effect.gen(function* () {
+      const press = camera.report({ kind: "doorbell", active: null });
+
+      yield* press;
+      yield* TestClock.adjust("17 seconds");
+      yield* press;
+
+      const flickered = (yield* camera.pushes).length;
+
+      yield* TestClock.adjust("13 seconds");
+      yield* press;
+
+      return { flickered, all: yield* camera.pushes };
+    }),
+  );
+
+  expect(pushes.flickered).toBe(1);
+  expect(pushes.all.map((each) => each.level)).toEqual(["alert", "alert"]);
 });
 
 test("someone walking from the door to the drive ends as they leave both, not when they leave one", async () => {
