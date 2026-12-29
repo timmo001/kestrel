@@ -75,7 +75,9 @@ such as from another tab, so a page left open can't undo a newer save.
 A camera's `name` is its source's name for it, such as `Channel 3`, and its
 `label` the name you gave it on the Settings page, or `null`. `enabled` is
 `false` for a camera you've turned off there: it has no `live` streams or
-`still`, but keeps its `recordings`.
+`still`, but keeps its `recordings`. `stillEvery` is how often, in seconds, a
+camera sends a new still by itself, so asking that often is no more work for
+it, or `null` for one that's asked each time; Live asks those every 5 seconds.
 
 The settings are what `sources.json` keeps: each source's `id`, `kind`,
 `name`, whether it's `enabled`, and `settings`, its `cameras` for a kind you
@@ -413,8 +415,8 @@ the time left once a print has finished. The `kind` says how to read it:
 | `duration` | Seconds; a printer counts in minutes, so 0 is under a minute      |
 | `text`     | Words that read on from the name, such as `84 of 130` for `Layer` |
 
-A printer is `finished` for an hour or until its next print, then `idle`. A
-camera that's out of touch answers 503 with `SourceUnavailable` and why,
+A printer is `finished` for an hour or until its next print, then `idle`, and
+`idle` rather than `failed` after a print someone cancelled. A camera that's out of touch answers 503 with `SourceUnavailable` and why,
 rather than its old values, while `status` stays `true`. One with no status
 returns 404 with `NotSupported`, and a device paired for pictures only gets 403.
 

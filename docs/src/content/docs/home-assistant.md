@@ -107,7 +107,8 @@ may be missed, and start again from what the server says once they're back.
 State, Progress, Time left and Layer are only there for a camera that says
 what it's busy with, which for now is a Bambu Lab printer's. State is Idle,
 Preparing, Running, Paused, Finished or Failed (`idle`, `preparing` and so on
-in automations), and Finished goes back to Idle after an hour. The others are
+in automations), and Finished goes back to Idle after an hour. A cancelled
+print is Idle, not Failed. The others are
 unknown while they don't apply, such as while nothing's printing.
 
 Memory used, CPU used, each job's sensor and the picture settings start
