@@ -10,10 +10,7 @@ import "@timmo001/groundwork-tokens/themes.css";
 import "./index.css";
 import "@timmo001/groundwork-ui";
 import { connectMobile } from "@timmo001/groundwork-mobile/view";
-import {
-  parsePairingLink,
-  type PairingLink,
-} from "@timmo001/groundwork-pwa/pairing";
+import { parsePairingLink } from "@timmo001/groundwork-pwa/pairing";
 import {
   pageTheme,
   themeOptions,
@@ -22,6 +19,7 @@ import {
 import { GwCard, GwInput, on } from "@timmo001/groundwork-ui";
 import { Schema } from "effect";
 import mobileConfig from "../mobile.config.ts";
+import { readAddress, rootOf } from "./address.ts";
 import { ownTheme, themeSettings } from "./theme.ts";
 
 /** The address the app keeps, or none yet. */
@@ -90,26 +88,6 @@ const withScheme = (typed: string) => {
     ? trimmed
     : `https://${trimmed}`;
 };
-
-/** An address, its path kept, as Kestrel can be served under one, such as Home Assistant's. */
-const readAddress = (text: string): URL | undefined => {
-  if (!URL.canParse(text)) return undefined;
-
-  const url = new URL(text);
-
-  if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-
-  if (!url.pathname.endsWith("/")) url.pathname = `${url.pathname}/`;
-
-  url.search = "";
-  url.hash = "";
-
-  return url;
-};
-
-/** The app's root, from the Pair page a pairing link opens. */
-const rootOf = ({ service }: PairingLink) =>
-  readAddress(new URL("./", service).href);
 
 /** Whether an address is on the home network, which Android 17 asks about first. */
 const onLocalNetwork = ({ hostname }: URL) =>
