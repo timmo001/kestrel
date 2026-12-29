@@ -271,6 +271,9 @@ const slowStartWait = 30_000;
 const stalledAfter = 10_000;
 const longestStall = 60_000;
 
+/** The longest a held frame stays over a video that plays but draws nothing. */
+const drawnWait = 2000;
+
 /** The longest break between frames that still counts as them flowing. */
 const flowBreak = 3000;
 
@@ -1303,17 +1306,20 @@ export const livePage = (): LivePage => {
 
     player.toggleAttribute("data-loading", true);
 
-    // Its first frames end its shimmer, and the tile's, or the held frame
-    // after a pause, while it's the one shown. Media events don't bubble, so
-    // the player listens as they pass down
+    // Playing ends its shimmer, and the tile's while it's the one shown, and
+    // its held frame once it's drawn. Media events don't bubble, so the player
+    // listens as they pass down
     player.addEventListener(
       "playing",
       () => {
-        player.removeAttribute("data-loading");
-        held.delete(player);
+        const frame = held.get(player);
 
-        if (player === tile.player) {
-          delete tile.figure.dataset.loading;
+        player.removeAttribute("data-loading");
+
+        if (player === tile.player) delete tile.figure.dataset.loading;
+
+        if (frame !== undefined) dropHeldOnceDrawn(tile, player, frame);
+        else if (player === tile.player) {
           tile.hold.removeAttribute("data-shown");
         }
       },
@@ -1364,7 +1370,7 @@ export const livePage = (): LivePage => {
     return canvas;
   };
 
-  /** Shows the frame held for the view the tile shows, while paused. */
+  /** Shows the frame held for the view the tile shows, if there's one. */
   const showHeld = (tile: Tile) => {
     const frame = tile.player === null ? undefined : held.get(tile.player);
 
@@ -1378,6 +1384,42 @@ export const livePage = (): LivePage => {
     tile.hold.height = frame.height;
     tile.hold.getContext("2d")?.drawImage(frame, 0, 0);
     tile.hold.toggleAttribute("data-shown", true);
+  };
+
+  /**
+   * Takes a playing player's held frame away once its video is on the screen,
+   * or after `drawnWait` where it never draws. A video plays before it draws,
+   * and Android shows it black until then.
+   */
+  const dropHeldOnceDrawn = (
+    tile: Tile,
+    player: LivePlayer,
+    frame: HTMLCanvasElement,
+  ) => {
+    const video = player.querySelector("video");
+
+    const drop = () => {
+      // Paused again, or held anew, its frame is still wanted
+      if (paused || held.get(player) !== frame) return;
+
+      held.delete(player);
+      // The view shown may be another by now, with a frame of its own held
+      showHeld(tile);
+    };
+
+    // Only its sound plays, so there's no picture to wait for
+    if (video === null || video.videoWidth === 0) {
+      drop();
+
+      return;
+    }
+
+    // The browser calls as it picks a frame, before that's on the screen. By
+    // the next one, the first has had a camera frame's time to get there
+    video.requestVideoFrameCallback(() => {
+      video.requestVideoFrameCallback(drop);
+    });
+    setTimeout(drop, drawnWait);
   };
 
   /**
