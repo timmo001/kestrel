@@ -48,14 +48,17 @@ import {
 import { browse, type FoundServer } from "@timmo001/kestrel-core/discovery";
 import { hostname } from "node:os";
 import {
+  Cause,
   Config,
   Console,
   Effect,
   FileSystem,
   Layer,
+  Logger,
   Option,
   Predicate,
   Redacted,
+  Runtime,
   Schedule,
   Schema,
   Stdio,
@@ -63,6 +66,7 @@ import {
 } from "effect";
 import {
   Argument,
+  CliOutput,
   Command,
   Flag,
   Prompt,
@@ -1571,6 +1575,8 @@ const usage = Command.make(
 const serve = Command.make("serve", {}, () =>
   Effect.promise(() => import("@timmo001/kestrel-server")).pipe(
     Effect.flatMap(({ Server }) => Server.fromEnvironment),
+    // The server's log is what this prints, so it stays on stdout
+    Effect.provideService(Logger.LogToStderr, false),
   ),
 ).pipe(
   Command.withDescription(
@@ -1789,10 +1795,35 @@ const cli = Command.make("kestrel").pipe(
   ]),
 );
 
+/** A mistyped command's help and errors both go to stderr, not only its errors. */
+const presenter = CliOutput.layerPresenter({
+  present: (event) =>
+    Predicate.isTagged(event, "InvalidInvocation")
+      ? Effect.gen(function* () {
+          const formatter = yield* CliOutput.Formatter;
+
+          yield* Console.error(formatter.formatHelpDoc(event.helpDoc));
+          yield* Console.error(formatter.formatErrors(event.errors));
+        })
+      : CliOutput.defaultPresenter.present(event),
+});
+
+// `runMain` would log a failure outside what's provided here, so to stdout,
+// where a script reads its data: this logs it as `runMain` does, to stderr
 cli.pipe(
   Command.run({ version }),
   Effect.provide(
-    ServerClient.layer.pipe(Layer.provideMerge(BunServices.layer)),
+    Layer.merge(
+      ServerClient.layer.pipe(Layer.provideMerge(BunServices.layer)),
+      presenter,
+    ),
   ),
-  BunRuntime.runMain,
+  Effect.tapCause((cause) =>
+    Cause.hasInterruptsOnly(cause) ||
+    !Runtime.getErrorReported(Cause.squash(cause))
+      ? Effect.void
+      : Effect.logError(cause),
+  ),
+  Effect.provideService(Logger.LogToStderr, true),
+  BunRuntime.runMain({ disableErrorReporting: true }),
 );
