@@ -13,13 +13,21 @@ from homeassistant.components.camera import (
     async_get_stream_source,
     get_camera_from_entity_id,
 )
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, Platform
+from homeassistant.const import (
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+    Platform,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from kestrelconnector import (
     CameraEvent,
+    CameraStatus,
     KestrelConnectionError,
+    StatusValue,
     UploadCheck,
 )
 import pytest
@@ -304,6 +312,44 @@ async def test_light(
     await hass.async_block_till_done()
     assert hass.states.get("light.drive_light").state == STATE_UNAVAILABLE
     assert hass.states.get("switch.drive_enabled").state == STATE_ON
+
+
+async def test_status(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """A camera's status is unknown where a value doesn't apply, and unavailable by itself when the camera can't say."""
+    await setup_integration(hass, config_entry)
+    names = ("state", "progress", "time_left", "layer")
+    drive = [f"sensor.drive_{name}" for name in names]
+
+    def states() -> list[str]:
+        return [hass.states.get(entity).state for entity in drive]
+
+    assert states() == ["running", "64", "42.0", "84 of 130"]
+    assert all(hass.states.get(f"sensor.front_{name}") is None for name in names)
+
+    async def read(values: dict[str, StatusValue]) -> None:
+        kestrel.camera_status.return_value = CameraStatus(values=values)
+        await config_entry.runtime_data.coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+    none = {
+        "progress": StatusValue("Progress", "percent", None),
+        "time_left": StatusValue("Time left", "duration", None),
+        "layer": StatusValue("Layer", "text", None),
+    }
+    await read({"state": StatusValue("State", "state", "preparing"), **none})
+    assert states() == ["preparing", *[STATE_UNKNOWN] * 3]
+
+    # A state from a newer server
+    await read({"state": StatusValue("State", "state", "cooling"), **none})
+    assert states() == [STATE_UNKNOWN] * 4
+
+    kestrel.camera_status.side_effect = KestrelConnectionError("can't be reached")
+    await config_entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert states() == [STATE_UNAVAILABLE] * 4
+    assert hass.states.get("light.drive_light").state == STATE_ON
 
 
 async def test_uploads_that_dont_change(
