@@ -10,6 +10,7 @@ import {
   Camera,
   CameraEvent,
   cameraParts,
+  CameraStatus,
   Details,
   EventKind,
   LightState,
@@ -96,6 +97,20 @@ const Light = Tool.make("light", {
     }),
   }),
   success: LightState,
+  failure: ClientError,
+  failureMode: "return",
+}).annotate(Tool.Readonly, true);
+
+const CameraStatusTool = Tool.make("camera_status", {
+  description:
+    "What one camera is busy with, for a camera whose status is true: what it's doing, how far through it is, the seconds left and the like, such as a printer's print, each null while it doesn't apply",
+  parameters: Schema.Struct({
+    camera: Schema.String.annotate({
+      description:
+        "The camera's id, such as swann/3; while there's one source, its own id, such as 3",
+    }),
+  }),
+  success: CameraStatus,
   failure: ClientError,
   failureMode: "return",
 }).annotate(Tool.Readonly, true);
@@ -214,6 +229,7 @@ const Tools = Toolkit.make(
   Sources,
   Cameras,
   Light,
+  CameraStatusTool,
   Recordings,
   Days,
   Events,
@@ -275,6 +291,15 @@ const handlers = Effect.gen(function* () {
 
       return yield* client.call((api) =>
         api.cameras.light({ params: cameraParts(id) }),
+      );
+    }),
+    camera_status: Effect.fn("mcp.cameraStatus")(function* ({ camera }) {
+      const id = yield* resolveCamera(camera).pipe(
+        Effect.provideService(ServerClient, client),
+      );
+
+      return yield* client.call((api) =>
+        api.cameras.status({ params: cameraParts(id) }),
       );
     }),
     recordings: Effect.fn("mcp.recordings")(function* ({ camera, date }) {
