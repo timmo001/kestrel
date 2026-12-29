@@ -1,7 +1,11 @@
 """Tests for the Kestrel entities: what each shows, what each sends, and how live events reach them."""
 
 import asyncio
+from collections.abc import AsyncGenerator
 from dataclasses import replace
+from datetime import timedelta
+import sys
+import threading
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -11,8 +15,11 @@ from homeassistant.components.camera import (
     WebRTCError,
     async_get_image,
     async_get_stream_source,
+    async_request_stream,
     get_camera_from_entity_id,
 )
+from homeassistant.components.camera.prefs import get_dynamic_camera_stream_settings
+from homeassistant.components.stream import Stream
 from homeassistant.const import (
     STATE_OFF,
     STATE_ON,
@@ -23,6 +30,8 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from kestrelconnector import (
     CameraEvent,
     CameraStatus,
@@ -33,12 +42,14 @@ from kestrelconnector import (
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
+    async_fire_time_changed,
     snapshot_platform,
 )
 from syrupy.assertion import SnapshotAssertion
 from webrtc_models import RTCIceCandidateInit
 
 from custom_components.kestrel import PLATFORMS
+from custom_components.kestrel.camera import SHORTEST_SEGMENT, KestrelSmallCamera
 from custom_components.kestrel.const import DOMAIN
 
 from .conftest import CAMERA, MOVER, PERSON, SERVER, settle, setup_integration
@@ -412,6 +423,224 @@ async def test_small_stream(
     kestrel.rtsp_url.assert_called_with(SERVER, "device-id", "hub_1_sub_small")
     await async_get_stream_source(hass, "camera.front")
     kestrel.rtsp_url.assert_called_with(SERVER, "device-id", "hub_1_main")
+
+
+SMALL = "camera.front_small_stream"
+SMALL_CAMERA = replace(CAMERA, live=replace(CAMERA.live, small="hub_1_sub_small"))
+
+
+@pytest.fixture
+async def small(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> AsyncGenerator[KestrelSmallCamera]:
+    """Turn on the front camera's small stream, its worker reading nothing until it's stopped, as PyAV isn't installed here."""
+    with (
+        patch.dict(sys.modules, {"av": MagicMock(), "av.container": MagicMock()}),
+        patch.object(
+            Stream,
+            "_run_worker",
+            autospec=True,
+            side_effect=lambda stream: stream._thread_quit.wait(10),
+        ),
+    ):
+        assert await async_setup_component(hass, "stream", {})
+        kestrel.cameras.return_value = [SMALL_CAMERA, MOVER]
+        await setup_integration(hass, config_entry)
+        await settle(hass)
+        yield get_camera_from_entity_id(hass, SMALL)
+
+
+def workers() -> int:
+    """How many streams are running."""
+    return sum(thread.name == "stream_worker" for thread in threading.enumerate())
+
+
+async def prepare(hass: HomeAssistant, entity_id: str = SMALL, **data: float) -> None:
+    """Get a small stream ready."""
+    await hass.services.async_call(
+        DOMAIN, "prepare_stream", {"entity_id": entity_id, **data}, blocking=True
+    )
+
+
+async def pass_time(hass: HomeAssistant, seconds: float) -> None:
+    """Run every timer due within `seconds` of now."""
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+    await settle(hass)
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_prepare_stream(hass: HomeAssistant, small: KestrelSmallCamera) -> None:
+    """Nothing runs until the call, and it ends by itself, leaving Home Assistant's own setting alone."""
+    assert workers() == 0
+    await prepare(hass)
+    assert workers() == 1
+    settings = await get_dynamic_camera_stream_settings(hass, SMALL)
+    assert not settings.preload_stream
+
+    await pass_time(hass, 59)
+    assert workers() == 1
+    await pass_time(hass, 61)
+    assert workers() == 0
+    assert small.stream.dynamic_stream_settings is settings
+
+    await prepare(hass)
+    assert workers() == 1
+    await pass_time(hass, 61)
+    assert workers() == 0
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_prepare_stream_again(
+    hass: HomeAssistant, small: KestrelSmallCamera
+) -> None:
+    """Calls while it runs, two at once too, keep the same stream and only move the end later."""
+    await asyncio.gather(prepare(hass), prepare(hass, duration=120))
+    thread = small.stream._thread
+    await prepare(hass, duration=10)
+
+    await pass_time(hass, 119)
+    assert workers() == 1
+    assert small.stream._thread is thread
+    await pass_time(hass, 121)
+    assert workers() == 0
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_prepare_stream_watched(
+    hass: HomeAssistant, small: KestrelSmallCamera
+) -> None:
+    """One being watched at the end of its time carries on, then ends with its player."""
+    await prepare(hass)
+    await async_request_stream(hass, SMALL, "hls")
+    await pass_time(hass, 61)
+    assert workers() == 1
+    await pass_time(hass, 61)
+    assert workers() == 0
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_prepare_stream_address_lasts(
+    hass: HomeAssistant, small: KestrelSmallCamera
+) -> None:
+    """A display given an address just before the idle timer runs out can still open it."""
+    await prepare(hass, duration=300)
+    output = small.stream.outputs()["hls"]
+    output._async_put(MagicMock(duration=4))
+    unwatched = output.idle_timer._unsub
+    await async_request_stream(hass, SMALL, "hls")
+    assert output.idle_timer._unsub is not unwatched
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_prepare_stream_preloaded(
+    hass: HomeAssistant, small: KestrelSmallCamera
+) -> None:
+    """One the user has Home Assistant preload is left running at the end of its time, but not once removed."""
+    settings = await get_dynamic_camera_stream_settings(hass, SMALL)
+    settings.preload_stream = True
+    await prepare(hass)
+    await pass_time(hass, 61)
+    assert workers() == 1
+    assert settings.preload_stream
+
+    await prepare(hass)
+    await small.async_remove()
+    assert workers() == 0
+    assert settings.preload_stream
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+@pytest.mark.parametrize("gone", ["reload", "off", "server", "small stream"])
+async def test_prepare_stream_cleaned_up(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    kestrel: MagicMock,
+    small: KestrelSmallCamera,
+    gone: str,
+) -> None:
+    """A reload, or the camera, its small stream or the server going, stops it, and nothing starts it again."""
+    await prepare(hass)
+    assert workers() == 1
+    if gone == "reload":
+        await hass.config_entries.async_reload(config_entry.entry_id)
+    elif gone == "server":
+        kestrel.server.side_effect = KestrelConnectionError("gone")
+    else:
+        camera = replace(SMALL_CAMERA, enabled=False) if gone == "off" else CAMERA
+        kestrel.cameras.return_value = [camera, MOVER]
+    await config_entry.runtime_data.coordinator.async_refresh()
+    await settle(hass)
+    assert workers() == 0
+
+    kestrel.server.side_effect = None
+    kestrel.cameras.return_value = [SMALL_CAMERA, MOVER]
+    await config_entry.runtime_data.coordinator.async_refresh()
+    await settle(hass)
+    assert workers() == 0
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_prepare_stream_asked_for_while_it_stops(
+    hass: HomeAssistant, small: KestrelSmallCamera
+) -> None:
+    """A display asking while it stops gets a stream of its own, not the one stopping."""
+    await prepare(hass)
+    stopping = small.stream
+    stop = Stream.stop
+    asked = []
+
+    async def ask_then_stop(stream: Stream) -> None:
+        asked.append(await small.async_create_stream())
+        await stop(stream)
+
+    with patch.object(Stream, "stop", autospec=True, side_effect=ask_then_stop):
+        await pass_time(hass, 61)
+    assert asked
+    assert all(stream is small.stream is not stopping for stream in asked)
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_prepare_stream_refused(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    kestrel: MagicMock,
+    small: KestrelSmallCamera,
+) -> None:
+    """A camera that's off, one with no small stream and a main one say so, and start nothing."""
+    with pytest.raises(ServiceValidationError) as error:
+        await prepare(hass, "camera.front")
+    assert error.value.translation_key == "no_small_stream"
+
+    for camera, key in (
+        (CAMERA, "no_small_stream"),
+        (replace(SMALL_CAMERA, enabled=False), "camera_off"),
+    ):
+        kestrel.cameras.return_value = [camera, MOVER]
+        await config_entry.runtime_data.coordinator.async_refresh()
+        with pytest.raises(ServiceValidationError) as error:
+            await prepare(hass)
+        assert error.value.translation_key == key
+    assert workers() == 0
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_small_stream_segments(
+    hass: HomeAssistant, small: KestrelSmallCamera, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Segments are cut at each key frame, or stay as they are where Home Assistant has no such value."""
+    usual = hass.data["stream"]["settings"].min_segment_duration
+    stream = await small.async_create_stream()
+    assert stream._stream_settings.min_segment_duration == SHORTEST_SEGMENT
+    assert hass.data["stream"]["settings"].min_segment_duration == usual
+
+    small.stream = None
+    with patch(
+        "homeassistant.components.stream._convert_stream_options",
+        return_value=({}, object()),
+    ):
+        assert await small.async_create_stream() is small.stream is not None
+        await small.async_create_stream()
+    assert caplog.text.count("Can't shorten the segments") == 1
 
 
 async def test_ptz_move(

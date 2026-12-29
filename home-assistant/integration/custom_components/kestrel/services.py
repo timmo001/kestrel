@@ -1,4 +1,4 @@
-"""The Kestrel actions: moving a camera that pans or tilts."""
+"""The Kestrel actions: moving a camera that pans or tilts, and getting a small stream ready."""
 
 from homeassistant.components.camera import DOMAIN as CAMERA_DOMAIN
 from homeassistant.core import HomeAssistant, callback
@@ -10,6 +10,7 @@ from .const import DOMAIN
 ATTR_PAN = "pan"
 ATTR_TILT = "tilt"
 ATTR_SECONDS = "seconds"
+ATTR_DURATION = "duration"
 
 DIRECTION = probatio.All(probatio.Coerce(float), probatio.Range(min=-1, max=1))
 
@@ -30,4 +31,16 @@ def async_setup_services(hass: HomeAssistant) -> None:
             ),
         },
         func="async_ptz_move",
+    )
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "prepare_stream",
+        entity_domain=CAMERA_DOMAIN,
+        schema={
+            probatio.Optional(ATTR_DURATION, default=60): probatio.All(
+                probatio.Coerce(float), probatio.Range(min=10, max=300)
+            ),
+        },
+        func="async_prepare_stream",
     )
