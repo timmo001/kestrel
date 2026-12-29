@@ -51,13 +51,16 @@ export const shownAlerts = (registration: AlertRegistration) => {
    * browser can't time a notification out itself.
    */
   const closeExpired = async () => {
-    let keep: string | undefined;
+    let arrived = false;
 
     while (showing.size > 0 || reading !== undefined) {
-      if (showing.size > 0) keep = latest;
+      if (showing.size > 0) arrived = true;
 
       await Promise.allSettled([...showing, reading]);
     }
+
+    // Read after the wait, as another alert may have arrived during it
+    const keep = arrived ? latest : undefined;
 
     reading = registration
       .getNotifications()

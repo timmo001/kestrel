@@ -101,6 +101,15 @@ test("an alert that arrives expired stays until the next push, which closes it",
   expect([...known.keys()]).toEqual(["next"]);
 });
 
+test("the last of two alerts that arrive expired together stays", async () => {
+  const { push, known } = browser();
+
+  // The first's picture holds it up, so both closes start as it shows
+  await Promise.all([push("pictured", -1, "picture"), push("last", -1)]);
+
+  expect([...known.keys()]).toEqual(["last"]);
+});
+
 test("a page's load closes the expired alerts", async () => {
   const { push, closeExpired, known } = browser();
 
