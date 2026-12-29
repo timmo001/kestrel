@@ -10,7 +10,10 @@
  * temporary file rather than passed on the command line, and go2rtc's own
  * logging is kept off. A stream a source reads itself, such as a camera's
  * over its own protocol for recording, reaches go2rtc over HTTP from a port
- * on this machine alone, with its main stream to fall back on.
+ * on this machine alone, with its main stream to fall back on. Once it's
+ * running, each sub stream is read for a moment to see what it is, and an
+ * H.264 one gets a copy marked at the level it needs, which go2rtc runs
+ * ffmpeg for only while something plays it.
  *
  * @module
  */
@@ -35,6 +38,7 @@ import {
   Redacted,
   Ref,
   Schedule,
+  Semaphore,
   Stream,
   SubscriptionRef,
 } from "effect";
@@ -42,6 +46,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { NetAddress } from "effect/net";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { Sources } from "../Sources.ts";
+import { copySource, type Marking, markingOf, templates } from "./Level.ts";
 import { basePath } from "./Proxy.ts";
 
 const restart = Schedule.min([
@@ -60,16 +65,42 @@ const checkEvery = Duration.seconds(5);
 const firstWait = Duration.seconds(8);
 const firstAskEvery = Duration.millis(500);
 
+/** How long a sub stream has to show what it is, and how often one that didn't, such as a camera that's off, is asked again. */
+const lookFor = Duration.seconds(30);
+const lookAgain = Schedule.min([
+  Schedule.exponential(Duration.seconds(30)),
+  Schedule.spaced(Duration.minutes(10)),
+]);
+
 /** A camera's main go2rtc stream name, such as `swann_3`. */
 export const mainStream = (camera: CameraId) => camera.replace("/", "_");
 
-/** A camera's go2rtc stream names, such as `swann_3` and `swann_3_sub`, and how to draw its sub stream. */
-export const streamNames = (feed: LiveFeed): LiveStreams => {
+/** The sub streams found to be H.264, each with a copy for smart displays. */
+export type SmallStreams = ReadonlySet<string>;
+
+const smallOf = (sub: string) => `${sub}_small`;
+
+const subAndSmall = (main: string, has: boolean, smalls: SmallStreams) => {
+  const sub = has ? `${main}_sub` : null;
+
+  return sub !== null && smalls.has(sub)
+    ? { sub, small: smallOf(sub) }
+    : { sub };
+};
+
+/**
+ * A camera's go2rtc stream names, such as `swann_3` and `swann_3_sub`, and
+ * how to draw its sub stream.
+ */
+export const streamNames = (
+  feed: LiveFeed,
+  smalls: SmallStreams = new Set(),
+): LiveStreams => {
   const main = mainStream(feed.camera);
 
   return {
     main,
-    sub: feed.sub === null ? null : `${main}_sub`,
+    ...subAndSmall(main, feed.sub !== null, smalls),
     subRatio: feed.subRatio ?? null,
     sound: feed.sound === true,
     slowStart: feed.slowStart === true,
@@ -80,14 +111,17 @@ export const streamNames = (feed: LiveFeed): LiveStreams => {
  * A camera's views, for one with other pictures, with their go2rtc stream
  * names, such as `reolink-hub_1_telephoto`; empty for a camera with one.
  */
-export const viewsOf = (feed: LiveFeed): Array<CameraView> =>
+export const viewsOf = (
+  feed: LiveFeed,
+  smalls: SmallStreams = new Set(),
+): Array<CameraView> =>
   feed.others === undefined || feed.others.length === 0
     ? []
     : [
         {
           key: "main",
           name: feed.view?.name ?? "Main",
-          live: streamNames(feed),
+          live: streamNames(feed, smalls),
           zoom: feed.view?.zoom ?? false,
         },
         ...feed.others.map((other) => {
@@ -98,7 +132,7 @@ export const viewsOf = (feed: LiveFeed): Array<CameraView> =>
             name: other.name,
             live: {
               main,
-              sub: other.sub === null ? null : `${main}_sub`,
+              ...subAndSmall(main, other.sub !== null, smalls),
               subRatio: null,
               sound: feed.sound === true,
               slowStart: feed.slowStart === true,
@@ -221,6 +255,8 @@ export class Go2rtc extends Context.Service<
      * `detectFrom` can be picked again.
      */
     readonly subStreams: Stream.Stream<ReadonlySet<CameraId>>;
+    /** The sub streams found to be H.264 so far, each with a copy for smart displays. */
+    readonly smallStreams: Effect.Effect<SmallStreams>;
   }
 >()("@timmo001/kestrel-server/Go2rtc") {
   static readonly layer = Layer.effect(
@@ -307,11 +343,79 @@ export class Go2rtc extends Context.Service<
           // on, where only this machine reaches it
           rtsp: { listen: `127.0.0.1:${rtspPort}` },
           // The ffmpeg the server records with, for streams it copies
-          ffmpeg: { bin: ffmpeg },
+          ffmpeg: { bin: ffmpeg, ...templates },
           streams: Object.fromEntries(
             feeds.flatMap((feed) => streamsOf(feed, own)),
           ),
         });
+
+      /** What each sub stream was found to be, and the address it was read from. */
+      const found = new Map<string, { from: string; marking: Marking }>();
+
+      const smalls = yield* Ref.make<SmallStreams>(new Set());
+
+      // One at a time, so a recorder isn't asked for every camera at once
+      const looking = yield* Semaphore.make(1);
+
+      /** Reads a moment of a sub stream through go2rtc, to see what it is. */
+      const look = (name: string) =>
+        spawner
+          .string(
+            ChildProcess.make(
+              ffmpeg,
+              [
+                ...["-hide_banner", "-nostdin", "-rtsp_transport", "tcp"],
+                ...["-i", `rtsp://127.0.0.1:${rtspPort}/${name}?video`],
+                ...["-map", "0:v:0", "-c", "copy", "-bsf:v", "trace_headers"],
+                ...["-frames:v", "1", "-f", "null", "-"],
+              ],
+              { stdin: "ignore" },
+            ),
+            { includeStderr: true },
+          )
+          .pipe(
+            Effect.timeout(lookFor),
+            looking.withPermit,
+            Effect.map(markingOf),
+            Effect.filterOrFail((marking) => marking !== undefined),
+          );
+
+      /**
+       * Gives a sub stream its copy for smart displays, added to the running
+       * go2rtc so what's playing isn't cut off.
+       */
+      const addSmall = (name: string, from: string) =>
+        Effect.gen(function* () {
+          const before = found.get(name);
+
+          const marking =
+            before?.from === from
+              ? before.marking
+              : yield* look(name).pipe(Effect.retry(lookAgain));
+
+          found.set(name, { from, marking });
+
+          if (marking === null) return;
+
+          const query = new URLSearchParams({
+            name: smallOf(name),
+            src: copySource(name, marking.level),
+          });
+
+          const added = yield* Effect.tryPromise(() =>
+            fetch(`http://127.0.0.1:${port}${basePath}/api/streams?${query}`, {
+              method: "PATCH",
+            }),
+          );
+
+          if (!added.ok) {
+            return yield* Effect.fail(
+              `go2rtc didn't add ${smallOf(name)}: ${added.status}`,
+            );
+          }
+
+          yield* Ref.update(smalls, (all) => new Set(all).add(name));
+        }).pipe(Effect.catch((error) => Effect.logWarning(String(error))));
 
       const lastKnown = new Map<string, ReadonlyArray<LiveFeed>>();
 
@@ -380,12 +484,20 @@ export class Go2rtc extends Context.Service<
         Stream.map((feeds) => ({
           cameras: feeds.length,
           config: configFor(feeds),
+          subs: feeds
+            .flatMap((feed) => streamsOf(feed, own))
+            .filter(([name]) => name.endsWith("_sub"))
+            .map(([name, from]) => [name, JSON.stringify(from)] as const),
         })),
         Stream.changesWith((a, b) => a.config === b.config),
       );
 
       /** Runs go2rtc with one config until it exits, starting it again when it does. */
-      const run = (cameras: number, config: string) =>
+      const run = (
+        cameras: number,
+        config: string,
+        subs: ReadonlyArray<readonly [name: string, from: string]>,
+      ) =>
         Effect.scoped(
           Effect.gen(function* () {
             const directory = yield* fs.makeTempDirectoryScoped({
@@ -429,6 +541,29 @@ export class Go2rtc extends Context.Service<
 
             yield* Deferred.succeed(serving, undefined);
 
+            // One whose address changed may be something else now
+            yield* Ref.update(
+              smalls,
+              (all) =>
+                new Set(
+                  [...all].filter((name) =>
+                    subs.some(
+                      ([sub, from]) =>
+                        sub === name && found.get(name)?.from === from,
+                    ),
+                  ),
+                ),
+            );
+
+            yield* Effect.forEach(
+              subs,
+              ([name, from]) => addSmall(name, from),
+              {
+                concurrency: "unbounded",
+                discard: true,
+              },
+            ).pipe(Effect.forkScoped);
+
             const code = yield* handle.exitCode;
 
             return yield* Effect.fail(`go2rtc exited with code ${code}`);
@@ -440,8 +575,8 @@ export class Go2rtc extends Context.Service<
 
       // A new config stops the go2rtc running the last one first
       yield* configs.pipe(
-        Stream.switchMap(({ cameras, config }) =>
-          Stream.fromEffect(run(cameras, config)),
+        Stream.switchMap(({ cameras, config, subs }) =>
+          Stream.fromEffect(run(cameras, config, subs)),
         ),
         Stream.runDrain,
         Effect.forkScoped,
@@ -473,6 +608,7 @@ export class Go2rtc extends Context.Service<
             ),
           ),
         subStreams: SubscriptionRef.changes(subs),
+        smallStreams: Ref.get(smalls),
       });
     }),
   );

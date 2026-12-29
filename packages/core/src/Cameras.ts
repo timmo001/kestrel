@@ -12,6 +12,12 @@ import { CameraId, SourceId } from "./Ids.ts";
 export const LiveStreams = Schema.Struct({
   main: Schema.String,
   sub: Schema.NullOr(Schema.String),
+  /**
+   * The small stream for players that only take what they can decode, such as
+   * a smart display: a copy of `sub`'s video, marked at the H.264 level it
+   * really needs. Left out until the server has seen that `sub` is H.264.
+   */
+  small: Schema.optionalKey(Schema.String),
   /** The width over height to draw a squeezed sub stream at; `null` for its own shape. */
   subRatio: Schema.NullOr(Schema.Number),
   /** Whether they carry the camera's sound. */
