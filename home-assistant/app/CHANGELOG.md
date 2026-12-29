@@ -1,19 +1,25 @@
-Kestrel's Android widgets now fetch new pictures by themselves, about every 15 minutes.
+Kestrel now shows packages and doorbell presses from Reolink cameras, though neither has been tried on a real camera yet.
 
 ### Highlights
 
-- **New:** Android widgets update by themselves, about every 15 minutes
+- **New:** Packages from Reolink cameras show as parcels (untried)
+- **New:** Doorbell presses, with their own sound and alert (untried)
+- **Fixed:** One unexpected Reolink value no longer stops other detections
 
-### Widgets that keep up
+### Packages and doorbell presses from Reolink cameras
 
-The Camera and Cameras widgets only fetched new pictures when you added or changed one, tapped refresh or signed in, so a widget you left alone could show a picture from days ago. Each one now fetches its pictures about every 15 minutes, and later than that while the phone is idle.
+Kestrel read motion, people, vehicles and animals from Reolink cameras, but not the packages some of them spot or a press of a doorbell's button. It now reads both.
 
-- Widgets already on your home screen start doing this once the app updates.
-- The refresh button still fetches new pictures straight away.
-- The time on the widget is still when it last fetched them.
+**Neither has been tried on a real camera.** They follow how reolink_aio, the library behind Home Assistant's Reolink integration, reads them, so they may need fixes once someone has a camera that sends them.
 
-See [Widgets](https://kestrel.timmo.dev/running#widgets) for the details.
+- A package shows as a parcel, once, as the camera first sees it. While Kestrel's own detector is running and looks for parcels on that camera, the camera's parcels still show as events but don't alert, so one delivery doesn't alert twice.
+- A doorbell press shows as an event of its own, with its own sound and alert. A doorbell alerts at most once every 30 seconds, so the next visitor still rings.
+- Doorbell alerts are on by default. A device that already has alert choices saved for a camera has the doorbell off there until you turn it on, in Settings, Notifications on that device.
+- In Home Assistant, a camera's Detection event entity fires for both.
+
+See [Running it](https://kestrel.timmo.dev/running) and [Home Assistant](https://kestrel.timmo.dev/home-assistant) for the details.
 
 ### Other changes
 
-- **Server**, **Web app**, **Android app** and **CLI**: dependency updates.
+- **Server**: a value Kestrel doesn't expect in a Reolink camera's reply is now skipped, where it used to stop that camera's other detections.
+- **Home Assistant**: updated syrupy, which only the connector's tests use.
