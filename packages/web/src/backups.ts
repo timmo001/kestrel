@@ -98,6 +98,8 @@ const upload = (
   progress: (sent: number) => void,
 ) =>
   new Promise<void>((resolve, reject) => {
+    const stopped = "The upload stopped before the server had it all";
+
     // Not fetch, which can't tell how much of a large file is sent
     const request = new XMLHttpRequest();
 
@@ -130,15 +132,18 @@ const upload = (
       reject(
         new Error(
           Option.match(failure, {
-            onNone: () => `The server said ${request.status}`,
+            // A 503 with no reason is the server giving up on an upload that
+            // went silent
+            onNone: () =>
+              request.status === 503
+                ? stopped
+                : `The server said ${request.status}`,
             onSome: (each) => each.message,
           }),
         ),
       );
     });
-    request.addEventListener("error", () =>
-      reject(new Error("The upload stopped before the server had it all")),
-    );
+    request.addEventListener("error", () => reject(new Error(stopped)));
     request.send(file);
   });
 
