@@ -90,6 +90,7 @@ version.
 | Preset, Zoom, Go home, Stop moving, Tracking                 | A moving camera's controls                                                                           |
 | Hue, Brightness and the rest, Reset picture                  | A camera's picture settings                                                                          |
 | Light                                                        | A camera's light, such as a printer's, to turn on and off                                            |
+| State, Progress, Time left, Layer                            | What a camera is busy with, such as a printer's print                                                |
 | Enabled                                                      | Whether a camera is on in Kestrel                                                                    |
 | Clip uploads                                                 | Whether a source's cameras send their clips to Kestrel                                               |
 | Memory used, CPU used, Recordings disk free, Recordings size | How much of the machine Kestrel uses                                                                 |
@@ -102,6 +103,12 @@ source with a camera that has events, and names the camera in the event
 where there is one; disk reports don't. While the server's live events are
 cut off, the detections, Detection and Alert are unavailable, since an end
 may be missed, and start again from what the server says once they're back.
+
+State, Progress, Time left and Layer are only there for a camera that says
+what it's busy with, which for now is a Bambu Lab printer's. State is Idle,
+Preparing, Running, Paused, Finished or Failed (`idle`, `preparing` and so on
+in automations), and Finished goes back to Idle after an hour. The others are
+unknown while they don't apply, such as while nothing's printing.
 
 Memory used, CPU used, each job's sensor and the picture settings start
 turned off, as most people don't need them. Turn one on under the entity's
@@ -153,18 +160,21 @@ The rest is read from the server:
 | ------------------------------------------------------------------ | ------------------------------------ |
 | Sources, cameras, signal, storage, clip uploads and what needs you | Every 30 seconds                     |
 | Lights                                                             | Every 30 seconds, and after a change |
+| What a camera is busy with                                         | Every 30 seconds                     |
 | Memory, CPU, disk and the server's jobs                            | Every minute                         |
 | Zoom, presets, tracking and picture settings                       | Every 5 minutes, and after a change  |
 
 A source that's down turns its Connected sensor off and leaves its cameras'
 entities unavailable, and the other sources carry on. A light that can't be
-reached is unavailable by itself.
+reached is unavailable by itself, as are State, Progress, Time left and Layer
+while the camera can't say.
 
 ## Use cases
 
 - Get a notification with a picture when someone comes to the door, from
   a Reolink camera's Person sensor.
 - Turn on a light when a camera sees motion after dark.
+- Hear when a 3D print finishes or fails, from the printer's State sensor.
 - Hear about a full or failing disk, or a camera losing its picture, from a
   source's Alert.
 - Turn a camera off while you're home, and on again when everyone leaves.

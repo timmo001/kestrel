@@ -16,6 +16,7 @@ apart from `light`, which can switch a camera's light;
 | `kestrel cameras`                                      | Each camera's id, name and what it can do                   |
 | `kestrel light -c bambu/camera`                        | Whether a camera's light is on                              |
 | `kestrel light -c bambu/camera --on`                   | Turns it on, or off with `--off`                            |
+| `kestrel camera-status -c bambu/camera`                | What one camera is busy with, such as a printer's print     |
 | `kestrel recordings -c swann/1 -d <day>`               | A camera's recordings on one day, today by default          |
 | `kestrel download -c swann/1 -d <day> --from … --to …` | Saves that stretch as an MP4, across recordings             |
 | `kestrel days -m <month>`                              | The days with recordings in a month, this month by default  |
@@ -47,6 +48,13 @@ with details unless `-s` names one. `download` takes times of day on
 `--date`, such as `21:46` or `21:46:30`, or full ones such as
 `2026-11-11T21:46:30`. `--sub` saves the small sub stream, and `-o` names the
 file; by default it's named after the camera and start.
+
+`camera-status` is one camera's own, where `status` is the whole server's. It
+prints a line for each value that applies, such as `Progress  64%` and
+`Time left  42 min`; `--json` gives every one as the
+[API](/api#camera-status) does, with the time left in seconds and `null` for
+those that don't. It fails with why for a camera that has no status or can't
+be reached. `cameras` lists `status` for those that have one.
 
 `watch` follows events as they happen and runs until stopped, for a script
 that reacts to them, such as showing a camera when someone comes up the
@@ -102,7 +110,8 @@ input as JSON Schema and whether it reads or writes, and
 printing what the command prints with `--json`. `light_set`, `download`,
 `pair`, `config_copy` and the `backup_` tools are the writes, since they
 switch a camera's light, save a file, a token, another server's settings or a
-backup, or restore one. `light` only reads.
+backup, or restore one. `light` and `camera_status`, which is
+`kestrel camera-status`, only read.
 `kestrel mcp` serves the other operations over MCP on
 stdio, as read-only tools, so `light` is there and `light_set` isn't; a video
 file means nothing in an MCP reply, and pairing, copying and backups are for
