@@ -1,4 +1,4 @@
-"""Event entities for automations: one per camera, fired as each detection starts and as a parcel is left, and one per source for its other events, such as video loss or a disk alarm."""
+"""Event entities for automations: one per camera, fired as each detection starts, as a parcel is left and as a doorbell is pressed, and one per source for its other events, such as video loss or a disk alarm."""
 
 from typing import override
 
@@ -108,7 +108,7 @@ class _LiveEvent(KestrelEntity[KestrelCoordinator], EventEntity):
 
 
 class DetectionEvent(KestrelCameraEntity[KestrelCoordinator], _LiveEvent):
-    """What a camera has seen start, motion, PIR, a person, a vehicle or an animal, or a parcel left."""
+    """What a camera has seen start, motion, PIR, a person, a vehicle or an animal, a parcel left, or its doorbell pressed."""
 
     _attr_device_class = EventDeviceClass.MOTION
     _attr_translation_key = "detection"

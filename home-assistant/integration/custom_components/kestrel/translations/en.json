@@ -139,7 +139,8 @@
               "person": "Person",
               "vehicle": "Vehicle",
               "animal": "Animal",
-              "parcel": "Parcel"
+              "parcel": "Parcel",
+              "doorbell": "Doorbell"
             }
           },
           "camera": {
