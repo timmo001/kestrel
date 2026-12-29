@@ -127,6 +127,7 @@ test("a device that can only see pictures reads cameras and pictures, and nothin
         ["GET", "/api/events/search?q=a+red+car", 403],
         ["GET", "/api/events/pictures/abc", 403],
         ["GET", "/go2rtc/api/ws", 403],
+        ["GET", "/go2rtc/api/ws?src=reolink-hub_1_sub_small", 403],
         ["GET", "/go2rtc/api/streams", 403],
         ["GET", "/go2rtc", 403],
         ["GET", "/push/", 403],

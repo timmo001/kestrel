@@ -286,6 +286,17 @@ picture, and `null` when it's drawn at its own shape. `slowStart` says the
 streams take seconds to start, as a web page's do while yt-dlp looks them up,
 so the page starts those two at a time, in the cameras' order.
 
+`small` names a copy of the sub stream, such as `reolink-hub_1_sub_small`, for
+players that refuse what they think they can't decode. A Google Nest Hub takes
+H.264 up to level 4.1, and some cameras, Reolink's among them, mark every
+stream 5.1 however small it is. The copy is marked at the level its size and
+rate need, or keeps its own where that's right already, with the video as the
+camera sent it and no sound. ffmpeg makes it only while something plays it,
+from the connection the sub stream already has. It's left out for a camera
+without a sub stream, for one that isn't H.264, and until the server has first
+reached it: the server reads each sub stream for a moment after it starts to
+find out.
+
 A camera's other views have streams named after them, such as
 `reolink-hub_1_telephoto` for a TrackMix's telephoto lens on a Reolink hub.
 It has no sub stream, so it plays its main stream in every layout.

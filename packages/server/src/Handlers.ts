@@ -40,7 +40,12 @@ import { Backups, type Download } from "./Backups.ts";
 import { cookieOptions, Devices } from "./Devices.ts";
 import { EventStore } from "./EventStore.ts";
 import { Identity } from "./Identity.ts";
-import { streamNames, viewsOf } from "./go2rtc/Go2rtc.ts";
+import {
+  Go2rtc,
+  type SmallStreams,
+  streamNames,
+  viewsOf,
+} from "./go2rtc/Go2rtc.ts";
 import { Rtsp } from "./go2rtc/Rtsp.ts";
 import { Jobs } from "./Jobs.ts";
 import { Library } from "./Library.ts";
@@ -116,6 +121,7 @@ const camerasOf = (
   labels: ReadonlyArray<CameraLabel>,
   off: ReadonlyArray<CameraId>,
   recorded: ReadonlyArray<string>,
+  smalls: SmallStreams,
 ) =>
   Effect.gen(function* () {
     const cameras = yield* source.cameras;
@@ -136,8 +142,9 @@ const camerasOf = (
         channel: camera.channel,
         signal: camera.signal,
         enabled,
-        live: camera.live && feed !== undefined ? streamNames(feed) : null,
-        views: camera.live && feed !== undefined ? viewsOf(feed) : [],
+        live:
+          camera.live && feed !== undefined ? streamNames(feed, smalls) : null,
+        views: camera.live && feed !== undefined ? viewsOf(feed, smalls) : [],
         controls: {
           ptz:
             camera.ptz !== undefined && source.ptz !== undefined
@@ -165,6 +172,7 @@ const CamerasHandlers = HttpApiBuilder.group(
     const sources = yield* Sources;
     const library = yield* Library;
     const pictures = yield* Pictures;
+    const go2rtc = yield* Go2rtc;
 
     return handlers
       .handle("list", () =>
@@ -173,10 +181,11 @@ const CamerasHandlers = HttpApiBuilder.group(
           const order = yield* sources.order;
           const off = yield* sources.off;
           const recorded = yield* library.cameras;
+          const smalls = yield* go2rtc.smallStreams;
 
           const lists = yield* Effect.forEach(
             yield* sources.all,
-            (source) => camerasOf(source, labels, off, recorded),
+            (source) => camerasOf(source, labels, off, recorded, smalls),
             { concurrency: "unbounded" },
           );
 
