@@ -65,18 +65,50 @@ const decodeEvent = Schema.decodeUnknownSync(
 
 /**
  * Listens for events. The browser reconnects by itself when the server
- * drops the stream. Returns a function that stops listening.
+ * drops the stream. The stream is closed as the page is left, as one the
+ * browser keeps to go back to would hold one of its six connections, and
+ * opened again if the page comes back, when `onReturn` runs to read what it
+ * missed. Returns a function that stops listening.
  */
-export const listenForEvents = (onEvent: (event: CameraEvent) => void) => {
-  const source = new EventSource(serverUrl("api/events/live"));
+export const listenForEvents = (
+  onEvent: (event: CameraEvent) => void,
+  onReturn: () => void,
+) => {
+  const connect = () => {
+    const opened = new EventSource(serverUrl("api/events/live"));
 
-  source.addEventListener("message", (message) => {
-    try {
-      onEvent(decodeEvent(message.data));
-    } catch (error) {
-      console.warn("Skipped an event the page couldn't read", error);
-    }
-  });
+    opened.addEventListener("message", (message) => {
+      try {
+        onEvent(decodeEvent(message.data));
+      } catch (error) {
+        console.warn("Skipped an event the page couldn't read", error);
+      }
+    });
 
-  return () => source.close();
+    return opened;
+  };
+
+  let source: EventSource | undefined = connect();
+
+  const leave = () => {
+    source?.close();
+    source = undefined;
+  };
+
+  // Also runs as the page first loads, with its stream already open
+  const comeBack = () => {
+    if (source !== undefined) return;
+
+    source = connect();
+    onReturn();
+  };
+
+  window.addEventListener("pagehide", leave);
+  window.addEventListener("pageshow", comeBack);
+
+  return () => {
+    window.removeEventListener("pagehide", leave);
+    window.removeEventListener("pageshow", comeBack);
+    leave();
+  };
 };

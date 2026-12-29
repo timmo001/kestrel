@@ -135,9 +135,16 @@ commands.update({ themes });
 let recentEvents: ReadonlyArray<CameraEvent> = [];
 
 const keepEvents = (more: ReadonlyArray<CameraEvent>) => {
+  const newest = more
+    .filter((event) => event.kind === "motion" || event.kind === "PIR")
+    .slice(0, 50);
+
+  // A page that comes back reads events it already has again
   recentEvents = [
-    ...more.filter((event) => event.kind === "motion" || event.kind === "PIR"),
-    ...recentEvents,
+    ...newest,
+    ...recentEvents.filter(
+      (kept) => !newest.some((event) => Equal.equals(event, kept)),
+    ),
   ].slice(0, 50);
   commands.update({ events: recentEvents });
 };
@@ -747,20 +754,31 @@ const start = async () => {
   cameras = known;
   commands.update({ cameras: known });
 
+  const showRecent = () =>
+    call((api) => api.events.recent({ query: {} }))
+      .then((recent) => {
+        live.showEvents(recent);
+        keepEvents(recent);
+      })
+      .catch(() => undefined);
+
   // One stream of events for every page, opened before the newest are asked
   // for so none falls between
-  listenForEvents((event) => {
-    live.showEvent(event);
-    events.showEvent(event);
-    keepEvents([event]);
-  });
+  listenForEvents(
+    (event) => {
+      live.showEvent(event);
+      events.showEvent(event);
+      keepEvents([event]);
+    },
+    () => {
+      void showRecent();
+      void events
+        .start(recordedCameras(cameras ?? []), today)
+        .catch(() => undefined);
+    },
+  );
 
-  void call((api) => api.events.recent({ query: {} }))
-    .then((recent) => {
-      live.showEvents(recent);
-      keepEvents(recent);
-    })
-    .catch(() => undefined);
+  void showRecent();
 
   // Live doesn't wait on the sources' details, and starts its players again
   // only where the cameras changed since they were kept, or where they never

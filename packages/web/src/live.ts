@@ -2690,7 +2690,17 @@ export const livePage = (): LivePage => {
 
         newest.add(key);
 
-        if (event.active !== false && Date.now() - at < sightFor) {
+        // An end counts only over an older start, whose own end the page missed
+        const until =
+          event.camera !== null && isSightKind(event.kind)
+            ? seeing.get(event.camera)?.get(event.kind)
+            : undefined;
+
+        if (
+          event.active === false
+            ? until !== undefined && until < at + sightFor
+            : Date.now() - at < sightFor
+        ) {
           showSight(event, at);
         }
       }
