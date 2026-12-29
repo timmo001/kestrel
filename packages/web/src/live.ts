@@ -420,6 +420,8 @@ export interface LivePage {
   readonly open: (options: LiveOptions) => void;
   /** Shows the cameras that play live and have a signal, once the page is the one shown. */
   readonly show: (cameras: ReadonlyArray<Camera>) => Promise<void>;
+  /** Whether the last `show` couldn't load the player, as with no server to reach, so it's worth another. */
+  readonly stuck: () => boolean;
   /** Shows why a source's cameras can't be seen over their tiles, by source id; those left out are cleared. */
   readonly showProblems: (
     problems: ReadonlyMap<Camera["source"], string>,
@@ -531,6 +533,8 @@ export const livePage = (): LivePage => {
   let problems: ReadonlyMap<Camera["source"], string> = new Map();
   /** Whether the cameras are known, rather than guessed from last time. */
   let loaded = false;
+  /** Whether the player failed to load the last time the cameras were shown. */
+  let stuck = false;
 
   /** Each camera's sound, by camera id, kept from last time. */
   const sounds = new Map<string, { on: boolean; volume: number }>(
@@ -2560,7 +2564,12 @@ export const livePage = (): LivePage => {
       if (shown()) void withViewTransition(render);
     },
     show: async (cameras) => {
-      await definePlayer(go2rtcPath);
+      stuck = await definePlayer(go2rtcPath).then(
+        () => false,
+        () => true,
+      );
+
+      if (stuck) return;
 
       // Where the source can't tell whether there's a picture, it's tried;
       // a camera with only a still picture shows that
@@ -2588,6 +2597,7 @@ export const livePage = (): LivePage => {
       // Cameras added or gone slide the rest to their new places
       void withViewTransition(render);
     },
+    stuck: () => stuck,
     showProblems: (next) => {
       problems = next;
       showTileProblems();

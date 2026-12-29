@@ -713,7 +713,14 @@ const watchConnection = (connected: string) => {
       return watchConnection(connectedIds(next));
     }
 
-    if (next !== null) await showSources(next);
+    if (next !== null) {
+      // Live opened while the server was away
+      if (showsLive(currentPage) && live.stuck() && cameras !== undefined) {
+        void live.show(cameras);
+      }
+
+      await showSources(next);
+    }
 
     setTimeout(() => void check(), delay(next));
   };
@@ -756,9 +763,10 @@ const start = async () => {
     .catch(() => undefined);
 
   // Live doesn't wait on the sources' details, and starts its players again
-  // only where the cameras changed since they were kept
+  // only where the cameras changed since they were kept, or where they never
+  // started, as the app was opened before the server could be reached
   await Promise.all([
-    showsLive(currentPage) && !Equal.equals(known, kept)
+    showsLive(currentPage) && (live.stuck() || !Equal.equals(known, kept))
       ? live.show(known)
       : undefined,
     showSources(list).then(() => {
