@@ -38,11 +38,14 @@ import {
   type Packet,
 } from "./Mqtt.ts";
 import {
+  finishedAt,
   lightNames,
   lightOn,
   mergeReport,
+  printStatus,
   readPrinterMessage,
   refusedLight,
+  saysProgress,
   type Report,
 } from "./Report.ts";
 
@@ -104,6 +107,14 @@ export interface PrinterState {
    * check `connected` too. Empty until its first report.
    */
   readonly report: Report;
+  /**
+   * Whether it's said how its print is going since it connected. A full
+   * report can be minutes away after a quick reconnect, and what's kept from
+   * before could be of a print that's over.
+   */
+  readonly progressHeard: boolean;
+  /** When its print finished, in milliseconds; `null` when it hasn't, or that isn't known. */
+  readonly finishedAt: number | null;
 }
 
 /** A serial number: letters and digits alone, so it can't widen the topic it goes in. */
@@ -131,6 +142,8 @@ export const connectPrinter = Effect.fnUntraced(function* (
     connected: false,
     error: null,
     report: {},
+    progressHeard: false,
+    finishedAt: null,
   });
 
   /** One at a time, so two presses can't be taken for each other's. */
@@ -304,10 +317,18 @@ export const connectPrinter = Effect.fnUntraced(function* (
       }
 
       if (print !== undefined) {
-        yield* SubscriptionRef.update(state, (known) => ({
-          ...known,
-          report: mergeReport(known.report, print),
-        }));
+        const at = yield* Clock.currentTimeMillis;
+
+        yield* SubscriptionRef.update(state, (known) => {
+          const report = mergeReport(known.report, print);
+
+          return {
+            ...known,
+            report,
+            progressHeard: known.progressHeard || saysProgress(print),
+            finishedAt: finishedAt(known, report, at),
+          };
+        });
       }
     });
 
@@ -414,6 +435,7 @@ export const connectPrinter = Effect.fnUntraced(function* (
             ...before,
             connected: false,
             error: error.message,
+            progressHeard: false,
           });
 
           // Once per problem, not once per try
@@ -438,10 +460,13 @@ export const connectPrinter = Effect.fnUntraced(function* (
     );
   }).pipe(Effect.retry(retry), Effect.forever, Effect.forkScoped);
 
-  const unavailable = ({ connected, error }: PrinterState) =>
+  const unavailable = (
+    { connected, error }: PrinterState,
+    unsaid = "whether its light is on",
+  ) =>
     new PrinterError({
       message: connected
-        ? "hasn't said whether its light is on yet"
+        ? `hasn't said ${unsaid} yet`
         : (error ?? "isn't connected yet"),
     });
 
@@ -512,10 +537,27 @@ export const connectPrinter = Effect.fnUntraced(function* (
       switching.withPermits(1),
     );
 
+  /** How its print is going, from what it's reported since it connected. */
+  const status = Effect.gen(function* () {
+    const now = yield* SubscriptionRef.get(state);
+    const at = yield* Clock.currentTimeMillis;
+
+    return yield* Option.match(
+      now.connected && now.progressHeard
+        ? printStatus(now.report, now.finishedAt, at)
+        : Option.none(),
+      {
+        onNone: () => Effect.fail(unavailable(now, "how its print is going")),
+        onSome: Effect.succeed,
+      },
+    );
+  });
+
   return {
     /** What it reports, to read now or follow with `SubscriptionRef.changes`. */
     state,
     light,
     setLight,
+    status,
   };
 });

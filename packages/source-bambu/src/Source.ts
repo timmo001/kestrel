@@ -5,7 +5,8 @@
  * on port 6000, logged in with the printer's LAN access code, reopened
  * with backoff when it drops, and serves the newest picture. Its
  * certificate is the printer's own, so it isn't checked. The camera's
- * light is the printer's, switched over a connection of its own.
+ * light is the printer's and its status is the print's, both over a
+ * connection of their own.
  *
  * @module
  */
@@ -239,14 +240,15 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
     serial: settings.serial,
   });
 
-  /** Asks about the light on the one camera that has one, saying what went wrong for people. */
-  const withLight = Effect.fnUntraced(function* (
+  /** Asks the printer about its one camera, saying what went wrong for people. */
+  const askPrinter = Effect.fnUntraced(function* <A>(
     wanted: CameraId,
-    ask: Effect.Effect<boolean, PrinterError>,
+    ask: Effect.Effect<A, PrinterError>,
+    says: { readonly missing: string; readonly failed: string },
   ) {
     if (wanted === timelapse) {
       return yield* new NotSupported({
-        message: `${name}'s timelapses have no light`,
+        message: `${name}'s timelapses have no ${says.missing}`,
       });
     }
 
@@ -256,14 +258,21 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
       });
     }
 
-    const on = yield* ask.pipe(
+    return yield* ask.pipe(
       Effect.mapError((error) =>
-        unavailable(`can't use its light: it ${error.message}`),
+        unavailable(`${says.failed}: it ${error.message}`),
       ),
     );
-
-    return { on } satisfies LightState;
   });
+
+  const withLight = (
+    wanted: CameraId,
+    ask: Effect.Effect<boolean, PrinterError>,
+  ) =>
+    askPrinter(wanted, ask, {
+      missing: "light",
+      failed: "can't use its light",
+    }).pipe(Effect.map((on): LightState => ({ on })));
 
   const source: Source = {
     id,
@@ -295,6 +304,7 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
         recordings: true,
         events: false,
         light: true,
+        status: true,
       } satisfies CameraInfo,
       {
         id: timelapse,
@@ -312,6 +322,13 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
     light: {
       state: (wanted) => withLight(wanted, printer.light),
       set: (wanted, { on }) => withLight(wanted, printer.setLight(on)),
+    },
+    status: {
+      read: (wanted) =>
+        askPrinter(wanted, printer.status, {
+          missing: "status",
+          failed: "can't say how its print is going",
+        }),
     },
     stills: {
       still: Effect.fnUntraced(function* (wanted) {
