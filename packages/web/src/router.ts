@@ -93,6 +93,7 @@ export const liveFeatures = [
   "zoom",
   "lens",
   "events",
+  "light",
   "picture",
   "quality",
   "move",

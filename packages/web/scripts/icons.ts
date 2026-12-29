@@ -21,6 +21,8 @@ const names = [
   "film-strip",
   "hard-drives",
   "joystick",
+  "lightbulb",
+  "lightbulb-filament",
   "video-camera",
   "camera",
   "caret-down",

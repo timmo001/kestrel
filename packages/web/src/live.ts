@@ -9,7 +9,8 @@
  * it for each count's fixed layout. The arrow keys move the pick,
  * on to the next page past the edge. A camera that moves is steered in Move
  * mode, and one with picture settings has its hue, brightness and the rest
- * on sliders in the Picture panel. One with a second view, such as a
+ * on sliders in the Picture panel. One with a light has a button to turn it
+ * on and off. One with a second view, such as a
  * telephoto lens, plays both,
  * the other small in a corner, and swaps them without reloading either. The
  * picked camera's sound plays where it has a microphone and its sound is on,
@@ -67,6 +68,7 @@ import {
   withViewTransition,
 } from "@timmo001/groundwork-ui";
 import { cameraPager, layoutsFor, type Layout } from "./pager.ts";
+import { lightButton } from "./light.ts";
 import { pictureSettings, type PictureTile } from "./picture.ts";
 import {
   closePip,
@@ -1072,6 +1074,16 @@ export const livePage = (): LivePage => {
     onChange: showPicture,
   });
 
+  const light = lightButton({
+    button: find("gw-button", "live-light"),
+    cameras: () =>
+      has("light")
+        ? streams.flatMap((stream) => (stream.controls.light ? stream.id : []))
+        : [],
+    picked: () => picked,
+    watching: shown,
+  });
+
   if (volume !== null) {
     /** Keeps the picked camera's sound as the control has it now. */
     const takeSound = () => {
@@ -1131,6 +1143,7 @@ export const livePage = (): LivePage => {
     steer.show();
     picture.show();
     showPicture();
+    light.show();
     showQuality();
     showPip();
     showZoom();
@@ -2456,6 +2469,7 @@ export const livePage = (): LivePage => {
     "pause",
     "sound",
     "zoom",
+    "light",
     "picture",
     "quality",
     "caption",
@@ -2477,6 +2491,7 @@ export const livePage = (): LivePage => {
         has("zoom") &&
           (
             [
+              "light",
               "picture",
               "quality",
               "caption",
@@ -2498,6 +2513,7 @@ export const livePage = (): LivePage => {
 
     stage?.toggleAttribute("data-no-caption", !has("caption"));
     showPicture();
+    light.show();
     showQuality();
     showPip();
     showSound();
@@ -2595,6 +2611,7 @@ export const livePage = (): LivePage => {
     stop: () => {
       steer.leave();
       picture.close();
+      light.leave();
       tiles = [];
       // Back to placeholders, so the page comes back without a jump
       placeholders();
