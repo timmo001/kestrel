@@ -627,11 +627,17 @@ async def test_prepare_stream_refused(
 async def test_small_stream_segments(
     hass: HomeAssistant, small: KestrelSmallCamera, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Segments are cut at each key frame, or stay as they are where Home Assistant has no such value."""
-    usual = hass.data["stream"]["settings"].min_segment_duration
+    """Segments are cut at each key frame, or stay as they are where they're shorter or have no such value."""
+    settings = hass.data["stream"]["settings"]
+    usual = settings.min_segment_duration
     stream = await small.async_create_stream()
     assert stream._stream_settings.min_segment_duration == SHORTEST_SEGMENT
     assert hass.data["stream"]["settings"].min_segment_duration == usual
+
+    small.stream = None
+    hass.data["stream"]["settings"] = replace(settings, min_segment_duration=1.9)
+    stream = await small.async_create_stream()
+    assert stream._stream_settings.min_segment_duration == 1.9
 
     small.stream = None
     with patch(

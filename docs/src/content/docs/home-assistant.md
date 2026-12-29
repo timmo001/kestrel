@@ -185,7 +185,9 @@ triggers:
     id: person
   - trigger: state
     entity_id: event.front_door_detection
-    not_from: unavailable
+    not_from:
+      - unknown
+      - unavailable
     id: detection
 actions:
   - if:

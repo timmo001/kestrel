@@ -318,10 +318,12 @@ class KestrelSmallCamera(KestrelCamera):
         if new:
             # Home Assistant's segment length is for every camera, with no setting for one
             try:
-                stream._stream_settings = replace(  # noqa: SLF001
-                    stream._stream_settings,  # noqa: SLF001
-                    min_segment_duration=SHORTEST_SEGMENT,
-                )
+                settings = stream._stream_settings  # noqa: SLF001
+                # It's already shorter with low latency streaming turned off
+                if settings.min_segment_duration > SHORTEST_SEGMENT:
+                    stream._stream_settings = replace(  # noqa: SLF001
+                        settings, min_segment_duration=SHORTEST_SEGMENT
+                    )
             except (AttributeError, TypeError) as error:
                 LOGGER.warning(
                     "Can't shorten the segments of %s, so displays are further behind: %s",
