@@ -186,6 +186,32 @@ export const agentTools: ReadonlyArray<AgentTool> = [
     args: none,
   }),
   tool({
+    name: "light",
+    description:
+      "Whether a camera's light is on, for a camera whose controls have one",
+    access: "read",
+    input: Schema.Struct({ camera: Camera }),
+    args: (input) => flag("camera", input.camera),
+  }),
+  tool({
+    name: "light_set",
+    command: ["light"],
+    description:
+      "Turn a camera's light on or off, answering once the camera reports it",
+    access: "write",
+    resource: "camera",
+    input: Schema.Struct({
+      camera: Camera,
+      on: Schema.Boolean.annotate({
+        description: "true to turn it on, false to turn it off",
+      }),
+    }),
+    args: (input) => [
+      ...flag("camera", input.camera),
+      input.on ? "--on" : "--off",
+    ],
+  }),
+  tool({
     name: "recordings",
     description: "A camera's recordings on one day, with why each was made",
     access: "read",
