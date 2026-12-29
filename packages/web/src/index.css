@@ -2538,11 +2538,11 @@ gw-resize-handle {
   }
 }
 
-/* Each track's channel, at the start of the view, over the recordings as
-   they move */
+/* Each track's channel, at the start of the view past ‹, over the recordings
+   as they move. It keeps ‹'s room while that's hidden, so the names stay put */
 .timeline-labels {
   position: absolute;
-  inset-inline: 0;
+  inset-inline: 2.75rem 0;
   inset-block-start: 0;
   height: var(--timeline-bar);
   pointer-events: none;
