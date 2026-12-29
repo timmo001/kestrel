@@ -1,22 +1,21 @@
-Turn a Bambu Lab printer's light on and off from Live, the `kestrel` command and Home Assistant.
+Widgets work after typing a whole pairing link in the Android app, Back in full screen closes an open menu first, and the `kestrel` command keeps its errors apart from its output.
 
 ### Highlights
 
-- **New:** Turn a Bambu Lab printer's light on and off
+- **Fixed:** Android widgets load after typing a whole pairing link
+- **Changed:** Back in full screen closes an open menu first
+- **Changed:** Command line errors go to standard error
 
-### A light for Bambu Lab printers
+### Pairing links in the Android app
 
-A Bambu Lab P1 or A1 printer's light now has a button in Live's control bar, orange while the light is on. When only one camera on the page has a light, the button works that one, whichever camera is picked. With several, it works the picked one.
+Typing or pasting a whole pairing link, such as `https://kestrel.example.com/pair#pair=…`, as the app's address used to save the Pair page as Kestrel's address. The app then opened on Pair each time, and widgets couldn't load.
 
-- `kestrel light -c bambu/camera` says whether it's on, and `--on` or `--off` switches it.
-- [Home Assistant](https://kestrel.timmo.dev/home-assistant) gets a light entity for it, once the integration is updated too. A change made elsewhere shows there within 30 seconds.
-- [Agents](https://kestrel.timmo.dev/agents) can read and switch it. Over MCP they can only read it.
-- A device paired for pictures only can't read or switch it.
+The app now reads a typed link as it reads a scanned one: it saves Kestrel's own address and opens the link to pair. Links with a slash after `pair` work too, typed or scanned, and so does Kestrel served under a path. If the app already saved the Pair page, enter the address again under Settings, About, Kestrel's address, Change.
 
-It uses the access code the source already has, over port 8883 on the printer, and shouldn't need the printer's Developer Mode. If Kestrel can't connect there, only the light is unavailable, and the picture and recordings carry on. [Running it](https://kestrel.timmo.dev/running) has the details.
+### Command line errors
 
-So far this has been tested against a stand-in for the printer, not a real one.
+When a `kestrel` command failed, its error was printed to standard output, mixed in with the data a script reads. Errors now go to standard error, and so does the help shown for a mistyped command. A script that looks for the error text in the output needs to read standard error instead, such as with `2>&1`. What a command prints when it works hasn't moved, and `kestrel serve` still logs to standard output.
 
 ### Other changes
 
-- **Web app**, **Android app** and **Docs**: dependency updates.
+- **Android app**: Back in full screen closes an open menu before it leaves full screen.
