@@ -160,9 +160,65 @@ data:
   format: hls
 ```
 
-It plays without sound. The other camera entities stay as they are, so
-recording still uses the main stream. There's no such entity for a camera
-whose small stream isn't H.264, or with a server too old to offer one.
+It plays without sound, 12 to 16 seconds behind on a Google Cast display. The
+other camera entities stay as they are, so recording still uses the main
+stream. There's no such entity for a camera whose small stream isn't H.264, or
+with a server too old to offer one.
+
+#### Open it faster
+
+Nothing reads the small stream until a display asks for it, so the display
+waits while it starts. The **Prepare small stream** action,
+`kestrel.prepare_stream`, starts it early, such as when a sensor sees someone
+walk up to the door. Call it about 20 seconds or more before the display asks,
+and the video is there to open at once.
+
+| Field    | What it is                                                              | Default |
+| -------- | ----------------------------------------------------------------------- | ------- |
+| Duration | How many seconds to keep it ready after the latest call, from 10 to 300 | 60      |
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.front_door_person
+    to: "on"
+    id: person
+  - trigger: state
+    entity_id: event.front_door_detection
+    not_from: unavailable
+    id: detection
+actions:
+  - if:
+      - condition: trigger
+        id: person
+    then:
+      - action: kestrel.prepare_stream
+        target:
+          entity_id: camera.front_door_small_stream
+    else:
+      - condition: state
+        entity_id: event.front_door_detection
+        attribute: event_type
+        state: doorbell
+      - action: camera.play_stream
+        target:
+          entity_id: camera.front_door_small_stream
+        data:
+          media_player: media_player.kitchen_display
+          format: hls
+```
+
+A sensor that stays on calls it only once, so set a longer duration for a
+visitor who may wait before ringing. Calling it again while it runs is
+harmless: it doesn't interrupt a display, and only moves the end later. When the time is up the stream stops, or if
+something is playing it, once that stops. It also stops when the camera is
+turned off in Kestrel, when Kestrel can't be reached, and when the integration
+reloads, and only another call starts it again. The action fails on a camera
+that's turned off, and on any entity but a small stream.
+
+While it runs, Home Assistant reads the camera all the time, so use a sensor
+that's on for minutes a day rather than hours, and leave it out for a camera
+that runs on a battery.
 
 ## Recordings
 

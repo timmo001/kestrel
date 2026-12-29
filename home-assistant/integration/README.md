@@ -37,7 +37,7 @@ Each camera is a device under its source, such as a recorder, and each source is
 
 Motion appears for every camera that reports events. PIR, person, vehicle, animal and alarm input sensors appear the first time a camera reports one, and stay after a restart. While Kestrel's live events are cut off, the detections are unavailable, since the end of one may be missed.
 
-The **Kestrel: Move camera** action turns a camera that pans or tilts for a number of seconds, then stops it.
+The **Kestrel: Move camera** action turns a camera that pans or tilts for a number of seconds, then stops it. **Kestrel: Prepare small stream** starts a camera's small stream early, so a smart display opens it quickly, and stops it by itself.
 
 Recordings are under **Media > Kestrel**, by camera and day, for the last three months.
 
