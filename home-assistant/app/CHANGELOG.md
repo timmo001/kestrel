@@ -1,25 +1,22 @@
-Browser alerts now show at once and get their picture afterwards, and tapping one opens its page even while another is loading.
+Home Assistant can now start a camera's small stream before a smart display asks for it, so the picture is ready to open when someone rings the bell.
 
 ### Highlights
 
-- **Fixed:** Browser alerts no longer wait for their picture
-- **Fixed:** Tapping an alert opens its page while another loads
-- **Fixed:** Pages you've left no longer hold a connection to Kestrel
+- **New:** Start a small stream early from a Home Assistant automation
+- **Changed:** Small streams are less far behind on Cast displays
 
-### Alerts in a browser
+### Start a small stream early
 
-A browser holds a notification back until its picture has loaded, for up to 90 seconds. When the picture was slow, or several Kestrel pages were open, a doorbell or person alert could come that late.
+Nothing reads a camera's small stream until a display asks for it, so the display waits while it starts. The new **Prepare small stream** action, `kestrel.prepare_stream`, starts it early, such as when a sensor sees someone walk up to the door. Call it about 20 seconds or more before the display asks.
 
-The alert now shows straight away, and its picture is added without a second sound if it loads within 10 seconds. If the picture doesn't load in time, the alert stays without one. That can still happen with six or more Kestrel pages open over plain HTTP, as the browser has no connection left to fetch it with.
+The stream stops by itself. It stays ready for 60 seconds after the latest call, or for the `duration` you set, from 10 to 300 seconds. If something is playing it by then, it stops once that does. Calling the action again while it runs doesn't interrupt a display, and only moves the end later. Nothing runs until you call it.
 
-An alert that has expired isn't shown again when its picture arrives.
+While it runs, Home Assistant reads the camera all the time, so use a sensor that's on for minutes a day rather than hours, and leave it out for a camera that runs on a battery. It works on the Small stream entities only, which are off until you turn them on.
 
-Alerts in the Android app haven't changed, as it already showed them first.
+[Open it faster](https://kestrel.timmo.dev/home-assistant#open-it-faster) has an example automation.
 
-### Tapping an alert
+### Less far behind on Cast displays
 
-A tap while the browser was already loading another page did nothing. It now opens the alert's page. An app window in the background comes forward too.
+A Cast display starts a few pieces of video behind the camera, however long each piece is. Home Assistant now cuts a small stream into shorter pieces, so the display is closer to live, whether or not you start the stream early. Your other camera entities don't change.
 
-### Other changes
-
-- **Web app**: a page closes its stream of events as you leave it. If you go back to it, it opens the stream again and reads the events it missed. Groundwork is updated to 0.115.3.
+Both changes are in the integration, so update it in Home Assistant to get them.
