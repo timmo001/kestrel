@@ -22,6 +22,7 @@ from .exceptions import (
 from .models import (
     Attention,
     Camera,
+    CameraStatus,
     Details,
     Job,
     LightState,
@@ -249,6 +250,12 @@ class KestrelClient:
         """Turn a camera's light on or off, and what it is once the camera reports it."""
         return LightState.from_dict(
             await self._json("POST", f"/api/cameras/{camera}/light", json={"on": on})
+        )
+
+    async def camera_status(self, camera: str) -> CameraStatus:
+        """What a camera is busy with, such as a printer's print, for a camera that says."""
+        return CameraStatus.from_dict(
+            await self._json("GET", f"/api/cameras/{camera}/status")
         )
 
     async def uploads(self, source: str) -> UploadState:
