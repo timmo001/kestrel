@@ -1270,6 +1270,8 @@ gw-setting-row:has(> .whats-new-dot)::part(control) {
   /* More presets than fit scroll, rather than widening the panel */
   .live-steer-dock {
     max-inline-size: 24rem;
+    border-block-start: none;
+    border-inline-start: 1px solid var(--gw-color-border-quiet);
   }
 
   /* The page's controls stay the stage's full width under both, so their
@@ -1277,8 +1279,6 @@ gw-setting-row:has(> .whats-new-dot)::part(control) {
      how tall the cameras can be */
   .live-stage > .live-steer-dock {
     grid-area: 1 / 2;
-    border-block-start: none;
-    border-inline-start: 1px solid var(--gw-color-border-quiet);
   }
 
   /* ...without their width pushing the panel's column wider */
@@ -1297,7 +1297,7 @@ gw-setting-row:has(> .whats-new-dot)::part(control) {
     var(--live-dock-size, auto);
 }
 
-[data-overlay] > .live-steer-dock {
+[data-overlay] .live-steer-dock {
   grid-area: 2 / 1;
   padding-block-end: calc(var(--gw-safe-bottom) + 4rem);
 }
@@ -1318,11 +1318,23 @@ gw-setting-row:has(> .whats-new-dot)::part(control) {
     grid-area: 1 / 1;
   }
 
-  [data-overlay] > .live-steer-dock {
+  [data-overlay] .live-steer-dock {
     grid-area: 1 / 2;
     padding-inline-end: var(--gw-safe-inline);
     padding-block-end: var(--gw-safe-bottom);
   }
+}
+
+/* Done takes the panel out of the layout, so the cameras have the room at
+   once, and it slides away in this, over the place it had */
+.live-steer-leaving {
+  position: fixed;
+  display: grid;
+  overflow: clip;
+}
+
+.live-steer-leaving > .live-steer-dock {
+  grid-area: 1 / 1;
 }
 
 /* The arrows, and the lens zoom under them as wide as the panel lets it,
