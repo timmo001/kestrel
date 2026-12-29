@@ -15,6 +15,7 @@ from kestrelconnector import (
     Device,
     DiskUsage,
     Job,
+    LightState,
     LiveStreams,
     Paired,
     PictureControls,
@@ -111,6 +112,7 @@ MOVER = Camera(
     still=True,
     recordings=False,
     events=False,
+    light=True,
 )
 PTZ = PtzState(
     zoom=0.25,
@@ -251,6 +253,8 @@ def kestrel(live_events: asyncio.Queue) -> Generator[MagicMock]:
     client.usage = AsyncMock(return_value=USAGE)
     client.ptz = AsyncMock(return_value=PTZ)
     client.picture = AsyncMock(return_value=PICTURE)
+    client.light = AsyncMock(return_value=LightState(on=True))
+    client.set_light = AsyncMock(side_effect=lambda camera, on: LightState(on=on))
     client.steer = AsyncMock(return_value=None)
     client.adjust = AsyncMock(return_value=PICTURE)
     client.set_enabled = AsyncMock(return_value=None)

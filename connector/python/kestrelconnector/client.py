@@ -24,6 +24,7 @@ from .models import (
     Camera,
     Details,
     Job,
+    LightState,
     Paired,
     PictureState,
     PtzState,
@@ -236,6 +237,18 @@ class KestrelClient:
             await self._json(
                 "POST", f"/api/cameras/{camera}/picture", json=dict(command)
             )
+        )
+
+    async def light(self, camera: str) -> LightState:
+        """Whether a camera's light is on, for a camera with one."""
+        return LightState.from_dict(
+            await self._json("GET", f"/api/cameras/{camera}/light")
+        )
+
+    async def set_light(self, camera: str, on: bool) -> LightState:
+        """Turn a camera's light on or off, and what it is once the camera reports it."""
+        return LightState.from_dict(
+            await self._json("POST", f"/api/cameras/{camera}/light", json={"on": on})
         )
 
     async def uploads(self, source: str) -> UploadState:
