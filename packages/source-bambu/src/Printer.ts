@@ -38,6 +38,7 @@ import {
   type Packet,
 } from "./Mqtt.ts";
 import {
+  cancelled,
   finishedAt,
   lightNames,
   lightOn,
@@ -115,6 +116,8 @@ export interface PrinterState {
   readonly progressHeard: boolean;
   /** When its print finished, in milliseconds; `null` when it hasn't, or that isn't known. */
   readonly finishedAt: number | null;
+  /** Whether someone cancelled its last print, which it reports as failed. */
+  readonly cancelled: boolean;
 }
 
 /** A serial number: letters and digits alone, so it can't widen the topic it goes in. */
@@ -144,6 +147,7 @@ export const connectPrinter = Effect.fnUntraced(function* (
     report: {},
     progressHeard: false,
     finishedAt: null,
+    cancelled: false,
   });
 
   /** One at a time, so two presses can't be taken for each other's. */
@@ -327,6 +331,7 @@ export const connectPrinter = Effect.fnUntraced(function* (
             report,
             progressHeard: known.progressHeard || saysProgress(print),
             finishedAt: finishedAt(known, report, at),
+            cancelled: cancelled(known, print),
           };
         });
       }
@@ -542,7 +547,7 @@ export const connectPrinter = Effect.fnUntraced(function* (
 
     return yield* Option.match(
       now.connected && now.progressHeard
-        ? printStatus(now.report, now.finishedAt, at)
+        ? printStatus(now, at)
         : Option.none(),
       {
         onNone: () => Effect.fail(unavailable(now, "hasn't said yet")),

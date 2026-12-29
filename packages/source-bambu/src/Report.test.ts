@@ -95,7 +95,7 @@ const print = {
 
 /** The values alone, in order: state, progress, time left and layer. */
 const valuesOf = (report: Report) =>
-  printStatus(report, 0, 0).pipe(
+  printStatus({ report, finishedAt: 0, cancelled: false }, 0).pipe(
     Option.map(({ values }) => values.map((each) => each.value)),
     Option.getOrNull,
   );

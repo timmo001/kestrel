@@ -253,6 +253,32 @@ test("a print that had finished before Kestrel started isn't taken for a new one
     Effect.runPromise,
   ));
 
+test("a cancelled print is idle, and the next one can still fail", () =>
+  Effect.gen(function* () {
+    const { say, now } = yield* reportingPrinter({
+      gcode_state: "RUNNING",
+      mc_percent: 64,
+      print_error: 0,
+    });
+
+    // The error can come before the state does, and is gone soon after
+    yield* say({ print_error: 50_348_044 });
+    expect(yield* now).toEqual(["running", 64]);
+
+    yield* say({ gcode_state: "FAILED" });
+    yield* say({ print_error: 0 });
+    expect(yield* now).toEqual(["idle", null]);
+
+    yield* say({ gcode_state: "PREPARE" });
+    yield* say({ gcode_state: "RUNNING", mc_percent: 3 });
+    yield* say({ gcode_state: "FAILED", print_error: 117_473_286 });
+    expect(yield* now).toEqual(["failed", null]);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(Layer.mergeAll(services, TestClock.layer())),
+    Effect.runPromise,
+  ));
+
 test("no old progress is given while it's out of touch, or before it's said more", () =>
   Effect.gen(function* () {
     const { say, now, drop, until } = yield* reportingPrinter({

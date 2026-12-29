@@ -161,6 +161,34 @@ export const finishedAt = (
     : now;
 };
 
+/**
+ * The `print_error` a printer gives when someone cancels its print, `0300400C`
+ * in Bambu's own list. It says the print failed all the same, and goes back
+ * to no error a couple of seconds later.
+ */
+const cancelledError = 50_348_044;
+
+/**
+ * Whether its print was cancelled rather than failed, kept from when it said
+ * so until it's doing something else. One cancelled before it was first
+ * heard from can't be told from one that failed.
+ */
+export const cancelled = (
+  known: { readonly report: Report; readonly cancelled: boolean },
+  update: Report,
+) => {
+  if (update["print_error"] === cancelledError) return true;
+
+  const state = update["gcode_state"];
+
+  return (
+    known.cancelled &&
+    (state === undefined ||
+      state === "FAILED" ||
+      state === known.report["gcode_state"])
+  );
+};
+
 /** How long a finished print is worth saying, in milliseconds. */
 const finishedFor = 60 * 60_000;
 
@@ -188,17 +216,25 @@ const layersOf = (report: Report) =>
  * read while they're this print's.
  */
 export const printStatus = (
-  report: Report,
-  finished: number | null,
+  {
+    report,
+    finishedAt: finished,
+    cancelled: stopped,
+  }: {
+    readonly report: Report;
+    readonly finishedAt: number | null;
+    readonly cancelled: boolean;
+  },
   now: number,
 ): Option.Option<CameraStatus> =>
   activityOf(report).pipe(
     Option.map((said) => {
-      const activity =
-        said === "finished" &&
-        (finished === null || now - finished >= finishedFor)
-          ? "idle"
-          : said;
+      const over =
+        (said === "finished" &&
+          (finished === null || now - finished >= finishedFor)) ||
+        (said === "failed" && stopped);
+
+      const activity = over ? "idle" : said;
 
       const printing = activity === "running" || activity === "paused";
 
