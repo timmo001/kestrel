@@ -27,7 +27,7 @@
     "effect": "4.2.2"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.81.0",
+    "@effect/tsgo": "0.81.1",
     "@oxlint/plugins": "1.96.0",
     "@phosphor-icons/core": "2.1.1",
     "@timmo001/oxlint-rules": "0.7.1",
