@@ -160,6 +160,13 @@ data:
   format: hls
 ```
 
+While it's on, Home Assistant keeps this stream running, so a display starts
+playing within a few seconds instead of waiting for the stream to begin. That
+reads the camera all day, for about 0.5% of a processor core and 40 MB of
+memory for each one. It stops while the camera is off in Kestrel, and when you
+turn the entity off. Leave it off for a camera that runs on a battery, as
+being read all day would drain it.
+
 It plays without sound. The other camera entities stay as they are, so
 recording still uses the main stream. There's no such entity for a camera
 whose small stream isn't H.264, or with a server too old to offer one.

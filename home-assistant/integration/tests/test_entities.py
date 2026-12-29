@@ -1,7 +1,11 @@
 """Tests for the Kestrel entities: what each shows, what each sends, and how live events reach them."""
 
 import asyncio
+from collections.abc import Generator
 from dataclasses import replace
+from datetime import timedelta
+import sys
+import threading
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -11,8 +15,10 @@ from homeassistant.components.camera import (
     WebRTCError,
     async_get_image,
     async_get_stream_source,
+    async_request_stream,
     get_camera_from_entity_id,
 )
+from homeassistant.components.stream import Stream
 from homeassistant.const import (
     STATE_OFF,
     STATE_ON,
@@ -23,7 +29,10 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from kestrelconnector import (
+    Camera,
     CameraEvent,
     CameraStatus,
     KestrelConnectionError,
@@ -33,6 +42,7 @@ from kestrelconnector import (
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
+    async_fire_time_changed,
     snapshot_platform,
 )
 from syrupy.assertion import SnapshotAssertion
@@ -412,6 +422,108 @@ async def test_small_stream(
     kestrel.rtsp_url.assert_called_with(SERVER, "device-id", "hub_1_sub_small")
     await async_get_stream_source(hass, "camera.front")
     kestrel.rtsp_url.assert_called_with(SERVER, "device-id", "hub_1_main")
+
+
+@pytest.fixture
+def streams() -> Generator[None]:
+    """Home Assistant's streams, each reading nothing until it's stopped, as PyAV isn't installed here."""
+    with (
+        patch.dict(sys.modules, {"av": MagicMock(), "av.container": MagicMock()}),
+        patch.object(
+            Stream,
+            "_run_worker",
+            autospec=True,
+            side_effect=lambda stream: stream._thread_quit.wait(10),
+        ),
+    ):
+        yield
+
+
+async def settle_streams(hass: HomeAssistant) -> None:
+    """Let the small streams start and stop, which happens in the background."""
+    await settle(hass)
+    while keeping := [
+        task for task in asyncio.all_tasks() if "small stream" in task.get_name()
+    ]:
+        await asyncio.wait(keeping)
+    await settle(hass)
+
+
+async def keep_small(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    kestrel: MagicMock,
+) -> Camera:
+    """Set up with the front camera's small stream turned on, and return that camera."""
+    assert await async_setup_component(hass, "stream", {})
+    camera = replace(CAMERA, live=replace(CAMERA.live, small="hub_1_sub_small"))
+    kestrel.cameras.return_value = [camera, MOVER]
+    await setup_integration(hass, entry)
+    await settle_streams(hass)
+    return camera
+
+
+async def refresh(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Read the server again, and let the streams follow."""
+    await entry.runtime_data.coordinator.async_refresh()
+    await settle_streams(hass)
+
+
+async def play_and_leave(hass: HomeAssistant) -> None:
+    """Play the small stream as a display does, then leave it for longer than Home Assistant waits."""
+    await async_request_stream(hass, "camera.front_small_stream", "hls")
+    assert workers() == 1
+    stream = get_camera_from_entity_id(hass, "camera.front_small_stream").stream
+    stream.outputs()["hls"].idle_timer.awake()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=1))
+    await settle_streams(hass)
+
+
+def workers() -> int:
+    """How many streams are running."""
+    return sum(thread.name == "stream_worker" for thread in threading.enumerate())
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "streams")
+async def test_small_stream_kept_ready(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    kestrel: MagicMock,
+) -> None:
+    """It runs with nobody watching, again after a reload, a lost server and off and on, and at its new address."""
+    camera = await keep_small(hass, config_entry, kestrel)
+    assert workers() == 1
+
+    await play_and_leave(hass)
+    assert workers() == 1
+
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await settle_streams(hass)
+    assert workers() == 1
+
+    kestrel.cameras.return_value = [replace(camera, enabled=False), MOVER]
+    await refresh(hass, config_entry)
+    assert workers() == 0
+    kestrel.cameras.return_value = [camera, MOVER]
+    await refresh(hass, config_entry)
+    assert workers() == 1
+
+    kestrel.rtsp_url.return_value = "rtsp://192.0.2.10:7999/hub_1_sub_small"
+    await refresh(hass, config_entry)
+    assert workers() == 1
+    stream = get_camera_from_entity_id(hass, "camera.front_small_stream").stream
+    assert stream.source == kestrel.rtsp_url.return_value
+
+    kestrel.server.side_effect = KestrelConnectionError("gone")
+    await refresh(hass, config_entry)
+    assert workers() == 0
+    kestrel.server.side_effect = None
+    await refresh(hass, config_entry)
+    assert workers() == 1
+
+    await hass.config_entries.async_unload(config_entry.entry_id)
+    await settle_streams(hass)
+    assert workers() == 0
 
 
 async def test_ptz_move(

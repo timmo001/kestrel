@@ -19,9 +19,11 @@ from homeassistant.components.camera import (
     WebRTCError,
     WebRTCSendMessage,
 )
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.components.stream import HLS_PROVIDER
+from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.start import async_at_started
 from kestrelconnector import (
     Camera,
     CameraView,
@@ -269,7 +271,12 @@ class KestrelCamera(KestrelCameraEntity[KestrelCoordinator], CameraEntity):
 
 
 class KestrelSmallCamera(KestrelCamera):
-    """A picture's small stream, for a player that can't decode the main one."""
+    """A picture's small stream, for a player that can't decode the main one.
+
+    Home Assistant's stream of it is kept running, so a display has segments to
+    play as soon as it asks. Home Assistant's own preload setting does the same,
+    but only starts streams once, when Home Assistant has started.
+    """
 
     _attr_entity_registry_enabled_default = False
 
@@ -279,6 +286,91 @@ class KestrelSmallCamera(KestrelCamera):
         """Make the small stream's camera, its unique id after its picture's."""
         super().__init__(coordinator, camera, view)
         self._attr_unique_id = f"{self._attr_unique_id}_small_stream"
+        self._keeping = asyncio.Lock()
+        self._removed = False
+
+    @override
+    async def async_added_to_hass(self) -> None:
+        """Keep the stream running, once Home Assistant has started."""
+        await super().async_added_to_hass()
+        self._removed = False
+        self.async_on_remove(async_at_started(self.hass, self._keep_soon))
+
+    @callback
+    @override
+    def _handle_coordinator_update(self) -> None:
+        """Start or stop the stream with the camera, and start one that ended."""
+        super()._handle_coordinator_update()
+        self._keep_soon(self.hass)
+
+    @override
+    async def async_will_remove_from_hass(self) -> None:
+        """Stop the stream."""
+        self._removed = True
+        async with self._keeping:
+            await self._stop_stream()
+            self.stream = None
+        await super().async_will_remove_from_hass()
+
+    @callback
+    def _keep_soon(self, hass: HomeAssistant) -> None:
+        """Bring the stream in line with the camera, without holding anything up."""
+        if hass.state is CoreState.running:
+            self.coordinator.config_entry.async_create_background_task(
+                hass, self._keep(), f"{DOMAIN} small stream {self.entity_id}"
+            )
+
+    async def _keep(self) -> None:
+        """Run the stream while there's one to run, and stop it when there isn't."""
+        async with self._keeping:
+            if self._removed:
+                return
+            camera = self.camera
+            if camera is not None and not camera.enabled:
+                await self._stop_stream()
+                return
+            source = await self.stream_source() if self.available else None
+            if source is None:
+                await self._release_stream()
+                return
+            # The address has the server's port and the sign-in, which can change
+            if self.stream is not None and self.stream.source != source:
+                await self._stop_stream()
+                self.stream = None
+            try:
+                stream = await self.async_create_stream()
+            except HomeAssistantError as error:
+                LOGGER.debug("Can't keep %s ready: %s", self.entity_id, error)
+                return
+            if stream is None:
+                return
+            stream.dynamic_stream_settings.preload_stream = True
+            stream.add_provider(HLS_PROVIDER)
+            await stream.start()
+
+    async def _release_stream(self) -> None:
+        """Stop the stream, which would log each failed retry, unless it's being watched.
+
+        One being watched may outlast a read of the server that failed, so it
+        ends when its players do.
+        """
+        if self.stream is None:
+            return
+        self.stream.dynamic_stream_settings.preload_stream = False
+        # Only a player has an access token, and only a recording another output
+        if self.stream.access_token is None and self.stream.outputs().keys() <= {
+            HLS_PROVIDER
+        }:
+            await self._stop_stream()
+
+    async def _stop_stream(self) -> None:
+        """Stop the stream, whoever is watching."""
+        if self.stream is None:
+            return
+        self.stream.dynamic_stream_settings.preload_stream = False
+        for output in self.stream.outputs().values():
+            await self.stream.remove_provider(output)
+        await self.stream.stop()
 
     @override
     def _set_name(self, view: CameraView | None) -> None:
