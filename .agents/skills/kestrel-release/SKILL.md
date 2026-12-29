@@ -12,7 +12,8 @@ release to reach anyone: the server, the web app, the Android app, the CLI,
 the sources, and the Home Assistant app, integration and connector. Docs,
 CI, skills and the OpenCode plugin, which loads from `main`, need none.
 
-Releases are part of this repository's rollout and need no go-ahead.
+Releases are part of this repository's rollout. A breaking release, one that
+makes people change their setup, is agreed with the maintainer first.
 
 ## Release
 
