@@ -33,6 +33,7 @@ recorder's channel 3, and its routes take the two as path segments.
 | `POST /api/cameras/:source/:camera/picture`          | Changes them, or puts back its defaults; see below                                                      |
 | `GET /api/cameras/:source/:camera/light`             | Whether its light is on, for one with `controls.light`                                                  |
 | `POST /api/cameras/:source/:camera/light`            | Turns its light on or off; see below                                                                    |
+| `GET /api/cameras/:source/:camera/status`            | What it's busy with, for one with `status`; see [Camera status](#camera-status)                         |
 | `GET /api/recordings/days?month=…&camera=…`          | The days with recordings in a month, on any camera or on the one given                                  |
 | `GET /api/events/`                                   | The newest 200 events, newest first; `?date=` for a whole day's, `?camera=` and `?kind=` to narrow them |
 | `GET /api/events/live`                               | Events as server-sent events                                                                            |
@@ -63,7 +64,8 @@ can't move. `controls.picture` says which of `hue`, `brightness`,
 `contrast`, `saturation` and `sharpness` it lets you change and whether it
 can `reset` them to its defaults, or is `null` for a camera without picture
 settings. `controls.light` is `true` for a camera with a light to turn on and
-off. A source that isn't connected yet leaves its
+off. `status` is `true` for a camera that says what it's busy with, such as a
+printer. A source that isn't connected yet leaves its
 cameras out until it knows them.
 
 The settings read back carry a `revision`. A save sends back the one it read,
@@ -375,6 +377,46 @@ the camera's picture and recordings carry on. `controls.light` stays `true`
 meanwhile. A camera with no light returns 404 with `NotSupported`. A device
 paired for pictures only can't read or switch a light. Bambu Lab printers
 have one.
+
+## Camera status
+
+A camera with `status` says what it's busy with at
+`GET /api/cameras/:source/:camera/status`, such as how a printer's print is
+going. The server keeps what the camera last reported, so it's cheap to ask
+often. This is one camera's own, apart from what needs you across the server
+at `/api/attention`.
+
+```json
+{
+  "values": [
+    { "key": "state", "name": "State", "kind": "state", "value": "running" },
+    { "key": "progress", "name": "Progress", "kind": "percent", "value": 64 },
+    {
+      "key": "time_left",
+      "name": "Time left",
+      "kind": "duration",
+      "value": 2520
+    },
+    { "key": "layer", "name": "Layer", "kind": "text", "value": "84 of 130" }
+  ]
+}
+```
+
+A camera always lists the same values, each with a `key` that stays the same
+and a `name` for people. A `value` is `null` while it doesn't apply, such as
+the time left once a print has finished. The `kind` says how to read it:
+
+| Kind       | Value                                                             |
+| ---------- | ----------------------------------------------------------------- |
+| `state`    | `idle`, `preparing`, `running`, `paused`, `finished` or `failed`  |
+| `percent`  | From 0 to 100                                                     |
+| `duration` | Seconds; a printer counts in minutes, so 0 is under a minute      |
+| `text`     | Words that read on from the name, such as `84 of 130` for `Layer` |
+
+A printer is `finished` for an hour or until its next print, then `idle`. A
+camera that's out of touch answers 503 with `SourceUnavailable` and why,
+rather than its old values, while `status` stays `true`. One with no status
+returns 404 with `NotSupported`, and a device paired for pictures only gets 403.
 
 ## Clips cameras send
 

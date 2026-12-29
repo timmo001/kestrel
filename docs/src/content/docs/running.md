@@ -306,9 +306,9 @@ Turning it off stops the camera sending.
 
 A `bambu` source is a Bambu Lab P1 or A1 printer's camera, from its `host`
 and the LAN `accessCode` on its network settings screen. These printers
-have no video stream on the network, only a picture every second or two on
-port 6000, so the camera shows on the Live page as a still, a new one every
-few seconds. Turn on its LAN mode, or LAN-only liveview, for the feed to
+have no video stream on the network, only a picture about every 2 seconds on
+port 6000, so the camera shows on the Live page as a still that changes as
+often. Turn on its LAN mode, or LAN-only liveview, for the feed to
 answer.
 
 The printer's recordings come from its storage over FTPS on port 990, with
@@ -321,8 +321,20 @@ H.264 with ffmpeg as it's copied or played, one at a time. Set
 The printer's light turns on and off from the Live page, the CLI and Home
 Assistant, over MQTT on port 8883 with the same access code. It needs no
 Developer Mode. Kestrel reads the printer's serial number from its
-certificate; fill in `serial` only if the light says it didn't get one. When
-that connection is down, only the light is unavailable.
+certificate; fill in `serial` only if the light says it didn't get one.
+
+The same connection says how a print is going: whether it's preparing,
+printing, paused, finished or failed, how far it is, how long is left and
+the layer. It shows on the printer's picture on the [Live page](/#what-it-does),
+in `kestrel camera-status` and as sensors in
+[Home Assistant](/home-assistant). A finished print shows for an hour, or
+until the next one, and one that had already finished when Kestrel started
+shows as idle. After the connection drops, a print's progress comes back
+once the printer next reports it, which can take up to 5 minutes for a
+paused one.
+
+When that connection is down, only the light and the print's progress are
+unavailable.
 
 A `web` source is live streams from web pages you list, each with an `id`,
 a `name` and a `page`: a Twitch channel, a YouTube live stream, or any other
