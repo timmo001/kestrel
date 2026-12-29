@@ -5,6 +5,7 @@
  *
  * @module
  */
+import type { Activity, CameraStatus } from "@timmo001/kestrel-core";
 import { Option, Predicate, Schema } from "effect";
 
 type Json = Schema.Json;
@@ -114,3 +115,124 @@ export const lightOn = (report: Report): Option.Option<boolean> => {
     ? Option.none()
     : Option.some(lights.some((light) => light.mode !== "off"));
 };
+
+/** What each of its states means; one that isn't here isn't guessed at. */
+const activities = new Map<string, Activity>([
+  ["IDLE", "idle"],
+  ["SLICING", "preparing"],
+  ["PREPARE", "preparing"],
+  ["RUNNING", "running"],
+  ["PAUSE", "paused"],
+  ["FINISH", "finished"],
+  ["FAILED", "failed"],
+]);
+
+const readState = Schema.decodeUnknownOption(Schema.String);
+
+/** What it's doing, `null` for a state that isn't known; none until it's said. */
+const activityOf = (report: Report): Option.Option<Activity | null> =>
+  readState(report["gcode_state"]).pipe(
+    Option.map((state) => activities.get(state) ?? null),
+  );
+
+/** Whether a report says anything about the print, rather than only its lights or temperatures. */
+export const saysProgress = (update: Report) =>
+  ["gcode_state", "mc_percent", "mc_remaining_time", "layer_num"].some((key) =>
+    Object.hasOwn(update, key),
+  );
+
+/**
+ * When its print finished, in milliseconds. A printer never says, and stays
+ * finished until its next print, which can be days, so it's when its state
+ * changed. One that had already finished when it was first heard from is
+ * `null`, as that could have been any time.
+ */
+export const finishedAt = (
+  known: { readonly report: Report; readonly finishedAt: number | null },
+  report: Report,
+  now: number,
+) => {
+  if (!Option.contains(activityOf(report), "finished")) return null;
+
+  const before = activityOf(known.report);
+
+  return Option.isNone(before) || before.value === "finished"
+    ? known.finishedAt
+    : now;
+};
+
+/** How long a finished print is worth saying, in milliseconds. */
+const finishedFor = 60 * 60_000;
+
+const readPercent = Schema.decodeUnknownOption(
+  Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
+);
+
+const readCount = Schema.decodeUnknownOption(
+  Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+);
+
+/** Such as `84 of 130`; none for a print that doesn't say how many it has. */
+const layersOf = (report: Report) =>
+  Option.all([
+    readCount(report["layer_num"]),
+    readCount(report["total_layer_num"]),
+  ]).pipe(
+    Option.filter(([layer, total]) => total > 0 && layer <= total),
+    Option.map(([layer, total]) => `${layer} of ${total}`),
+  );
+
+/**
+ * How its print is going; none until it's said what it's doing. It keeps
+ * the last print's numbers until the next one is under way, so they're only
+ * read while they're this print's.
+ */
+export const printStatus = (
+  report: Report,
+  finished: number | null,
+  now: number,
+): Option.Option<CameraStatus> =>
+  activityOf(report).pipe(
+    Option.map((said) => {
+      const activity =
+        said === "finished" &&
+        (finished === null || now - finished >= finishedFor)
+          ? "idle"
+          : said;
+
+      const printing = activity === "running" || activity === "paused";
+
+      const progress =
+        printing || activity === "finished"
+          ? readPercent(report["mc_percent"])
+          : Option.none();
+
+      const minutes = printing
+        ? readCount(report["mc_remaining_time"])
+        : Option.none();
+
+      return {
+        values: [
+          { key: "state", name: "State", kind: "state", value: activity },
+          {
+            key: "progress",
+            name: "Progress",
+            kind: "percent",
+            value: Option.getOrNull(progress),
+          },
+          {
+            key: "time_left",
+            name: "Time left",
+            kind: "duration",
+            value: Option.getOrNull(Option.map(minutes, (left) => left * 60)),
+          },
+          {
+            key: "layer",
+            name: "Layer",
+            kind: "text",
+            value: printing ? Option.getOrNull(layersOf(report)) : null,
+          },
+        ],
+      };
+    }),
+  );
