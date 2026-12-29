@@ -121,6 +121,12 @@
       "main": {
         "name": "Main"
       },
+      "small": {
+        "name": "Small stream"
+      },
+      "small_view": {
+        "name": "{view} small stream"
+      },
       "telephoto": {
         "name": "Telephoto"
       },

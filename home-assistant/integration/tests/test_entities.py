@@ -41,7 +41,7 @@ from webrtc_models import RTCIceCandidateInit
 from custom_components.kestrel import PLATFORMS
 from custom_components.kestrel.const import DOMAIN
 
-from .conftest import CAMERA, PERSON, SERVER, settle, setup_integration
+from .conftest import CAMERA, MOVER, PERSON, SERVER, settle, setup_integration
 
 pytestmark = pytest.mark.usefixtures("kestrel")
 
@@ -385,6 +385,33 @@ async def test_camera_stills_and_stream(
         == "rtsp://192.0.2.10:7383/hub_1_main"
     )
     kestrel.rtsp_url.assert_called_with(SERVER, "device-id", "hub_2_tele")
+
+
+async def test_small_stream(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+    kestrel: MagicMock,
+) -> None:
+    """A small stream found after its camera adds a camera that's off by default; one on plays it, and the main one stays."""
+    await setup_integration(hass, config_entry)
+    assert entity_registry.async_get("camera.front_small_stream") is None
+
+    live = replace(CAMERA.live, small="hub_1_sub_small")
+    kestrel.cameras.return_value = [replace(CAMERA, live=live), MOVER]
+    await config_entry.runtime_data.coordinator.async_refresh()
+    await settle(hass)
+    entry = entity_registry.async_get("camera.front_small_stream")
+    assert entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert entity_registry.async_get("camera.drive_wide_small_stream") is None
+
+    entity_registry.async_update_entity(entry.entity_id, disabled_by=None)
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await settle(hass)
+    await async_get_stream_source(hass, "camera.front_small_stream")
+    kestrel.rtsp_url.assert_called_with(SERVER, "device-id", "hub_1_sub_small")
+    await async_get_stream_source(hass, "camera.front")
+    kestrel.rtsp_url.assert_called_with(SERVER, "device-id", "hub_1_main")
 
 
 async def test_ptz_move(
