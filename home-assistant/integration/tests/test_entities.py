@@ -261,6 +261,7 @@ async def test_actions(
         ("camera", "turn_on", "camera.drive_wide", {}, "set_enabled"),
         ("switch", "turn_off", "switch.hub_clip_uploads", {}, "set_uploads"),
         ("button", "press", "button.drive_go_home", {}, "steer"),
+        ("light", "turn_off", "light.drive_light", {}, "set_light"),
     ],
 )
 async def test_failed_actions(
@@ -282,6 +283,27 @@ async def test_failed_actions(
             domain, service, {"entity_id": entity_id, **data}, blocking=True
         )
     assert error.value.translation_key == "command_failed"
+
+
+async def test_light(
+    hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
+) -> None:
+    """A light shows what the camera reported, and goes unavailable by itself when it can't be reached."""
+    await setup_integration(hass, config_entry)
+    assert hass.states.get("light.front_light") is None
+    assert hass.states.get("light.drive_light").state == STATE_ON
+
+    await hass.services.async_call(
+        "light", "turn_off", {"entity_id": "light.drive_light"}, blocking=True
+    )
+    kestrel.set_light.assert_awaited_once_with("hub/2", False)
+    assert hass.states.get("light.drive_light").state == STATE_OFF
+
+    kestrel.light.side_effect = KestrelConnectionError("can't be reached")
+    await config_entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("light.drive_light").state == STATE_UNAVAILABLE
+    assert hass.states.get("switch.drive_enabled").state == STATE_ON
 
 
 async def test_uploads_that_dont_change(

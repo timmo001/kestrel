@@ -163,6 +163,7 @@ class Camera:
     still: bool
     recordings: bool
     events: bool
+    light: bool = False
 
     @property
     def title(self) -> str:
@@ -193,6 +194,7 @@ class Camera:
             still=data["still"],
             recordings=data["recordings"],
             events=data["events"],
+            light=controls.get("light", False),
         )
 
 
@@ -419,6 +421,18 @@ class PictureState:
                 if data.get(name) is not None
             }
         )
+
+
+@dataclass(frozen=True, slots=True)
+class LightState:
+    """Whether a camera's light is on."""
+
+    on: bool
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> LightState:
+        """Read it from the API."""
+        return cls(on=data["on"])
 
 
 @dataclass(frozen=True, slots=True)

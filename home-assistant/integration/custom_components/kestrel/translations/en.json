@@ -178,6 +178,11 @@
         }
       }
     },
+    "light": {
+      "light": {
+        "name": "Light"
+      }
+    },
     "number": {
       "zoom": {
         "name": "Zoom"

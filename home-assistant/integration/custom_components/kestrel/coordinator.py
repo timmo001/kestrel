@@ -16,6 +16,7 @@ from kestrelconnector import (
     Job,
     KestrelClient,
     KestrelError,
+    LightState,
     PictureState,
     PtzState,
     ServerInfo,
@@ -40,6 +41,7 @@ class KestrelState:
     details: dict[str, Details] = field(default_factory=dict)
     uploads: dict[str, UploadState] = field(default_factory=dict)
     attention: list[Attention] = field(default_factory=list)
+    lights: dict[str, LightState] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -123,6 +125,16 @@ class KestrelCoordinator(DataUpdateCoordinator[KestrelState]):
                     state.uploads[source.id] = await self.client.uploads(source.id)
                 except KestrelError as error:
                     LOGGER.debug("No clip uploads from %s: %s", source.id, error)
+
+        # The server keeps each light's state, so asking doesn't reach the camera
+        for camera in cameras:
+            owner = state.sources.get(camera.source)
+            if not camera.light or owner is None or not owner.connected:
+                continue
+            try:
+                state.lights[camera.id] = await self.client.light(camera.id)
+            except KestrelError as error:
+                LOGGER.debug("No light from %s: %s", camera.id, error)
 
         return state
 
