@@ -1,25 +1,24 @@
-Kestrel now shows packages and doorbell presses from Reolink cameras, though neither has been tried on a real camera yet.
+Live and Recordings recover and keep up by themselves in a few places where they used to stay blank or out of date.
 
 ### Highlights
 
-- **New:** Packages from Reolink cameras show as parcels (untried)
-- **New:** Doorbell presses, with their own sound and alert (untried)
-- **Fixed:** One unexpected Reolink value no longer stops other detections
+- **Fixed:** Live shows its cameras once the server is back
+- **Fixed:** Today's recordings keep updating when the camera's date differs
+- **Fixed:** The last video frame clears on a day without recordings
 
-### Packages and doorbell presses from Reolink cameras
+### Live after starting offline
 
-Kestrel read motion, people, vehicles and animals from Reolink cameras, but not the packages some of them spot or a press of a doorbell's button. It now reads both.
+When Kestrel was opened before the server could be reached, Live's cameras stayed missing even once it was back. They now appear by themselves as soon as the server answers.
 
-**Neither has been tried on a real camera.** They follow how reolink_aio, the library behind Home Assistant's Reolink integration, reads them, so they may need fixes once someone has a camera that sends them.
+### Recordings that match the day
 
-- A package shows as a parcel, once, as the camera first sees it. While Kestrel's own detector is running and looks for parcels on that camera, the camera's parcels still show as events but don't alert, so one delivery doesn't alert twice.
-- A doorbell press shows as an event of its own, with its own sound and alert. A doorbell alerts at most once every 30 seconds, so the next visitor still rings.
-- Doorbell alerts are on by default. A device that already has alert choices saved for a camera has the doorbell off there until you turn it on, in Settings, Notifications on that device.
-- In Home Assistant, a camera's Detection event entity fires for both.
-
-See [Running it](https://kestrel.timmo.dev/running) and [Home Assistant](https://kestrel.timmo.dev/home-assistant) for the details.
+- Today's list keeps updating when the camera's date differs from your browser's, such as around midnight or in another time zone. It used to go by the browser's date.
+- Going back to an earlier day clears the last frame of what was playing, which used to stay on the picture.
+- A day without recordings says "Nothing recorded on this day".
+- The previous button no longer covers the camera names on the timeline.
+- In full screen, the message with nothing playing says how to pick a time from there, where it used to point at the list that full screen hides.
 
 ### Other changes
 
-- **Server**: a value Kestrel doesn't expect in a Reolink camera's reply is now skipped, where it used to stop that camera's other detections.
-- **Home Assistant**: updated syrupy, which only the connector's tests use.
+- **Web app**: restoring a backup says the upload stopped when it does, instead of "The server said 503", and the hint on a camera's name in Live now says that it hides the camera labels.
+- **Server**, **Web app**, **Android app** and **Docs**: dependency updates.
