@@ -19,7 +19,7 @@
   "dependencies": {
     "@effect/platform-bun": "4.2.2",
     "@effect/platform-node-shared": "4.2.2",
-    "@timmo001/groundwork-pwa": "0.115.3",
+    "@timmo001/groundwork-pwa": "0.115.4",
     "@timmo001/groundwork-tokens": "0.115.3",
     "@timmo001/kestrel-core": "workspace:*",
     "@timmo001/kestrel-detect": "workspace:*",
