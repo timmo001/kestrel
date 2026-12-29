@@ -274,10 +274,10 @@ test("no old progress is given while it's out of touch, or before it's said more
     yield* TestClock.withLive(Effect.sleep("50 millis"));
     yield* TestClock.adjust("2 seconds");
     yield* until((state) => state.connected);
-    expect(yield* problem).toBe("hasn't said how its print is going yet");
+    expect(yield* problem).toBe("hasn't said yet");
 
     yield* say({ bed_temper: 55 });
-    expect(yield* problem).toBe("hasn't said how its print is going yet");
+    expect(yield* problem).toBe("hasn't said yet");
 
     yield* say({ mc_percent: 65 });
     expect(yield* now).toEqual(["running", 65]);

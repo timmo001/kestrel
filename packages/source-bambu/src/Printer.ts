@@ -462,12 +462,10 @@ export const connectPrinter = Effect.fnUntraced(function* (
 
   const unavailable = (
     { connected, error }: PrinterState,
-    unsaid = "whether its light is on",
+    unsaid = "hasn't said whether its light is on yet",
   ) =>
     new PrinterError({
-      message: connected
-        ? `hasn't said ${unsaid} yet`
-        : (error ?? "isn't connected yet"),
+      message: connected ? unsaid : (error ?? "isn't connected yet"),
     });
 
   /** Whether its light is on, from what it last reported. */
@@ -547,7 +545,7 @@ export const connectPrinter = Effect.fnUntraced(function* (
         ? printStatus(now.report, now.finishedAt, at)
         : Option.none(),
       {
-        onNone: () => Effect.fail(unavailable(now, "how its print is going")),
+        onNone: () => Effect.fail(unavailable(now, "hasn't said yet")),
         onSome: Effect.succeed,
       },
     );
