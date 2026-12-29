@@ -329,7 +329,9 @@ the layer. It shows on the printer's picture on the [Live page](/#what-it-does),
 in `kestrel camera-status` and as sensors in
 [Home Assistant](/home-assistant). A finished print shows for an hour, or
 until the next one, and one that had already finished when Kestrel started
-shows as idle. After the connection drops, a print's progress comes back
+shows as idle. A print you cancel shows as idle too, rather than failed,
+unless Kestrel wasn't connected when you cancelled it: the printer only says
+so for a couple of seconds. After the connection drops, a print's progress comes back
 once the printer next reports it, which can take up to 5 minutes for a
 paused one.
 

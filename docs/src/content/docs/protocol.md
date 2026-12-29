@@ -283,7 +283,10 @@ The print is in the same reports: `gcode_state` for what it's doing,
 `mc_percent`, `mc_remaining_time` in minutes, and `layer_num` of
 `total_layer_num`. The printer keeps the last print's numbers until the next
 one is under way, so they're left out while it prepares. It never says when a
-print finished, so Kestrel goes by when `gcode_state` changed.
+print finished, so Kestrel goes by when `gcode_state` changed. A cancelled
+print is `FAILED` as well, told apart by a `print_error` of 50348044, which
+goes back to 0 a couple of seconds later, so Kestrel remembers it until the
+next print.
 
 Reading the reports and switching the light work without the printer's
 Developer Mode.
