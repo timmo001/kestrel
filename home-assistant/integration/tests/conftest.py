@@ -10,6 +10,7 @@ from kestrelconnector import (
     Camera,
     CameraEvent,
     CameraState,
+    CameraStatus,
     CameraView,
     Details,
     Device,
@@ -27,6 +28,7 @@ from kestrelconnector import (
     Recording,
     ServerInfo,
     SourceInfo,
+    StatusValue,
     Storage,
     UploadCheck,
     UploadState,
@@ -113,6 +115,15 @@ MOVER = Camera(
     recordings=False,
     events=False,
     light=True,
+    status=True,
+)
+STATUS = CameraStatus(
+    values={
+        "state": StatusValue("State", "state", "running"),
+        "progress": StatusValue("Progress", "percent", 64),
+        "time_left": StatusValue("Time left", "duration", 2520),
+        "layer": StatusValue("Layer", "text", "84 of 130"),
+    }
 )
 PTZ = PtzState(
     zoom=0.25,
@@ -255,6 +266,7 @@ def kestrel(live_events: asyncio.Queue) -> Generator[MagicMock]:
     client.picture = AsyncMock(return_value=PICTURE)
     client.light = AsyncMock(return_value=LightState(on=True))
     client.set_light = AsyncMock(side_effect=lambda camera, on: LightState(on=on))
+    client.camera_status = AsyncMock(return_value=STATUS)
     client.steer = AsyncMock(return_value=None)
     client.adjust = AsyncMock(return_value=PICTURE)
     client.set_enabled = AsyncMock(return_value=None)

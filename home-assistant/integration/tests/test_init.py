@@ -136,7 +136,15 @@ async def test_parts_that_fail_dont_stop_setup(
     hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
 ) -> None:
     """Details, clip uploads, controls and activity that can't be read are left out, and setup goes on."""
-    for method in ("details", "uploads", "light", "ptz", "picture", "jobs"):
+    for method in (
+        "details",
+        "uploads",
+        "light",
+        "camera_status",
+        "ptz",
+        "picture",
+        "jobs",
+    ):
         getattr(kestrel, method).side_effect = KestrelConnectionError("down")
     await setup_integration(hass, config_entry)
     assert config_entry.state is ConfigEntryState.LOADED
@@ -144,6 +152,7 @@ async def test_parts_that_fail_dont_stop_setup(
     assert data.coordinator.data.details == {}
     assert data.coordinator.data.uploads == {}
     assert data.coordinator.data.lights == {}
+    assert data.coordinator.data.statuses == {}
     assert data.controls.data.ptz == {}
     assert not data.activity.last_update_success
 

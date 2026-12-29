@@ -1,4 +1,4 @@
-"""Each source's storage, and what the server does by itself and how much of the machine it uses."""
+"""Each source's storage, what a camera is busy with, and what the server does by itself and how much of the machine it uses."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -10,18 +10,54 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfInformation
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfInformation,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from kestrelconnector import Job, SourceInfo, Usage
+from kestrelconnector import Camera, Job, SourceInfo, Usage
 
 from . import KestrelConfigEntry
 from .coordinator import KestrelActivityCoordinator, KestrelCoordinator
-from .entity import KestrelServerEntity, KestrelSourceEntity, add_per_source
+from .entity import (
+    KestrelCameraEntity,
+    KestrelServerEntity,
+    KestrelSourceEntity,
+    add_per_camera,
+    add_per_source,
+)
 
 PARALLEL_UPDATES = 0
 
 JOB_STATES = ["idle", "running", "waiting", "failed"]
+
+# What a camera with a status can say, by the server's keys
+STATUS: tuple[SensorEntityDescription, ...] = (
+    SensorEntityDescription(
+        key="state",
+        translation_key="camera_state",
+        device_class=SensorDeviceClass.ENUM,
+        options=["idle", "preparing", "running", "paused", "finished", "failed"],
+    ),
+    SensorEntityDescription(
+        key="progress",
+        translation_key="progress",
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=0,
+    ),
+    SensorEntityDescription(
+        key="time_left",
+        translation_key="time_left",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=0,
+    ),
+    SensorEntityDescription(key="layer", translation_key="layer"),
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -82,7 +118,7 @@ async def async_setup_entry(
     entry: KestrelConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the storage and activity sensors."""
+    """Add the storage, camera status and activity sensors."""
     data = entry.runtime_data
     main = data.coordinator
     activity = data.activity
@@ -90,10 +126,16 @@ async def async_setup_entry(
     def per_source(source: SourceInfo) -> list[SensorEntity]:
         return [StorageSensor(main, source)] if source.details else []
 
+    def per_camera(camera: Camera) -> list[SensorEntity]:
+        if not camera.status:
+            return []
+        return [StatusSensor(main, camera, description) for description in STATUS]
+
     async_add_entities(
         UsageSensor(activity, main, description) for description in USAGE
     )
     entry.async_on_unload(add_per_source(main, async_add_entities, per_source))
+    entry.async_on_unload(add_per_camera(main, async_add_entities, per_camera))
 
     added: set[str] = set()
 
@@ -139,6 +181,41 @@ class StorageSensor(KestrelSourceEntity[KestrelCoordinator], SensorEntity):
         if details is None:
             return {}
         return {disk.name: disk.state for disk in details.storage}
+
+
+class StatusSensor(KestrelCameraEntity[KestrelCoordinator], SensorEntity):
+    """One thing a camera says about what it's busy with, such as how far a print is."""
+
+    def __init__(
+        self,
+        coordinator: KestrelCoordinator,
+        camera: Camera,
+        description: SensorEntityDescription,
+    ) -> None:
+        """Follow one of a camera's values."""
+        super().__init__(coordinator, coordinator, camera, f"status_{description.key}")
+        self.entity_description = description
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Whether the camera can say, which its picture can do without."""
+        return super().available and self.camera_id in self.coordinator.data.statuses
+
+    @property
+    @override
+    def native_value(self) -> str | float | None:
+        """The value now, or none while it doesn't apply."""
+        status = self.coordinator.data.statuses.get(self.camera_id)
+        found = (
+            None if status is None else status.values.get(self.entity_description.key)
+        )
+        if found is None:
+            return None
+        # A newer server may have states this doesn't know
+        if self.options is not None and found.value not in self.options:
+            return None
+        return found.value
 
 
 class UsageSensor(KestrelServerEntity[KestrelActivityCoordinator], SensorEntity):
