@@ -1577,6 +1577,19 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     }
 
     player?.setCameras(tracks, camera);
+
+    // The clock carries on into another day where that has recordings after
+    // it. Where it hasn't, the day left would stay on the picture
+    const clip = player?.clip();
+
+    if (
+      clip !== undefined &&
+      (clip.end.slice(0, 10) < day || clip.begin.slice(0, 10) > day)
+    ) {
+      player?.stop();
+      hideNote();
+    }
+
     showView();
     timeline?.show(
       lists.map((track) => ({
