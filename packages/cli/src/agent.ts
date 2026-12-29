@@ -212,6 +212,15 @@ export const agentTools: ReadonlyArray<AgentTool> = [
     ],
   }),
   tool({
+    name: "camera_status",
+    command: ["camera-status"],
+    description:
+      "What one camera is busy with, for a camera whose status is true: what it's doing, how far through it is, the seconds left and the like, such as a printer's print, each null while it doesn't apply",
+    access: "read",
+    input: Schema.Struct({ camera: Camera }),
+    args: (input) => flag("camera", input.camera),
+  }),
+  tool({
     name: "recordings",
     description: "A camera's recordings on one day, with why each was made",
     access: "read",

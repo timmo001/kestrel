@@ -1,6 +1,6 @@
 ---
 name: kestrel
-description: Read your cameras' status, recordings and motion or PIR events through the Kestrel server, from recorders, Reolink cameras and hubs, stream cameras, Bambu Lab printers and live web pages, turn a camera's light on or off, save recorded video as MP4, and see what the server is doing and how much of the machine it uses. Use when asked whether the recorder or a camera is working, what was recorded on a day, when motion or PIR was last seen, where to watch a camera live, to check or switch a printer's or camera's light, to save footage from a time, or whether the server is copying recordings or using too much memory or CPU.
+description: Read your cameras' status, recordings and motion or PIR events through the Kestrel server, from recorders, Reolink cameras and hubs, stream cameras, Bambu Lab printers and live web pages, say how a printer's print is going, turn a camera's light on or off, save recorded video as MP4, and see what the server is doing and how much of the machine it uses. Use when asked whether the recorder or a camera is working, what was recorded on a day, when motion or PIR was last seen, where to watch a camera live, how far a 3D print is or how long it has left, to check or switch a printer's or camera's light, to save footage from a time, or whether the server is copying recordings or using too much memory or CPU.
 ---
 
 # Kestrel
@@ -45,6 +45,11 @@ for the recorder's channel 3.
    `light` as `true`, such as a printer's, has a light: `light` says whether
    it's on, and `light_set` (`kestrel light -c <camera> --on` or `--off`)
    switches it, failing with why when the camera doesn't report the change.
+   One with `status` as `true`, such as a printer's, says what it's busy with:
+   `camera_status` (`kestrel camera-status -c <camera>`) gives its `state`,
+   `progress` in percent, `time_left` in seconds and `layer`, each `null`
+   while it doesn't apply, and fails with why when the camera can't be
+   reached. That's one camera's own; `status` is the whole server's.
    `sources` gives each
    source's kind and settings, whether it's on, the names given to cameras
    and the cameras turned off, as the
