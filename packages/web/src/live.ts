@@ -69,6 +69,7 @@ import {
   transitionName,
   withViewTransition,
 } from "@timmo001/groundwork-ui";
+import { moveGlide } from "./glide.ts";
 import { cameraPager, layoutsFor, type Layout } from "./pager.ts";
 import { lightButton } from "./light.ts";
 import { pictureSettings, type PictureTile } from "./picture.ts";
@@ -1058,6 +1059,8 @@ export const livePage = (): LivePage => {
     onToggle: () => toggleMove(),
   });
 
+  const glide = moveGlide({ stage, grid });
+
   /**
    * Move mode on the picked camera, where it moves, or off, its panel coming
    * and going as the cameras make room. A camera too small to steer goes
@@ -1068,22 +1071,46 @@ export const livePage = (): LivePage => {
 
     if (!steer.on() && tile === undefined) return;
 
+    // Its width in the layout, not part way through a glide
     const alone =
       !steer.on() &&
       solo === undefined &&
-      (tile?.figure.getBoundingClientRect().width ?? 0) < smallTile;
+      (tile?.figure.offsetWidth ?? 0) < smallTile;
 
     const back = steer.on() && movedSolo;
 
-    void withViewTransition(() => {
-      if (alone && startSolo()) render();
+    const pickedTile = () => tiles.find((each) => each.stream.id === picked);
+
+    /** Draws the cameras again, the picked one's last frame held until it plays. */
+    const redraw = () => {
+      const old = pickedTile();
+      const player = old?.player ?? null;
+
+      const frame =
+        old === undefined || player === null
+          ? undefined
+          : (held.get(player) ?? frameOf(old, player));
+
+      render();
+
+      const drawn = pickedTile();
+      const next = drawn?.player ?? null;
+
+      if (frame === undefined || drawn === undefined || next === null) return;
+
+      held.set(next, frame);
+      showHeld(drawn);
+    };
+
+    glide.run(() => {
+      if (alone && startSolo()) redraw();
 
       steer.toggle();
       movedSolo = alone;
 
       if (back) {
         endSolo();
-        render();
+        redraw();
       }
     });
   };
@@ -2668,6 +2695,7 @@ export const livePage = (): LivePage => {
       showTileProblems();
     },
     stop: () => {
+      glide.settle();
       steer.leave();
       picture.close();
       light.leave();
