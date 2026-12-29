@@ -149,6 +149,7 @@ const camerasOf = (
               : null,
           light: camera.light === true && source.light !== undefined,
         },
+        status: camera.status === true && source.status !== undefined,
         still: enabled && camera.still && source.stills !== undefined,
         recordings: recorded.includes(camera.id),
         events: camera.events && source.events !== undefined,
@@ -305,6 +306,16 @@ const CamerasHandlers = HttpApiBuilder.group(
           Effect.flatMap((found) => capability(found, found.light, "light")),
           Effect.flatMap((light) =>
             light.set(cameraId(params.source, params.camera), payload),
+          ),
+        ),
+      )
+      .handle("status", ({ params }) =>
+        sources.find(params.source).pipe(
+          Effect.flatMap((found) =>
+            capability(found, found.status, "camera status"),
+          ),
+          Effect.flatMap((status) =>
+            status.read(cameraId(params.source, params.camera)),
           ),
         ),
       );

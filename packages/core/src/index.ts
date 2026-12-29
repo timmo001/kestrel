@@ -24,6 +24,8 @@ export * from "./Settings.ts";
 
 export * from "./Sources.ts";
 
+export * from "./Status.ts";
+
 export * from "./Times.ts";
 
 export * from "./Uploads.ts";
@@ -42,6 +44,7 @@ export type {
   SourcePicture,
   SourcePtz,
   SourceRecordings,
+  SourceStatus,
   SourceStills,
   SourceUploads,
   StillPicture,

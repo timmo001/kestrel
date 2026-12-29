@@ -60,6 +60,14 @@ export const Camera = Schema.Struct({
   /** Its pictures, the main one first, for a camera with more than one; else empty. */
   views: Schema.Array(CameraView),
   controls: CameraControls,
+  /**
+   * Whether it says what it's busy with, at
+   * `/api/cameras/:source/:camera/status`. A server from before that leaves
+   * it out.
+   */
+  status: Schema.Boolean.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(false)),
+  ),
   /** Whether it has a still picture, at `/api/cameras/:source/:camera/still`, for a camera with no video. */
   still: Schema.Boolean,
   recordings: Schema.Boolean,

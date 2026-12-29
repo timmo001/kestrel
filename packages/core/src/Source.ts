@@ -3,8 +3,9 @@
  * connection and what needs you about it, its cameras and where go2rtc
  * reads their live streams, and the capabilities only some sources have,
  * each optional: recordings, events, still pictures, moving and zooming,
- * picture settings, lights, sending clips to Kestrel and details. Cameras
- * are named by their full id, such as `swann/3`.
+ * picture settings, lights, what a camera is busy with, sending clips to
+ * Kestrel and details. Cameras are named by their full id, such as
+ * `swann/3`.
  *
  * @module
  */
@@ -30,6 +31,7 @@ import type { CameraEvent } from "./Events.ts";
 import type { CameraId, SourceId } from "./Ids.ts";
 import type { RecordedDay, Recording } from "./Recordings.ts";
 import type { Connection } from "./Sources.ts";
+import type { CameraStatus } from "./Status.ts";
 import type { LocalTime } from "./Times.ts";
 import type { UploadCheck } from "./Uploads.ts";
 
@@ -71,6 +73,8 @@ export interface CameraInfo {
   readonly picture?: PictureControls;
   /** Whether it has a light to turn on and off; left out for one that doesn't. */
   readonly light?: boolean;
+  /** Whether it says what it's busy with; left out for one that doesn't. */
+  readonly status?: boolean;
 }
 
 /** A camera's still picture, as its source sent it. */
@@ -213,6 +217,23 @@ export interface SourceLight {
   >;
 }
 
+/**
+ * What cameras are busy with, for a source with ones that say; a camera that
+ * doesn't is `NotSupported`.
+ */
+export interface SourceStatus {
+  /**
+   * A camera's values now, kept by the source, so they're cheap to ask for
+   * often. Fails while it's out of touch, rather than giving old ones.
+   */
+  readonly read: (
+    camera: CameraId,
+  ) => Effect.Effect<
+    CameraStatus,
+    SourceUnavailable | UnknownCamera | NotSupported
+  >;
+}
+
 /** How background work, such as copying, keeps to the limits. */
 export interface Pace {
   /** The most bytes a second to read. */
@@ -324,6 +345,7 @@ export interface Source {
   readonly ptz?: SourcePtz;
   readonly picture?: SourcePicture;
   readonly light?: SourceLight;
+  readonly status?: SourceStatus;
   readonly uploads?: SourceUploads | undefined;
   /** What it shows about itself, such as a recorder's device, disks and channels. */
   readonly details?: Effect.Effect<Details, SourceUnavailable>;

@@ -113,6 +113,7 @@ test("a device that can only see pictures reads cameras and pictures, and nothin
         ["POST", "/api/cameras/swann/3/ptz", 403],
         ["GET", "/api/cameras/printer/camera/light", 403],
         ["POST", "/api/cameras/printer/camera/light", 403],
+        ["GET", "/api/cameras/printer/camera/status", 403],
         ["GET", "/api/sources", 403],
         ["GET", "/api/sources/settings", 403],
         ["PUT", "/api/sources/settings", 403],
