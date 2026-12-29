@@ -229,6 +229,26 @@
           "problem": "Problem"
         }
       },
+      "camera_state": {
+        "name": "State",
+        "state": {
+          "idle": "Idle",
+          "preparing": "Preparing",
+          "running": "Running",
+          "paused": "Paused",
+          "finished": "Finished",
+          "failed": "Failed"
+        }
+      },
+      "progress": {
+        "name": "Progress"
+      },
+      "time_left": {
+        "name": "Time left"
+      },
+      "layer": {
+        "name": "Layer"
+      },
       "job": {
         "name": "{name}",
         "state": {

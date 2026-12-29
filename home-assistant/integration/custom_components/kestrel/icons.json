@@ -101,6 +101,22 @@
           "problem": "mdi:harddisk-remove"
         }
       },
+      "camera_state": {
+        "default": "mdi:progress-helper",
+        "state": {
+          "idle": "mdi:sleep",
+          "preparing": "mdi:progress-clock",
+          "paused": "mdi:pause-circle-outline",
+          "finished": "mdi:check-circle-outline",
+          "failed": "mdi:alert-circle-outline"
+        }
+      },
+      "progress": {
+        "default": "mdi:percent-outline"
+      },
+      "layer": {
+        "default": "mdi:layers-outline"
+      },
       "job": {
         "default": "mdi:progress-clock",
         "state": {
