@@ -14,6 +14,7 @@ import {
   CameraEvent,
   CameraId,
   CameraKey,
+  CameraStatus,
   Details,
   EventKind,
   FoundMatch,
@@ -308,6 +309,16 @@ export class CamerasGroup extends HttpApiGroup.make("cameras")
       params: cameraParams,
       payload: LightCommand,
       success: LightState,
+      error: cameraErrors,
+    }),
+    /**
+     * What a camera is busy with, such as how far along it is and how long is
+     * left. It's cheap to ask, so a page can keep up with it. A camera that's
+     * out of touch is `SourceUnavailable`, with none of its old values.
+     */
+    HttpApiEndpoint.get("status", "/:source/:camera/status", {
+      params: cameraParams,
+      success: CameraStatus,
       error: cameraErrors,
     }),
   )
