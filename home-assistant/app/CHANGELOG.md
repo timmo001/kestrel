@@ -1,21 +1,25 @@
-Widgets work after typing a whole pairing link in the Android app, Back in full screen closes an open menu first, and the `kestrel` command keeps its errors apart from its output.
+Alerts in a browser open when you tap them, clear once they've expired, and sound again when the same thing happens twice.
 
 ### Highlights
 
-- **Fixed:** Android widgets load after typing a whole pairing link
-- **Changed:** Back in full screen closes an open menu first
-- **Changed:** Command line errors go to standard error
+- **Fixed:** Tapping an alert in a browser opens it
+- **Fixed:** Expired alerts in a browser no longer get stuck
+- **Fixed:** A repeat alert in a browser sounds again
 
-### Pairing links in the Android app
+### Alerts the browser lost track of
 
-Typing or pasting a whole pairing link, such as `https://kestrel.example.com/pair#pair=…`, as the app's address used to save the Pair page as Kestrel's address. The app then opened on Pair each time, and widgets couldn't load.
+Each time an alert arrives, Kestrel also closes the ones that have expired. In Chrome and other browsers built on Chromium, doing both at once could make the browser lose track of the new alert. It still showed on screen, but tapping it did nothing, and it stayed there after it expired.
 
-The app now reads a typed link as it reads a scanned one: it saves Kestrel's own address and opens the link to pair. Links with a slash after `pair` work too, typed or scanned, and so does Kestrel served under a path. If the app already saved the Pair page, enter the address again under Settings, About, Kestrel's address, Change.
+Kestrel now waits for new alerts to finish showing before it closes old ones, so they can be tapped and they clear as they should. As before, an expired alert goes when the next alert arrives or when you open Kestrel, not at the moment it expires.
 
-### Command line errors
+An alert that was already stuck when you updated has to be dismissed by hand.
 
-When a `kestrel` command failed, its error was printed to standard output, mixed in with the data a script reads. Errors now go to standard error, and so does the help shown for a mistyped command. A script that looks for the error text in the output needs to read standard error instead, such as with `2>&1`. What a command prints when it works hasn't moved, and `kestrel serve` still logs to standard output.
+### Repeat alerts
+
+When a camera sent another alert of the same kind while the last one was still showing, such as a second doorbell press, the browser swapped the text without a sound. It now alerts you again. Alerts Kestrel means to be quiet, such as the update when a person leaves the picture, stay quiet.
+
+Both changes are for alerts in a browser. The Android app's alerts already worked this way.
 
 ### Other changes
 
-- **Android app**: Back in full screen closes an open menu before it leaves full screen.
+- **Web app**, **Android app**, **Server** and **Docs**: dependency updates.
