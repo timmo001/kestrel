@@ -953,6 +953,138 @@ gw-setting-row:has(> .whats-new-dot)::part(control) {
   }
 }
 
+/* What a camera is busy with, such as how far along a print is: a label in
+   the bottom left corner of its picture, wherever that is in the tile, and
+   above the controls while they're over it, though never past the tile's top.
+   It stays while the names are hidden, and a press goes to the picture */
+.live-status {
+  --live-status-gap: var(--gw-space-2);
+  --live-status-height: 2.5rem;
+  --live-status-tone: var(--gw-color-accent, #4c8dff);
+
+  position: absolute;
+  inset-inline-start: calc(var(--picture-start, 0px) + var(--live-status-gap));
+  inset-block-end: min(
+    max(var(--picture-end, 0px), var(--gw-overlay-controls-height, 0px)) +
+      var(--live-status-gap),
+    100% - var(--live-status-height) - var(--live-status-gap)
+  );
+  z-index: 1;
+  display: grid;
+  gap: var(--gw-space-1);
+  max-inline-size: calc(100% - 2 * var(--live-status-gap));
+  padding: var(--gw-space-1) var(--gw-space-2);
+  border-radius: var(--gw-radius-sm, 4px);
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: var(--gw-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: inset-block-end var(--gw-motion-normal, 200ms)
+    var(--gw-motion-easing-enter, ease);
+}
+
+.live-status[hidden] {
+  display: none;
+}
+
+.live-status:is([data-activity="preparing"], [data-activity="paused"]) {
+  --live-status-tone: var(--gw-color-warning, #f0b429);
+}
+
+.live-status[data-activity="finished"] {
+  --live-status-tone: var(--gw-color-success, #4caf6d);
+}
+
+.live-status[data-activity="failed"] {
+  --live-status-tone: var(--gw-color-danger, #e57373);
+}
+
+.live-status-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A dot in its color for anything but running, which has its bar */
+.live-status:not([data-activity="running"]) > .live-status-line::before {
+  display: inline-block;
+  width: 0.65em;
+  height: 0.65em;
+  margin-inline-end: 0.4em;
+  border-radius: 50%;
+  background: var(--live-status-tone);
+  content: "";
+}
+
+.live-status-bar {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 20%);
+}
+
+.live-status-bar::before {
+  display: block;
+  width: var(--progress);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--live-status-tone);
+  transition: width var(--gw-motion-normal, 200ms) var(--gw-motion-easing, ease);
+  content: "";
+}
+
+.live-status-short,
+.live-status-more {
+  display: none;
+}
+
+/* The rest of what it says fits on a camera alone on a wide screen */
+@container (width >= 640px) {
+  .live-tile:only-child .live-status-more {
+    display: inline;
+  }
+
+  .live-status-more::before {
+    content: " · ";
+  }
+}
+
+@container (width < 200px) {
+  .live-status {
+    --live-status-gap: var(--gw-space-1);
+    --live-status-height: 2rem;
+
+    gap: 2px;
+    padding: 2px var(--gw-space-1);
+    font-size: var(--gw-font-size-2xs);
+  }
+}
+
+/* Too small a picture for its words in full */
+@container (width < 160px) {
+  .live-status-full {
+    display: none;
+  }
+
+  .live-status-short {
+    display: inline;
+  }
+}
+
+/* What it sees goes above what it's busy with */
+.live-tile:has(> .live-status:not([hidden])) > .live-sights {
+  margin-block-end: calc(2.5rem + var(--gw-space-1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-status,
+  .live-status-bar::before {
+    transition: none;
+  }
+}
+
 /* In Move mode, a drag on the picture steers the camera, from a crosshair
    in its middle */
 .live-tile[data-steering] {
