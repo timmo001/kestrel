@@ -523,6 +523,29 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
   const timelineLater = find("gw-button", "timeline-later");
   const idleText = find("p", "player-idle");
   const pickText = idleText?.textContent.trim() ?? "";
+
+  /** What to do with nothing playing, by what shows around the picture. */
+  const showIdleText = () => {
+    if (idleText === null) return;
+
+    if (ticked.length === 0) {
+      idleText.textContent = "Pick cameras to watch their recordings";
+    } else if (day !== "" && listed.length === 0) {
+      idleText.textContent = "Nothing recorded on this day";
+    } else if (recordings.length === 0 && listed.length > 0) {
+      idleText.textContent =
+        "These recordings are only on the camera's SD card, and this camera doesn't share those";
+    } else if (view === null || document.fullscreenElement !== view) {
+      idleText.textContent = pickText;
+    } else if (view.querySelector("[data-overlay-along]") === null) {
+      // Full screen leaves the table out
+      idleText.textContent = "Pick a time on the timeline";
+    } else {
+      // On a touch screen it leaves the timeline out too, until a tap
+      idleText.textContent = "Tap for the timeline, then pick a time on it";
+    }
+  };
+
   const cameraOnlyKey = find("div", "timeline-legend-camera");
   const keyButton = find("gw-button", "timeline-key-button");
 
@@ -1381,7 +1404,10 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
   // The video, its controls and the timeline go full screen together. The
   // picture's size changes, so the pan's reach does too
   fullscreenToggle(fullscreenButton, view, () =>
-    requestAnimationFrame(zoom.show),
+    requestAnimationFrame(() => {
+      zoom.show();
+      showIdleText();
+    }),
   );
 
   zoom.show();
@@ -1561,14 +1587,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
 
     if (table !== null) table.rows = listed.map(recordingRow);
 
-    if (idleText !== null) {
-      idleText.textContent =
-        ticked.length === 0
-          ? "Pick cameras to watch their recordings"
-          : recordings.length === 0 && listed.length > 0
-            ? "These recordings are only on the camera's SD card, and this camera doesn't share those"
-            : pickText;
-    }
+    showIdleText();
 
     if (cameraOnlyKey !== null) {
       cameraOnlyKey.hidden = !listed.some(
