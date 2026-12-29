@@ -19,7 +19,9 @@
  * this browser, so the placeholders take the cameras' places before they're
  * known. A camera whose source can't be reached says why over its tile, and
  * what a camera sees now, such as motion or a person, shows as chips on it,
- * until it ends or two minutes pass without an end. The
+ * until it ends or two minutes pass without an end. What a camera is busy
+ * with, such as how far along a print is, shows in a label in its picture's
+ * corner. The
  * players only run while the page shows, so a hidden page streams nothing,
  * apart from the camera in the picture in picture window, which plays on.
  * The address can show some cameras alone, without moving where Live was
@@ -100,6 +102,7 @@ import {
   type SightKind,
   swipeIgnore,
 } from "./shared.ts";
+import { cameraStatuses, placeStatus, statusLabel } from "./status.ts";
 import {
   applyTiling,
   clearTiling,
@@ -236,8 +239,17 @@ const drawnSize = (width: number, height: number, ratio: number | null) => ({
   height,
 });
 
-/** How often a camera with only a still picture shows a new one. */
+/**
+ * How often a camera with only a still picture shows a new one, for one that
+ * doesn't send them by itself: each is asked of the camera.
+ */
 const stillEvery = 5000;
+
+/** How often to look for a still that's due. */
+const stillCheck = 500;
+
+/** How long a still has to arrive before it's asked for again. */
+const stillWait = 15_000;
 
 /** The narrowest a tile is steered on, in pixels; a smaller one goes alone first. */
 const smallTile = 200;
@@ -388,9 +400,13 @@ interface Tile {
   inset: LivePlayer | null;
   /** Its picture, for a camera with only a still one. */
   readonly picture: HTMLImageElement | null;
+  /** When its still picture was last asked for, by `performance.now()`. */
+  stillAsked: number;
   readonly hold: HTMLCanvasElement;
   /** A chip for each thing it sees now, such as motion. */
   readonly sights: HTMLElement;
+  /** What it's busy with, for a camera that says. */
+  readonly status: HTMLElement | null;
 }
 
 /** How long a start shows without its end, so a missed end doesn't leave it for good. */
@@ -1088,6 +1104,17 @@ export const livePage = (): LivePage => {
     watching: shown,
   });
 
+  const statuses = cameraStatuses({
+    cameras: () =>
+      tiles.flatMap((tile) => (tile.status === null ? [] : tile.stream.id)),
+    watching: shown,
+    onChange: (camera) => {
+      const label = tiles.find((tile) => tile.stream.id === camera)?.status;
+
+      if (label !== undefined && label !== null) statuses.paint(label, camera);
+    },
+  });
+
   if (volume !== null) {
     /** Keeps the picked camera's sound as the control has it now. */
     const takeSound = () => {
@@ -1172,6 +1199,7 @@ export const livePage = (): LivePage => {
 
   const connect = (tile: Tile) => {
     if (tile.picture !== null) {
+      tile.stillAsked = performance.now();
       tile.picture.src = stillAddress(tile.stream);
 
       return;
@@ -1399,15 +1427,26 @@ export const livePage = (): LivePage => {
     if (next !== undefined) setLens(camera, next.key);
   };
 
-  // A camera with only a still picture shows a new one every few seconds,
-  // while the page shows and isn't paused
+  // A camera with only a still picture shows a new one every few seconds, or
+  // as often as it sends them, while the page shows and isn't paused. One
+  // still on its way is waited for, so a slow link isn't asked for more
   setInterval(() => {
-    if (paused || !shown()) return;
+    if (paused || !shown() || document.hidden) return;
+
+    const now = performance.now();
 
     for (const tile of tiles) {
-      if (tile.picture !== null) connect(tile);
+      if (tile.picture === null) continue;
+
+      const { stillEvery: sent } = tile.stream;
+      const every = sent === null ? stillEvery : sent * 1000;
+
+      // A check that's a little early counts, or it would wait for the next
+      const due = tile.picture.complete ? every - stillCheck / 2 : stillWait;
+
+      if (now - tile.stillAsked >= due) connect(tile);
     }
-  }, stillEvery);
+  }, stillCheck);
 
   /** Puts each source's problem over its cameras' tiles, and takes it off once it's gone. */
   const showTileProblems = () => {
@@ -1570,6 +1609,13 @@ export const livePage = (): LivePage => {
         sights.className = "live-sights";
         figure.append(hold, sights, caption);
 
+        const status = stream.status ? statusLabel() : null;
+
+        if (status !== null) {
+          statuses.paint(status, stream.id);
+          figure.append(status);
+        }
+
         figure.addEventListener("click", () => pick(stream.id));
 
         figure.addEventListener("dblclick", () => {
@@ -1583,9 +1629,11 @@ export const livePage = (): LivePage => {
           figure,
           player,
           picture,
+          stillAsked: 0,
           hold,
           inset,
           sights,
+          status,
         };
 
         for (const each of [player, inset]) {
@@ -1629,6 +1677,7 @@ export const livePage = (): LivePage => {
     showControls();
     syncCaptions();
     placeCaptions();
+    statuses.ask();
   };
 
   const setLayout = (next: Layout) => {
@@ -2286,14 +2335,14 @@ export const livePage = (): LivePage => {
       const caption = tile.figure.querySelector("figcaption");
       const shown = tile.picture ?? tile.player;
 
-      if (caption === null) continue;
-
-      placeCaption(
-        caption,
+      const box =
         shown === null
           ? undefined
-          : pictureBox(shown, zoomTileOf(tile).size(), tile.figure),
-      );
+          : pictureBox(shown, zoomTileOf(tile).size(), tile.figure);
+
+      if (tile.status !== null) placeStatus(tile.status, box, tile.figure);
+
+      if (caption !== null) placeCaption(caption, box);
     }
   });
 
@@ -2622,6 +2671,7 @@ export const livePage = (): LivePage => {
       steer.leave();
       picture.close();
       light.leave();
+      statuses.leave();
       tiles = [];
       // Back to placeholders, so the page comes back without a jump
       placeholders();
