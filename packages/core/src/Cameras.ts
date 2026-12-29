@@ -70,6 +70,14 @@ export const Camera = Schema.Struct({
   ),
   /** Whether it has a still picture, at `/api/cameras/:source/:camera/still`, for a camera with no video. */
   still: Schema.Boolean,
+  /**
+   * How often it sends a new still by itself, in seconds, so asking that
+   * often is no more work for it; `null` for one that's asked each time. A
+   * server from before that leaves it out.
+   */
+  stillEvery: Schema.NullOr(Schema.Number.check(Schema.isGreaterThan(0))).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null)),
+  ),
   recordings: Schema.Boolean,
   events: Schema.Boolean,
 });

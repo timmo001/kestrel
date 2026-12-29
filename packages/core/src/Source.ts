@@ -65,6 +65,12 @@ export interface CameraInfo {
   readonly live: boolean;
   /** Whether it has a still picture of its own, for a camera with no video. */
   readonly still: boolean;
+  /**
+   * How often it sends a new still by itself, in seconds, for one whose
+   * source keeps the newest, so asking that often is no more work for the
+   * camera. Left out for one that's asked each time.
+   */
+  readonly stillEvery?: number;
   readonly recordings: boolean;
   readonly events: boolean;
   /** How it moves and zooms, for a camera that does; left out for one that doesn't. */

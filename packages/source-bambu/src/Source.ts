@@ -46,6 +46,9 @@ import { printerRecordings } from "./Recordings.ts";
 /** How long the feed can go without sending anything before it's reopened. */
 const quietFor = Duration.seconds(20);
 
+/** About how often the camera sends a picture, in seconds, whether or not anyone's watching. */
+const pictureEvery = 2;
+
 /** How old the newest picture can be and still be served, in milliseconds. */
 const stalePicture = 30_000;
 
@@ -301,6 +304,7 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
         signal: null,
         live: false,
         still: true,
+        stillEvery: pictureEvery,
         recordings: true,
         events: false,
         light: true,
