@@ -1,19 +1,25 @@
-Home Assistant can now get a camera's small stream as an entity of its own, made for smart displays that can't play the main one.
+Browser alerts now show at once and get their picture afterwards, and tapping one opens its page even while another is loading.
 
 ### Highlights
 
-- **New:** Small stream cameras in Home Assistant, for smart displays
+- **Fixed:** Browser alerts no longer wait for their picture
+- **Fixed:** Tapping an alert opens its page while another loads
+- **Fixed:** Pages you've left no longer hold a connection to Kestrel
 
-### Small stream cameras
+### Alerts in a browser
 
-Most cameras' main stream is too large for a smart display to decode, and many mark their small stream as needing more than it does, so a display can turn that down too.
+A browser holds a notification back until its picture has loaded, for up to 90 seconds. When the picture was slow, or several Kestrel pages were open, a doorbell or person alert could come that late.
 
-Each camera with a small H.264 stream now has a second camera entity in Home Assistant, **Small stream**. Kestrel corrects how the stream is marked and passes the video on as it is, without converting it. Your existing camera entities don't change, so recording in Home Assistant still uses the main stream.
+The alert now shows straight away, and its picture is added without a second sound if it loads within 10 seconds. If the picture doesn't load in time, the alert stays without one. That can still happen with six or more Kestrel pages open over plain HTTP, as the browser has no connection left to fetch it with.
 
-It's off by default. To turn it on, update both the server and the integration, open the camera's device page in Home Assistant, and enable Small stream there. Then use the `camera.play_stream` action with that entity, your display and the `hls` format. [On a smart display](https://kestrel.timmo.dev/home-assistant#on-a-smart-display) has an example.
+An alert that has expired isn't shown again when its picture arrives.
 
-It has no sound. A camera whose small stream isn't H.264 doesn't get one.
+Alerts in the Android app haven't changed, as it already showed them first.
+
+### Tapping an alert
+
+A tap while the browser was already loading another page did nothing. It now opens the alert's page. An app window in the background comes forward too.
 
 ### Other changes
 
-- **Server**: `/api/cameras` names each picture's small stream in `small`, where it has one, to open over [RTSP](https://kestrel.timmo.dev/api#rtsp). Kestrel opens each camera's small stream once when it starts, to read its size.
+- **Web app**: a page closes its stream of events as you leave it. If you go back to it, it opens the stream again and reads the events it missed. Groundwork is updated to 0.115.3.
