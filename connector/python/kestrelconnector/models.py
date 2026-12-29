@@ -164,6 +164,7 @@ class Camera:
     recordings: bool
     events: bool
     light: bool = False
+    status: bool = False
 
     @property
     def title(self) -> str:
@@ -195,6 +196,7 @@ class Camera:
             recordings=data["recordings"],
             events=data["events"],
             light=controls.get("light", False),
+            status=data.get("status", False),
         )
 
 
@@ -433,6 +435,35 @@ class LightState:
     def from_dict(cls, data: dict[str, Any]) -> LightState:
         """Read it from the API."""
         return cls(on=data["on"])
+
+
+@dataclass(frozen=True, slots=True)
+class StatusValue:
+    """One thing a camera says about what it's busy with, none while it doesn't apply."""
+
+    name: str
+    kind: str
+    """`state`, `percent`, `duration` (in seconds) or `text`."""
+    value: str | float | None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> StatusValue:
+        """Read it from the API."""
+        return cls(name=data["name"], kind=data["kind"], value=data["value"])
+
+
+@dataclass(frozen=True, slots=True)
+class CameraStatus:
+    """What a camera is busy with, by each value's key, the most telling first."""
+
+    values: dict[str, StatusValue]
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> CameraStatus:
+        """Read it from the API."""
+        return cls(
+            values={each["key"]: StatusValue.from_dict(each) for each in data["values"]}
+        )
 
 
 @dataclass(frozen=True, slots=True)
