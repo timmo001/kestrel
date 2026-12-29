@@ -451,7 +451,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
           // Played up to what today's cameras have recorded so far: on at
           // real time, following the newest recording as it grows
           onCaughtUp: () => {
-            if (day !== isoDay(new Date())) return false;
+            if (day !== lastDay) return false;
 
             if (speed !== "1") setSpeed("1");
 
@@ -2054,7 +2054,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
       refreshing ||
       page?.hidden !== false ||
       document.hidden ||
-      day !== isoDay(new Date()) ||
+      day !== lastDay ||
       Date.now() - refreshedAt < (caughtUp ? followEvery : refreshEvery)
     ) {
       return;
