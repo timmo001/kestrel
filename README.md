@@ -18,7 +18,8 @@ stop working.
   person, vehicle and animal detections, cameras that pan, tilt and zoom,
   and a hub or recorder's recordings.
 - **The camera in a Bambu Lab P1 or A1 printer**, as a picture every few
-  seconds, with what it records during prints and its timelapses.
+  seconds, with what it records during prints, its timelapses and its light
+  to turn on and off.
 - **Live streams on web pages**, such as a Twitch channel or a YouTube live
   stream, through [yt-dlp](https://github.com/yt-dlp/yt-dlp): live view only.
 

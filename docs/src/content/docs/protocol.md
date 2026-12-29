@@ -266,6 +266,22 @@ print's timelapse, as `video_<date>_<hh>-<mm>-<ss>.avi`, both by the
 printer's own clock. They're MJPEG, so each is converted to H.264 with
 ffmpeg as it's copied or played.
 
+Its light goes over the MQTT 3.1.1 broker in the printer, on port 8883 over
+TLS, with the same login. Kestrel keeps one connection open for each printer,
+apart from the camera feed, so either can drop without the other. Its topics
+are named by the printer's serial number, read from its certificate:
+
+- `device/<serial>/report` is what the printer says about itself. P1 and A1
+  printers send only what changed, so each report is merged into the last.
+  A `pushall` asks for all of it as the connection opens, no more than once
+  every 5 minutes, since it's slow work for these printers.
+- `device/<serial>/request` takes a `ledctrl` command for the
+  `chamber_light`. The light counts as switched once `lights_report` says
+  so, not when the command is taken.
+
+Reading the reports and switching the light work without the printer's
+Developer Mode.
+
 ## The FTP receiver
 
 Cameras that send their clips by FTP, such as a Reolink camera with

@@ -4,7 +4,7 @@ Brings your [Kestrel](https://kestrel.timmo.dev) server's cameras into Home Assi
 
 - **Cameras:** each camera, or each lens of one with two, with live video over WebRTC straight from Kestrel, a stream Home Assistant can record, and stills.
 - **Detections:** motion, PIR, person, vehicle, animal and alarm input sensors for each camera, as they happen, an event entity per camera for automations, and an alert event entity per source for video loss, alarm inputs and disk and recording reports.
-- **Controls:** presets, zoom, home, stop and tracking for cameras that move, and picture settings such as brightness.
+- **Controls:** presets, zoom, home, stop and tracking for cameras that move, picture settings such as brightness, and a camera's light, such as a printer's.
 - **Switches:** turn a camera on or off in Kestrel, and turn on clips that cameras send to Kestrel themselves.
 - **Recordings:** every camera's recordings in the media browser, played from Kestrel.
 - **Diagnostics:** each camera's signal, each source's connection and storage, what needs you, and what Kestrel is doing and how much of the machine it uses.

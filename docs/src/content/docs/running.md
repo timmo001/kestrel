@@ -318,6 +318,12 @@ camera, such as `bambu/timelapse`. They're MJPEG, so each is converted to
 H.264 with ffmpeg as it's copied or played, one at a time. Set
 `KESTREL_FFMPEG` for an ffmpeg that isn't on the path; it needs `libx264`.
 
+The printer's light turns on and off from the Live page, the CLI and Home
+Assistant, over MQTT on port 8883 with the same access code. It needs no
+Developer Mode. Kestrel reads the printer's serial number from its
+certificate; fill in `serial` only if the light says it didn't get one. When
+that connection is down, only the light is unavailable.
+
 A `web` source is live streams from web pages you list, each with an `id`,
 a `name` and a `page`: a Twitch channel, a YouTube live stream, or any other
 page [yt-dlp](https://github.com/yt-dlp/yt-dlp) reads, from an `http://` or

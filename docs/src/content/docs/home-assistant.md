@@ -63,7 +63,7 @@ do:
 | ----------------- | ---------- | ---------------------------------------------------------------- | -------------------------- | --------------------------------------------------------- |
 | Raysharp recorder | Yes        | Motion, PIR, alarm input, video loss, disk and recording reports | Yes                        | Picture settings                                          |
 | Reolink           | Yes        | Motion, person, vehicle, animal, parcel and doorbell (untried)   | Yes                        | Picture settings, PTZ, presets, tracking and clip uploads |
-| Bambu Lab printer | Stills     | None                                                             | Yes                        | None                                                      |
+| Bambu Lab printer | Stills     | None                                                             | Yes                        | Light                                                     |
 | Stream            | Yes        | None                                                             | When the server records it | None                                                      |
 | Web page          | Yes        | None                                                             | When the server records it | None                                                      |
 
@@ -89,6 +89,7 @@ version.
 | Needs attention                                              | On while anything needs you, with what                                                               |
 | Preset, Zoom, Go home, Stop moving, Tracking                 | A moving camera's controls                                                                           |
 | Hue, Brightness and the rest, Reset picture                  | A camera's picture settings                                                                          |
+| Light                                                        | A camera's light, such as a printer's, to turn on and off                                            |
 | Enabled                                                      | Whether a camera is on in Kestrel                                                                    |
 | Clip uploads                                                 | Whether a source's cameras send their clips to Kestrel                                               |
 | Memory used, CPU used, Recordings disk free, Recordings size | How much of the machine Kestrel uses                                                                 |
@@ -148,14 +149,16 @@ connects again by itself, after 1, 2, 5 and 10 seconds, then every 30.
 
 The rest is read from the server:
 
-| What                                                               | How often                           |
-| ------------------------------------------------------------------ | ----------------------------------- |
-| Sources, cameras, signal, storage, clip uploads and what needs you | Every 30 seconds                    |
-| Memory, CPU, disk and the server's jobs                            | Every minute                        |
-| Zoom, presets, tracking and picture settings                       | Every 5 minutes, and after a change |
+| What                                                               | How often                            |
+| ------------------------------------------------------------------ | ------------------------------------ |
+| Sources, cameras, signal, storage, clip uploads and what needs you | Every 30 seconds                     |
+| Lights                                                             | Every 30 seconds, and after a change |
+| Memory, CPU, disk and the server's jobs                            | Every minute                         |
+| Zoom, presets, tracking and picture settings                       | Every 5 minutes, and after a change  |
 
 A source that's down turns its Connected sensor off and leaves its cameras'
-entities unavailable, and the other sources carry on.
+entities unavailable, and the other sources carry on. A light that can't be
+reached is unavailable by itself.
 
 ## Use cases
 

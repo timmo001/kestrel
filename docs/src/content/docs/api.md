@@ -31,6 +31,8 @@ recorder's channel 3, and its routes take the two as path segments.
 | `POST /api/cameras/:source/:camera/ptz`              | Moves it, zooms it, or changes its presets, home or tracking; see below                                 |
 | `GET /api/cameras/:source/:camera/picture`           | Its hue, brightness, contrast, saturation and sharpness, each from 0 to 1                               |
 | `POST /api/cameras/:source/:camera/picture`          | Changes them, or puts back its defaults; see below                                                      |
+| `GET /api/cameras/:source/:camera/light`             | Whether its light is on, for one with `controls.light`                                                  |
+| `POST /api/cameras/:source/:camera/light`            | Turns its light on or off; see below                                                                    |
 | `GET /api/recordings/days?month=…&camera=…`          | The days with recordings in a month, on any camera or on the one given                                  |
 | `GET /api/events/`                                   | The newest 200 events, newest first; `?date=` for a whole day's, `?camera=` and `?kind=` to narrow them |
 | `GET /api/events/live`                               | Events as server-sent events                                                                            |
@@ -60,7 +62,8 @@ follows what it sees (`tracking`), or is `null` for a camera that
 can't move. `controls.picture` says which of `hue`, `brightness`,
 `contrast`, `saturation` and `sharpness` it lets you change and whether it
 can `reset` them to its defaults, or is `null` for a camera without picture
-settings. A source that isn't connected yet leaves its
+settings. `controls.light` is `true` for a camera with a light to turn on and
+off. A source that isn't connected yet leaves its
 cameras out until it knows them.
 
 The settings read back carry a `revision`. A save sends back the one it read,
@@ -357,6 +360,21 @@ now, as `GET` on the same route does: `hue`, `brightness`, `contrast`,
 A change takes effect on the live picture at once and stays, as one made on
 the camera or recorder itself would. Raysharp recorders and Reolink cameras
 have picture settings, each Reolink camera where it says it has them.
+
+## Lights
+
+A camera with `controls.light` says whether its light is on at
+`GET /api/cameras/:source/:camera/light`, as `{"on": true}`. The server
+keeps what the camera last reported, so it's cheap to ask often. `POST` on
+the same route takes `{"on": false}` and answers with the light's state once
+the camera reports the change.
+
+A light that can't be reached answers 503 with `SourceUnavailable` and why,
+as does one the camera turns down or doesn't report within 5 seconds, while
+the camera's picture and recordings carry on. `controls.light` stays `true`
+meanwhile. A camera with no light returns 404 with `NotSupported`. A device
+paired for pictures only can't read or switch a light. Bambu Lab printers
+have one.
 
 ## Clips cameras send
 
