@@ -15,6 +15,7 @@ import {
 } from "@timmo001/groundwork-pwa/worker";
 import config from "../pwa.config.ts";
 import { alertMessageType, type AlertMessage } from "./alert-message.ts";
+import { shownAlerts, type AlertRegistration } from "./shown-alerts.ts";
 
 declare const self: ShellWorkerScope & PushWorkerScope;
 
@@ -32,16 +33,8 @@ declare const clients: {
   >;
 };
 
-/** The worker's registration, whose notifications expired alerts are closed from. */
-declare const registration: {
-  readonly getNotifications: () => Promise<
-    ReadonlyArray<{
-      readonly tag: string;
-      readonly data: unknown;
-      readonly close: () => void;
-    }>
-  >;
-};
+/** The worker's registration, which alerts are shown and closed with. */
+declare const registration: AlertRegistration & PushWorkerScope["registration"];
 
 const resolve = (path: string) => new URL(path, self.location.href).href;
 
@@ -56,25 +49,9 @@ const live = ["api/", "go2rtc/", "push/"].map(resolve);
 // cached copies only start the app offline
 const bundle = ["index.js", "index.css"].map(resolve);
 
-/**
- * Closes the alerts whose `data.expires` has passed, but for the one with
- * `keep`'s tag, which a push is showing now. A browser can't time a
- * notification out, and a push that shows nothing costs the site its push
- * in some browsers, so this runs as each push arrives and as the app's
- * pages load, rather than at each alert's expiry.
- */
-const closeExpired = (keep?: string) =>
-  registration.getNotifications().then((shown) => {
-    const now = Date.now();
-
-    for (const notification of shown) {
-      const expires = Number(
-        decodePushPayload(JSON.stringify(notification.data))?.data?.["expires"],
-      );
-
-      if (notification.tag !== keep && expires <= now) notification.close();
-    }
-  });
+// Expired alerts are closed as each push arrives and as the app's pages load,
+// rather than at each alert's expiry, which would take a push of its own
+const alerts = shownAlerts(registration);
 
 /** When the app's pages last closed expired alerts, so it's once a minute at most. */
 let lastClosed = 0;
@@ -87,7 +64,7 @@ self.addEventListener("fetch", (event) => {
   if (now - lastClosed < 60_000) return;
 
   lastClosed = now;
-  event.waitUntil(closeExpired());
+  event.waitUntil(alerts.closeExpired());
 });
 
 // Stops `serveShell`'s listener, which would answer from the shell's cache.
@@ -106,12 +83,22 @@ serveShell(self, config, {
   ],
 });
 
-servePush(self, config);
+servePush(
+  {
+    location: self.location,
+    clients: self.clients,
+    addEventListener: self.addEventListener.bind(self),
+    registration: {
+      showNotification: alerts.show,
+      getNotifications: (filter) => registration.getNotifications(filter),
+    },
+  },
+  config,
+);
 
+// Added after `servePush`'s listener, so the push's own alert is on its way
 self.addEventListener("push", (event) => {
-  const payload = decodePushPayload(event.data?.text() ?? "");
-
-  event.waitUntil(closeExpired(payload?.ongoing?.id ?? payload?.tag));
+  event.waitUntil(alerts.closeExpired());
 });
 
 // One page plays the sound, so two open tabs don't play it twice: the one
