@@ -10,7 +10,10 @@ import "@timmo001/groundwork-tokens/themes.css";
 import "./index.css";
 import "@timmo001/groundwork-ui";
 import { connectMobile } from "@timmo001/groundwork-mobile/view";
-import { parsePairingLink } from "@timmo001/groundwork-pwa/pairing";
+import {
+  parsePairingLink,
+  type PairingLink,
+} from "@timmo001/groundwork-pwa/pairing";
 import {
   pageTheme,
   themeOptions,
@@ -79,22 +82,20 @@ const say = (where: Element | null, message: string) => {
   if (where !== null) where.textContent = message;
 };
 
-/**
- * An address as typed: `https://` added where there's no scheme, and the
- * path kept, as Kestrel can be served under one, such as Home Assistant's.
- */
-const readAddress = (typed: string): URL | undefined => {
+/** What was typed, with `https://` added where there's no scheme. */
+const withScheme = (typed: string) => {
   const trimmed = typed.trim();
 
-  if (trimmed === "") return undefined;
-
-  const withScheme = /^[a-z][a-z\d+.-]*:\/\//iu.test(trimmed)
+  return /^[a-z][a-z\d+.-]*:\/\//iu.test(trimmed)
     ? trimmed
     : `https://${trimmed}`;
+};
 
-  if (!URL.canParse(withScheme)) return undefined;
+/** An address, its path kept, as Kestrel can be served under one, such as Home Assistant's. */
+const readAddress = (text: string): URL | undefined => {
+  if (!URL.canParse(text)) return undefined;
 
-  const url = new URL(withScheme);
+  const url = new URL(text);
 
   if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
 
@@ -105,6 +106,10 @@ const readAddress = (typed: string): URL | undefined => {
 
   return url;
 };
+
+/** The app's root, from the Pair page a pairing link opens. */
+const rootOf = ({ service }: PairingLink) =>
+  readAddress(new URL("./", service).href);
 
 /** Whether an address is on the home network, which Android 17 asks about first. */
 const onLocalNetwork = ({ hostname }: URL) =>
@@ -137,7 +142,10 @@ form?.addEventListener("submit", (event) => {
   event.preventDefault();
   say(addressError, "");
 
-  const address = readAddress(input?.value ?? "");
+  const typed = withScheme(input?.value ?? "");
+  // A whole pairing link is read as a scanned one is
+  const link = parsePairingLink(typed);
+  const address = link === undefined ? readAddress(typed) : rootOf(link);
 
   if (address === undefined) {
     say(
@@ -148,7 +156,7 @@ form?.addEventListener("submit", (event) => {
     return;
   }
 
-  void open(address);
+  void open(address, link === undefined ? undefined : typed);
 });
 
 document.querySelector("gw-button.scan")?.addEventListener("click", () => {
@@ -167,8 +175,7 @@ document.querySelector("gw-button.scan")?.addEventListener("click", () => {
         return;
       }
 
-      // The app's root, from the Pair page the link opens
-      const address = readAddress(new URL("./", link.service).href);
+      const address = rootOf(link);
 
       if (address !== undefined) void open(address, text);
     })
