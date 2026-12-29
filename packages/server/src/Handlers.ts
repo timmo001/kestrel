@@ -151,6 +151,7 @@ const camerasOf = (
         },
         status: camera.status === true && source.status !== undefined,
         still: enabled && camera.still && source.stills !== undefined,
+        stillEvery: camera.stillEvery ?? null,
         recordings: recorded.includes(camera.id),
         events: camera.events && source.events !== undefined,
       };

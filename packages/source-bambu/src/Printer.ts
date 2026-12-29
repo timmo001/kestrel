@@ -546,9 +546,7 @@ export const connectPrinter = Effect.fnUntraced(function* (
     const at = yield* Clock.currentTimeMillis;
 
     return yield* Option.match(
-      now.connected && now.progressHeard
-        ? printStatus(now, at)
-        : Option.none(),
+      now.connected && now.progressHeard ? printStatus(now, at) : Option.none(),
       {
         onNone: () => Effect.fail(unavailable(now, "hasn't said yet")),
         onSome: Effect.succeed,
