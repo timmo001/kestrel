@@ -1,24 +1,22 @@
-Live and Recordings recover and keep up by themselves in a few places where they used to stay blank or out of date.
+Turn a Bambu Lab printer's light on and off from Live, the `kestrel` command and Home Assistant.
 
 ### Highlights
 
-- **Fixed:** Live shows its cameras once the server is back
-- **Fixed:** Today's recordings keep updating when the camera's date differs
-- **Fixed:** The last video frame clears on a day without recordings
+- **New:** Turn a Bambu Lab printer's light on and off
 
-### Live after starting offline
+### A light for Bambu Lab printers
 
-When Kestrel was opened before the server could be reached, Live's cameras stayed missing even once it was back. They now appear by themselves as soon as the server answers.
+A Bambu Lab P1 or A1 printer's light now has a button in Live's control bar, orange while the light is on. When only one camera on the page has a light, the button works that one, whichever camera is picked. With several, it works the picked one.
 
-### Recordings that match the day
+- `kestrel light -c bambu/camera` says whether it's on, and `--on` or `--off` switches it.
+- [Home Assistant](https://kestrel.timmo.dev/home-assistant) gets a light entity for it, once the integration is updated too. A change made elsewhere shows there within 30 seconds.
+- [Agents](https://kestrel.timmo.dev/agents) can read and switch it. Over MCP they can only read it.
+- A device paired for pictures only can't read or switch it.
 
-- Today's list keeps updating when the camera's date differs from your browser's, such as around midnight or in another time zone. It used to go by the browser's date.
-- Going back to an earlier day clears the last frame of what was playing, which used to stay on the picture.
-- A day without recordings says "Nothing recorded on this day".
-- The previous button no longer covers the camera names on the timeline.
-- In full screen, the message with nothing playing says how to pick a time from there, where it used to point at the list that full screen hides.
+It uses the access code the source already has, over port 8883 on the printer, and shouldn't need the printer's Developer Mode. If Kestrel can't connect there, only the light is unavailable, and the picture and recordings carry on. [Running it](https://kestrel.timmo.dev/running) has the details.
+
+So far this has been tested against a stand-in for the printer, not a real one.
 
 ### Other changes
 
-- **Web app**: restoring a backup says the upload stopped when it does, instead of "The server said 503", and the hint on a camera's name in Live now says that it hides the camera labels.
-- **Server**, **Web app**, **Android app** and **Docs**: dependency updates.
+- **Web app**, **Android app** and **Docs**: dependency updates.
