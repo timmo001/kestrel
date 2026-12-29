@@ -62,7 +62,7 @@ do:
 | Source            | Live video | Detections and alerts                                            | Recordings                 | Controls                                                  |
 | ----------------- | ---------- | ---------------------------------------------------------------- | -------------------------- | --------------------------------------------------------- |
 | Raysharp recorder | Yes        | Motion, PIR, alarm input, video loss, disk and recording reports | Yes                        | Picture settings                                          |
-| Reolink           | Yes        | Motion, person, vehicle, animal                                  | Yes                        | Picture settings, PTZ, presets, tracking and clip uploads |
+| Reolink           | Yes        | Motion, person, vehicle, animal, parcel and doorbell (untried)   | Yes                        | Picture settings, PTZ, presets, tracking and clip uploads |
 | Bambu Lab printer | Stills     | None                                                             | Yes                        | None                                                      |
 | Stream            | Yes        | None                                                             | When the server records it | None                                                      |
 | Web page          | Yes        | None                                                             | When the server records it | None                                                      |
@@ -81,7 +81,7 @@ version.
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | Camera                                                       | Each camera, or each lens of a camera with two, such as a TrackMix                                   |
 | Motion, PIR, Person, Vehicle, Animal, Alarm input            | What a camera sees now, or its alarm input, from live events                                         |
-| Detection                                                    | An event entity, fired as each detection starts, and as a parcel is left                             |
+| Detection                                                    | An event entity, fired as each detection starts, as a parcel is left and as a doorbell is pressed    |
 | Alert                                                        | A source's event entity, fired as video loss, an alarm input, or a disk or recording report comes in |
 | Signal                                                       | Whether a camera has a picture                                                                       |
 | Connected                                                    | Whether the server is connected to a source                                                          |

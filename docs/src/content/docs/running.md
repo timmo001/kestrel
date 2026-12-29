@@ -156,7 +156,7 @@ outranks a vehicle, then an animal, then motion and PIR: a lower one turns
 quiet as a higher one starts, and one that starts beneath a higher one comes
 quiet. Quiet alerts share the Ended and outranked alerts channel. Every
 alert goes by itself in time, a person's after 10 minutes at most, a
-parcel's after 12 hours, and a problem with the server once it clears.
+parcel's or a doorbell press's after 12 hours, and a problem with the server once it clears.
 The app sends its
 subscription again each time it opens, in case Android changed it while the
 app was closed. Test alert, at the end of Settings, Notifications, sends
@@ -277,7 +277,10 @@ with a camera on each channel, from its `host`, `username` and `password`.
 Start the host with `https://` where its HTTP port is off. It has live view
 from each camera's RTSP main and sub streams, so turn RTSP on in the
 camera's network settings, and stills, motion and person, vehicle and animal
-detections, read every couple of seconds, and its disks or SD card. The
+detections, read every couple of seconds, and its disks or SD card. A
+package it spots is a parcel, and a press of a doorbell's button is an event
+of its own; both follow what reolink_aio reads, and are untried on a real
+camera. The
 server records its cameras over port 9000, Reolink's own protocol, since
 some cameras' RTSP main stream weaves in frames from the sub stream, and
 falls back to RTSP where that fails; the source's page on Settings says

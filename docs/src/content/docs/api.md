@@ -111,7 +111,10 @@ end, in each zone, as the event that started it: follow `/api/events/live`
 after reading it to know what's on now, as `kestrel watch` does. The server
 ends what's open when the detector stops. A `parcel` is something a
 person carried up and left without, from Kestrel's detector, and neither
-starts nor ends: it comes once, as they leave.
+starts nor ends: it comes once, as they leave. A Reolink camera that spots
+packages reports its own `parcel`, once as it first sees one, and a Reolink
+doorbell a `doorbell` for each press of its button, which comes once too.
+Neither has been tried on a real camera yet.
 The server keeps
 them for 30 days, up to 50 MB in all, filed by the day they happened, and
 they go in backups.
@@ -464,8 +467,9 @@ browser can save the backup without holding it in memory, and works once.
 The server sends alerts to each device by the rules that device saved, in
 the Notifications section of its Settings page: what needs you from
 `/api/attention`, once as each starts, and each camera's kinds of event. By
-default those are PIR, people, vehicles, animals and parcels, with motion off. A
-camera sends each kind at most once every five minutes from each of its
+default those are PIR, people, vehicles, animals, parcels and the doorbell,
+with motion off. A camera's own parcels don't alert while Kestrel's detector
+looks for parcels on it, so one delivery doesn't alert twice. A camera sends each kind at most once every five minutes from each of its
 zones, so a car on the road doesn't hold back one on the drive. An alert's
 title is like `Person at Front Door`, its body names the zone, such as `In
 Drive`, and it opens the camera on Live. Its two buttons are Live, and
@@ -495,15 +499,15 @@ after 1 min 23 s`.
 Each alert expires: 5 minutes after it ended, but never later than its
 kind's longest from when it started, 10 minutes for a person, 5 for a
 vehicle or an animal and 2 for motion or PIR. A live one still going then
-ends as still going, and goes at once. A parcel stays 12 hours, or until
-it's opened. What needs you stays a day, or until it clears, when a quiet
+ends as still going, and goes at once. A parcel or a doorbell press stays 12
+hours, or until it's opened. What needs you stays a day, or until it clears, when a quiet
 alert saying so takes its place for 5 minutes.
 
 A camera has one live alert at a time, ranked person, then vehicle, then
 animal, then motion and PIR. A higher kind takes over: the lower one live on
 the camera turns quiet, keeping its expiry. A lower kind starting while a
 higher one is live comes quiet, without a sound, and doesn't take over. A
-parcel and what needs you aren't ranked.
+parcel, a doorbell press and what needs you aren't ranked.
 
 | Endpoint                         | Does                                                             |
 | -------------------------------- | ---------------------------------------------------------------- |
@@ -529,8 +533,8 @@ alert that client. Unpairing a device drops its rules and push
 subscriptions with it.
 
 `sounds` lists the kinds whose alerts play a sound while Kestrel is open on
-the device, `attention` among them for what needs you. Without it, a person
-and a parcel do. The sounds are the app's own, at
+the device, `attention` among them for what needs you. Without it, a person,
+a parcel and the doorbell do. The sounds are the app's own, at
 `/sounds/<kind>.wav`, such as `/sounds/person.wav`.
 
 Browsers and the [Android app](/running#android-app) get them pushed. Each
