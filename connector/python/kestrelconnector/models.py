@@ -70,16 +70,26 @@ class Paired:
 
 @dataclass(frozen=True, slots=True)
 class LiveStreams:
-    """A camera's live streams, by their go2rtc names: the full one and the small sub stream."""
+    """A camera's live streams, by their go2rtc names: the full one and the small sub stream.
+
+    `small` is a copy of the sub stream for players that only take what they can
+    decode, such as a smart display, or none where the server has no such stream.
+    """
 
     main: str
     sub: str | None
     sound: bool
+    small: str | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> LiveStreams:
         """Read it from the API."""
-        return cls(main=data["main"], sub=data.get("sub"), sound=data["sound"])
+        return cls(
+            main=data["main"],
+            sub=data.get("sub"),
+            sound=data["sound"],
+            small=data.get("small"),
+        )
 
 
 @dataclass(frozen=True, slots=True)

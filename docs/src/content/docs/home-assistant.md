@@ -80,6 +80,7 @@ version.
 | Entity                                                       | What it is                                                                                           |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | Camera                                                       | Each camera, or each lens of a camera with two, such as a TrackMix                                   |
+| Small stream                                                 | A camera's small stream, to play [on a smart display](#on-a-smart-display)                           |
 | Motion, PIR, Person, Vehicle, Animal, Alarm input            | What a camera sees now, or its alarm input, from live events                                         |
 | Detection                                                    | An event entity, fired as each detection starts, as a parcel is left and as a doorbell is pressed    |
 | Alert                                                        | A source's event entity, fired as video loss, an alarm input, or a disk or recording report comes in |
@@ -103,8 +104,8 @@ where there is one; disk reports don't. While the server's live events are
 cut off, the detections, Detection and Alert are unavailable, since an end
 may be missed, and start again from what the server says once they're back.
 
-Memory used, CPU used, each job's sensor and the picture settings start
-turned off, as most people don't need them. Turn one on under the entity's
+Memory used, CPU used, each job's sensor, the picture settings and small
+streams start turned off, as most people don't need them. Turn one on under the entity's
 settings in Home Assistant.
 
 The **Move camera** action, `kestrel.ptz_move`, turns a camera that pans or
@@ -134,6 +135,26 @@ stream, which recording, the record action and other integrations use,
 reads the camera over [RTSP](/api#rtsp) on port 7383, so that port needs to
 reach the server from Home Assistant. Stills are the camera's own where it
 has them, else a frame of its small stream.
+
+### On a smart display
+
+A display such as a Google Nest Hub can't decode most cameras' main stream.
+Each picture with a small H.264 stream has a second camera entity for it,
+**Small stream**, such as `camera.front_door_small_stream`. It's off until you
+turn it on, from the camera's device page. Then play it on the display:
+
+```yaml
+action: camera.play_stream
+target:
+  entity_id: camera.front_door_small_stream
+data:
+  media_player: media_player.kitchen_display
+  format: hls
+```
+
+It plays without sound. The other camera entities stay as they are, so
+recording still uses the main stream. There's no such entity for a camera
+whose small stream isn't H.264, or with a server too old to offer one.
 
 ## Recordings
 

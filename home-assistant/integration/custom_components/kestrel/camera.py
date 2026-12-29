@@ -3,9 +3,12 @@
 Live video plays over WebRTC straight from the server's go2rtc, signed in as
 Home Assistant's paired device. `stream_source` gives the same stream over
 RTSP for everything else that reads a stream address, such as recording.
+A picture with a small stream has a second camera for it, off until you turn
+it on, for smart displays that can't decode the main one.
 """
 
 import asyncio
+from dataclasses import replace
 from typing import Any, override
 
 from homeassistant.components.camera import (
@@ -57,6 +60,29 @@ async def async_setup_entry(
 
     entry.async_on_unload(add_per_camera(data.coordinator, async_add_entities, build))
 
+    small_added: set[tuple[str, str | None]] = set()
+
+    @callback
+    def add_small() -> None:
+        """Add each small stream once the server has it, which can be after its camera."""
+        new = [
+            (camera, view)
+            for camera in data.coordinator.data.cameras.values()
+            for view in camera.views or (None,)
+            if (live := camera.live if view is None else view.live) is not None
+            and live.small is not None
+            and (camera.id, view and view.key) not in small_added
+        ]
+        small_added.update((camera.id, view and view.key) for camera, view in new)
+        if new:
+            async_add_entities(
+                KestrelSmallCamera(data.coordinator, camera, view)
+                for camera, view in new
+            )
+
+    add_small()
+    entry.async_on_unload(data.coordinator.async_add_listener(add_small))
+
 
 class KestrelCamera(KestrelCameraEntity[KestrelCoordinator], CameraEntity):
     """A camera's picture."""
@@ -69,13 +95,17 @@ class KestrelCamera(KestrelCameraEntity[KestrelCoordinator], CameraEntity):
         super().__init__(coordinator, coordinator, camera, key)
         CameraEntity.__init__(self)
         self._view = view.key if view is not None else None
+        self._sessions: dict[str, WebRtcSession] = {}
+        self._set_name(view)
+
+    def _set_name(self, view: CameraView | None) -> None:
+        """Name it after its view, or its device alone for a camera with one picture."""
         if view is None:
             self._attr_name = None
         elif view.name in VIEW_NAMES:
             self._attr_translation_key = VIEW_NAMES[view.name]
         else:
             self._attr_name = view.name
-        self._sessions: dict[str, WebRtcSession] = {}
 
     @property
     def streams(self) -> LiveStreams | None:
@@ -239,3 +269,32 @@ class KestrelCamera(KestrelCameraEntity[KestrelCoordinator], CameraEntity):
                 await client.steer(camera.id, {"_tag": "Stop"})
             except KestrelError as error:
                 LOGGER.warning("Couldn't stop %s moving: %s", camera.id, error)
+
+
+class KestrelSmallCamera(KestrelCamera):
+    """A picture's small stream, for a player that can't decode the main one."""
+
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(
+        self, coordinator: KestrelCoordinator, camera: Camera, view: CameraView | None
+    ) -> None:
+        """Make the small stream's camera, its unique id after its picture's."""
+        super().__init__(coordinator, camera, view)
+        self._attr_unique_id = f"{self._attr_unique_id}_small_stream"
+
+    @override
+    def _set_name(self, view: CameraView | None) -> None:
+        """Name it the small stream, of its view where it's one of several."""
+        self._attr_translation_key = "small" if view is None else "small_view"
+        if view is not None:
+            self._attr_translation_placeholders = {"view": view.name}
+
+    @property
+    @override
+    def streams(self) -> LiveStreams | None:
+        """The picture's live streams with the small one as the main, or none without it."""
+        live = super().streams
+        if live is None or live.small is None:
+            return None
+        return replace(live, main=live.small)
