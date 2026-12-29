@@ -4,7 +4,8 @@ description: The kestrel CLI, its Code Mode manifest and MCP server, and the ski
 ---
 
 The `kestrel` CLI in `packages/cli` reads your cameras through the server's
-[API](/api). Every command that prints takes `--json`. They only read from the sources;
+[API](/api). Every command that prints takes `--json`. They only read from the sources,
+apart from `light`, which can switch a camera's light;
 `download` also writes the file it saves, and `pair` saves the CLI's token.
 
 | Command                                                | Returns                                                     |
@@ -13,6 +14,8 @@ The `kestrel` CLI in `packages/cli` reads your cameras through the server's
 | `kestrel details -s <source>`                          | A source's facts, clock, storage and each camera's state    |
 | `kestrel sources`                                      | Each source's settings and camera names, with no secrets    |
 | `kestrel cameras`                                      | Each camera's id, name and what it can do                   |
+| `kestrel light -c bambu/camera` | Whether a camera's light is on |
+| `kestrel light -c bambu/camera --on` | Turns it on, or off with `--off` |
 | `kestrel recordings -c swann/1 -d <day>`               | A camera's recordings on one day, today by default          |
 | `kestrel download -c swann/1 -d <day> --from … --to …` | Saves that stretch as an MP4, across recordings             |
 | `kestrel days -m <month>`                              | The days with recordings in a month, this month by default  |
@@ -96,12 +99,13 @@ Run it from the repository with `bun packages/cli/src/cli.ts`.
 `kestrel agent tools --json` prints the Code Mode manifest: every tool, its
 input as JSON Schema and whether it reads or writes, and
 `kestrel agent call <tool>` runs one with its input as JSON on stdin,
-printing what the command prints with `--json`. `download`, `pair`,
-`config_copy` and the `backup_` tools are the writes, since they save a
-file, a token, another server's settings or a backup, or restore one.
+printing what the command prints with `--json`. `light_set`, `download`,
+`pair`, `config_copy` and the `backup_` tools are the writes, since they
+switch a camera's light, save a file, a token, another server's settings or a
+backup, or restore one. `light` only reads.
 `kestrel mcp` serves the other operations over MCP on
-stdio, as read-only tools; a video file means nothing in an MCP reply, and
-pairing, copying and backups are for a person to do, so those stay out of
+stdio, as read-only tools, so `light` is there and `light_set` isn't; a video
+file means nothing in an MCP reply, and pairing, copying and backups are for a person to do, so those stay out of
 it, apart from `backups`, which lists them.
 
 ## OpenCode
@@ -109,7 +113,7 @@ it, apart from `backups`, which lists them.
 The plugin in `opencode-plugin/` turns the manifest into the `kestrel` Code
 Mode namespace, running each tool through the `kestrel` command on the
 `PATH`, so its tools always match the installed version. Writes ask first:
-`download` once for each camera, unless you always allow it, and `pair`,
+`download` and `light_set` once for each camera, unless you always allow it, and `pair`,
 `config_copy`, `backup_make`, `backup_remove` and `backup_restore` every
 time. Add it to OpenCode's config:
 

@@ -16,7 +16,8 @@ It works with:
 - **Reolink cameras, hubs and recorders**, over their HTTP API, RTSP and
   Reolink's own protocol.
 - **The camera in a Bambu Lab P1 or A1 printer**, as a picture every few
-  seconds, with what it records and its timelapses.
+  seconds, with what it records, its timelapses and its light to turn on and
+  off.
 - **Any camera with a stream address**, such as RTSP, or a still picture.
 - **Live streams on web pages**, such as a Twitch channel or a YouTube live
   stream, through yt-dlp.
@@ -89,7 +90,7 @@ sessions, passes on what they report, and runs go2rtc for the video. See
   all there until `hide` leaves some out, as a comma list: `controls` (the
   whole bar), `caption` (each camera's name), `layout`, `pause`, `sound`,
   `zoom`, `lens` (a second view in the corner), `events` (what each camera
-  sees now, such as motion), `picture`, `quality`, `move`,
+  sees now, such as motion), `light`, `picture`, `quality`, `move`,
   `capture`, `pip` (picture in picture), `help` and `fullscreen`, with their
   keys and gestures. `all`
   leaves out every one, for the plain video, such as
@@ -138,7 +139,10 @@ sessions, passes on what they report, and runs go2rtc for the video. See
   second view, such as a telephoto lens, plays both, the other small in a
   corner, swapped with L. A camera that moves is steered in Move mode, and
   one with picture settings has its hue, brightness and the rest on sliders
-  in the Picture panel. Quality (Q) picks the stream, where a camera showing
+  in the Picture panel. The light button turns a camera's light on and off,
+  such as a printer's, and is lit while it's on: with one light on the page it
+  always works that one, and with several the picked camera's. It pulses until
+  the camera reports the change, and follows one made elsewhere. Quality (Q) picks the stream, where a camera showing
   has a sub stream: Automatic, the default, plays it past four cameras,
   Clear the main one however many show, and Fluent the sub one. A still is
   taken from the main stream, unless the view's paused. The layout, the
