@@ -67,6 +67,7 @@ const firstAskEvery = Duration.millis(500);
 
 /** How long a sub stream has to show what it is, and how often one that didn't, such as a camera that's off, is asked again. */
 const lookFor = Duration.seconds(30);
+
 const lookAgain = Schedule.min([
   Schedule.exponential(Duration.seconds(30)),
   Schedule.spaced(Duration.minutes(10)),
@@ -364,10 +365,23 @@ export class Go2rtc extends Context.Service<
             ChildProcess.make(
               ffmpeg,
               [
-                ...["-hide_banner", "-nostdin", "-rtsp_transport", "tcp"],
-                ...["-i", `rtsp://127.0.0.1:${rtspPort}/${name}?video`],
-                ...["-map", "0:v:0", "-c", "copy", "-bsf:v", "trace_headers"],
-                ...["-frames:v", "1", "-f", "null", "-"],
+                "-hide_banner",
+                "-nostdin",
+                "-rtsp_transport",
+                "tcp",
+                "-i",
+                `rtsp://127.0.0.1:${rtspPort}/${name}?video`,
+                "-map",
+                "0:v:0",
+                "-c",
+                "copy",
+                "-bsf:v",
+                "trace_headers",
+                "-frames:v",
+                "1",
+                "-f",
+                "null",
+                "-",
               ],
               { stdin: "ignore" },
             ),
@@ -375,7 +389,7 @@ export class Go2rtc extends Context.Service<
           )
           .pipe(
             Effect.timeout(lookFor),
-            looking.withPermit,
+            looking.withPermits(1),
             Effect.map(markingOf),
             Effect.filterOrFail((marking) => marking !== undefined),
           );
