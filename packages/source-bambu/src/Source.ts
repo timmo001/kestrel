@@ -4,7 +4,8 @@
  * its timelapses as a camera of their own. It keeps the camera feed open
  * on port 6000, logged in with the printer's LAN access code, reopened
  * with backoff when it drops, and serves the newest picture. Its
- * certificate is the printer's own, so it isn't checked.
+ * certificate is the printer's own, so it isn't checked. The camera's
+ * light is the printer's, switched over a connection of its own.
  *
  * @module
  */
@@ -12,11 +13,14 @@ import * as NodeSocket from "@effect/platform-node-shared/NodeSocket";
 import {
   cameraId,
   InvalidSettings,
+  NotSupported,
   SourceUnavailable,
   UnknownCamera,
+  type CameraId,
   type CameraInfo,
   type Connection,
   type Kind,
+  type LightState,
   type Source,
   type SourceSettings,
   type StillPicture,
@@ -35,6 +39,7 @@ import {
 } from "effect";
 import * as Socket from "effect/socket/Socket";
 import { cameraPort, loginPacket, pictureReader } from "./Camera.ts";
+import { connectPrinter, type PrinterError } from "./Printer.ts";
 import { printerRecordings } from "./Recordings.ts";
 
 /** How long the feed can go without sending anything before it's reopened. */
@@ -51,6 +56,7 @@ const retry = Schedule.min([
 const BambuSettings = Schema.Struct({
   host: Schema.String,
   accessCode: Schema.String,
+  serial: Schema.optionalKey(Schema.String),
 });
 
 const decodeSettings = Schema.decodeUnknownOption(BambuSettings);
@@ -80,6 +86,13 @@ export const info: Kind["info"] = {
       type: "secret",
       required: true,
       hint: "The LAN access code on the printer's network settings screen",
+    },
+    {
+      key: "serial",
+      label: "Serial number",
+      type: "text",
+      required: false,
+      hint: "Only needed if its light can't be used because it didn't say its serial number",
     },
   ],
   cameraFields: null,
@@ -219,6 +232,39 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
   const unavailable = (message: string) =>
     new SourceUnavailable({ message: `${name} ${message}` });
 
+  const printer = yield* connectPrinter({
+    name,
+    host: settings.host,
+    accessCode,
+    serial: settings.serial,
+  });
+
+  /** Asks about the light on the one camera that has one, saying what went wrong for people. */
+  const withLight = Effect.fnUntraced(function* (
+    wanted: CameraId,
+    ask: Effect.Effect<boolean, PrinterError>,
+  ) {
+    if (wanted === timelapse) {
+      return yield* new NotSupported({
+        message: `${name}'s timelapses have no light`,
+      });
+    }
+
+    if (wanted !== camera) {
+      return yield* new UnknownCamera({
+        message: `${name} has no camera ${wanted}`,
+      });
+    }
+
+    const on = yield* ask.pipe(
+      Effect.mapError((error) =>
+        unavailable(`can't use its light: it ${error.message}`),
+      ),
+    );
+
+    return { on } satisfies LightState;
+  });
+
   const source: Source = {
     id,
     kind: "bambu",
@@ -248,6 +294,7 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
         still: true,
         recordings: true,
         events: false,
+        light: true,
       } satisfies CameraInfo,
       {
         id: timelapse,
@@ -262,6 +309,10 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
     ]),
     live: Effect.succeed([]),
     recordings,
+    light: {
+      state: (wanted) => withLight(wanted, printer.light),
+      set: (wanted, { on }) => withLight(wanted, printer.setLight(on)),
+    },
     stills: {
       still: Effect.fnUntraced(function* (wanted) {
         if (wanted !== camera) {
