@@ -4,7 +4,8 @@
  * `/cgi-bin/api.cgi`, following the open-source reolink_aio client. It logs
  * in for a token, finds its channels and their RTSP streams, and reads each
  * camera's motion and detection state every couple of seconds, passing each
- * change on as an event. Stills come from its `Snap` command, and its
+ * change on as an event, with a doorbell's presses read beside them where
+ * it has one. Stills come from its `Snap` command, and its
  * details from its device and disk info. A camera that pans, tilts or zooms
  * is steered with `PtzCtrl` and `StartZoomFocus`, as its `GetAbility` says
  * it can, with its presets, its home (`PtzGuard`) and how it follows what it
@@ -68,6 +69,7 @@ import {
   Semaphore,
   Stream,
 } from "effect";
+import { detected, oneOffs, pressed, States } from "./Detections.ts";
 import { ownLive } from "./Live.ts";
 import { deviceReplays, type DeviceFile } from "./Replays.ts";
 import {
@@ -124,13 +126,6 @@ const retry = Schedule.min([
 
 /** The device types that have a camera on each channel, rather than being one. */
 const recorderTypes = ["NVR", "WIFI_NVR", "HOMEHUB"];
-
-/** What each of its detections is called as an event. */
-const detections = new Map<string, EventKind>([
-  ["people", "person"],
-  ["vehicle", "vehicle"],
-  ["dog_cat", "animal"],
-]);
 
 const ReolinkSettings = Schema.Struct({
   host: Schema.String,
@@ -319,19 +314,6 @@ interface ImageSetting {
   readonly max: number;
   readonly initial: number | undefined;
 }
-
-/** Each detection's state: a number on older firmware, or whether it's supported and alarming. */
-const OldState = Schema.Number;
-
-const isOldState = Schema.is(OldState);
-
-const AiState = Schema.Record(
-  Schema.String,
-  Schema.Union([
-    OldState,
-    Schema.Struct({ alarm_state: Schema.Number, support: Schema.Number }),
-  ]),
-);
 
 const HddInfo = Schema.Struct({
   HddInfo: Schema.Array(
@@ -1018,7 +1000,11 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
   const cameraOf = (channel: Channel) =>
     cameraId(id, String(channel.channel + 1));
 
-  /** Passes on a state that changed, or one that's on at the first read. */
+  /**
+   * Passes on a state that changed, or one that's on at the first read. One
+   * that comes once is only passed on as it turns on: a package that was
+   * there before the first read isn't news.
+   */
   const changed = Effect.fnUntraced(function* (
     channel: Channel,
     kind: EventKind,
@@ -1026,16 +1012,21 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
   ) {
     const key = `${channel.channel}:${kind}`;
     const before = seen.get(key);
+    const once = oneOffs.has(kind);
 
     seen.set(key, active);
 
-    if (before === undefined ? !active : before === active) return;
+    if (once) {
+      if (before !== false || !active) return;
+    } else if (before === undefined ? !active : before === active) {
+      return;
+    }
 
     const event: CameraEvent = {
       source: id,
       camera: cameraOf(channel),
       kind,
-      active,
+      active: once ? null : active,
       time: null,
       receivedAt: yield* now,
     };
@@ -1059,9 +1050,7 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
         const md = yield* valueOf(list, at * 2, MdState).pipe(Effect.option);
 
         // Cameras without detection refuse GetAiState
-        const ai = yield* valueOf(list, at * 2 + 1, AiState).pipe(
-          Effect.option,
-        );
+        const ai = yield* valueOf(list, at * 2 + 1, States).pipe(Effect.option);
 
         if (Option.isSome(md)) {
           motion.set(channel.channel, md.value.state === 1);
@@ -1070,20 +1059,46 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
 
         if (Option.isNone(ai)) return;
 
-        for (const [key, value] of Object.entries(ai.value)) {
-          const kind = detections.get(key);
-
-          if (kind === undefined) continue;
-
-          if (isOldState(value)) {
-            yield* changed(channel, kind, value === 1);
-          } else if (value.support === 1) {
-            yield* changed(channel, kind, value.alarm_state === 1);
-          }
+        for (const [kind, on] of detected(ai.value)) {
+          yield* changed(channel, kind, on);
         }
       }),
     );
   });
+
+  /**
+   * Reads whether the doorbell is pressed on each of these cameras, and
+   * gives those that have one. It's asked for by itself, so its failing
+   * leaves the other detections alone.
+   */
+  const readDoorbells = Effect.fnUntraced(
+    function* (channels: ReadonlyArray<Channel>) {
+      const doorbells: Array<Channel> = [];
+
+      if (channels.length === 0) return doorbells;
+
+      const list = yield* call(
+        channels.map((channel) =>
+          command("GetEvents", { channel: channel.channel }),
+        ),
+      );
+
+      for (const [at, channel] of channels.entries()) {
+        const on = yield* valueOf(list, at, States).pipe(
+          Effect.option,
+          Effect.map(Option.flatMap(pressed)),
+        );
+
+        if (Option.isNone(on)) continue;
+
+        doorbells.push(channel);
+        yield* changed(channel, "doorbell", on.value);
+      }
+
+      return doorbells;
+    },
+    Effect.orElseSucceed((): Array<Channel> => []),
+  );
 
   // Logs out when it stops, so it doesn't run out of sessions
   yield* Effect.addFinalizer(() =>
@@ -1112,8 +1127,16 @@ export const make = Effect.fnUntraced(function* (saved: SourceSettings) {
 
     yield* Effect.logInfo(`Logged in to ${device.model} (${device.firmware})`);
 
+    yield* readState(device);
+
+    // Every camera is asked once a connection: one without a doorbell, or
+    // that refuses GetEvents, isn't asked again
+    const doorbells = yield* readDoorbells(device.channels);
+
     return yield* readState(device).pipe(
+      Effect.andThen(readDoorbells(doorbells)),
       Effect.repeat(Schedule.spaced(pollEvery)),
+      Effect.delay(pollEvery),
     );
   }).pipe(
     Effect.ensuring(Ref.set(current, Option.none())),
