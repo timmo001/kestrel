@@ -1,12 +1,12 @@
 /**
- * What a camera can be told to do, such as pan, tilt and zoom or change its
- * picture's colour, what's sent to it and what it reports back. Directions,
- * zoom and picture settings are shares of the camera's own range, so the
- * page needs none of its numbers.
+ * What a camera can be told to do, such as pan, tilt and zoom, change its
+ * picture's colour or turn on its light, what's sent to it and what it
+ * reports back. Directions, zoom and picture settings are shares of the
+ * camera's own range, so the page needs none of its numbers.
  *
  * @module
  */
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 /**
  * Which ways a camera moves, and whether it zooms its lens, has presets,
@@ -40,10 +40,14 @@ export interface PictureControls extends Schema.Schema.Type<
   typeof PictureControls
 > {}
 
-/** Each control a camera has; `null` for one it doesn't. */
+/** Each control a camera has; `null`, or `false` for its light, for one it doesn't. */
 export const CameraControls = Schema.Struct({
   ptz: Schema.NullOr(PtzControls),
   picture: Schema.NullOr(PictureControls),
+  /** Whether it has a light to turn on and off. A server from before lights leaves it out. */
+  light: Schema.Boolean.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(false)),
+  ),
 });
 
 export interface CameraControls extends Schema.Schema.Type<
@@ -195,3 +199,13 @@ export const PictureCommand = Schema.TaggedUnion({
 });
 
 export type PictureCommand = typeof PictureCommand.Type;
+
+/** Whether a camera's light is on. */
+export const LightState = Schema.Struct({ on: Schema.Boolean });
+
+export interface LightState extends Schema.Schema.Type<typeof LightState> {}
+
+/** What a camera's light is told: to be on or off. */
+export const LightCommand = Schema.Struct({ on: Schema.Boolean });
+
+export interface LightCommand extends Schema.Schema.Type<typeof LightCommand> {}

@@ -38,6 +38,7 @@ export type {
   RecordedFrame,
   Source,
   SourceEvents,
+  SourceLight,
   SourcePicture,
   SourcePtz,
   SourceRecordings,
