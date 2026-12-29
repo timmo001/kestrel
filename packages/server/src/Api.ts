@@ -19,6 +19,8 @@ import {
   FoundMatch,
   InvalidSettings,
   KindInfo,
+  LightCommand,
+  LightState,
   Limits,
   LocalDate,
   LocalMonth,
@@ -290,6 +292,22 @@ export class CamerasGroup extends HttpApiGroup.make("cameras")
       params: cameraParams,
       payload: PictureCommand,
       success: PictureState,
+      error: cameraErrors,
+    }),
+    /** Whether a camera's light is on. It's cheap to ask, so a page can keep up with it. */
+    HttpApiEndpoint.get("light", "/:source/:camera/light", {
+      params: cameraParams,
+      success: LightState,
+      error: cameraErrors,
+    }),
+    /**
+     * Turns a camera's light on or off, and answers once the camera reports
+     * it. A camera that doesn't within a few seconds is `SourceUnavailable`.
+     */
+    HttpApiEndpoint.post("setLight", "/:source/:camera/light", {
+      params: cameraParams,
+      payload: LightCommand,
+      success: LightState,
       error: cameraErrors,
     }),
   )

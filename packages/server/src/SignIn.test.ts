@@ -111,6 +111,8 @@ test("a device that can only see pictures reads cameras and pictures, and nothin
         ["GET", "/api/cameras/swann/3/video", 403],
         ["GET", "/api/cameras/swann/3/recordings", 403],
         ["POST", "/api/cameras/swann/3/ptz", 403],
+        ["GET", "/api/cameras/printer/camera/light", 403],
+        ["POST", "/api/cameras/printer/camera/light", 403],
         ["GET", "/api/sources", 403],
         ["GET", "/api/sources/settings", 403],
         ["PUT", "/api/sources/settings", 403],
@@ -159,6 +161,13 @@ test("a device from before scopes keeps full access, and no token gets none", ()
     Effect.gen(function* () {
       for (const path of ["/api/devices/", "/go2rtc/api/streams"]) {
         expect(yield* ask(port, "GET", path, "full-token")).toBe(200);
+      }
+
+      for (const method of ["GET", "POST"]) {
+        const light = "/api/cameras/printer/camera/light";
+
+        expect(yield* ask(port, method, light, "full-token")).toBe(200);
+        expect(yield* ask(port, method, light)).toBe(401);
       }
 
       for (const path of [
