@@ -297,6 +297,9 @@
     }
   },
   "exceptions": {
+    "camera_off": {
+      "message": "This camera is turned off in Kestrel."
+    },
     "cannot_connect": {
       "message": "Couldn't reach the Kestrel server: {error}"
     },
@@ -308,6 +311,9 @@
     },
     "invalid_auth": {
       "message": "Kestrel no longer takes Home Assistant's sign-in."
+    },
+    "no_small_stream": {
+      "message": "There's no small stream here to get ready. Use a camera's Small stream entity."
     },
     "server_not_loaded": {
       "message": "That Kestrel server isn't set up."
@@ -341,6 +347,16 @@
         "seconds": {
           "name": "Seconds",
           "description": "How long to move for."
+        }
+      }
+    },
+    "prepare_stream": {
+      "name": "Prepare small stream",
+      "description": "Starts a camera's small stream early, so a smart display opens it quickly, and stops it by itself.",
+      "fields": {
+        "duration": {
+          "name": "Duration",
+          "description": "How long to keep it ready after the latest call."
         }
       }
     }

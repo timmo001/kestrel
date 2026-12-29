@@ -8,7 +8,8 @@ it on, for smart displays that can't decode the main one.
 """
 
 import asyncio
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any, override
 
 from homeassistant.components.camera import (
@@ -19,9 +20,12 @@ from homeassistant.components.camera import (
     WebRTCError,
     WebRTCSendMessage,
 )
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.components.camera.prefs import DynamicStreamSettings
+from homeassistant.components.stream import HLS_PROVIDER, Stream
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 from kestrelconnector import (
     Camera,
     CameraView,
@@ -40,6 +44,11 @@ PARALLEL_UPDATES = 0
 
 MOVE_EVERY = 0.5
 """How often a move is sent again while it lasts: the camera stops a second after the last."""
+
+SHORTEST_SEGMENT = 3.4
+"""The least a segment of a small stream lasts, in seconds, so each key frame starts one.
+
+A Cast display starts three segments behind, however long they are."""
 
 VIEW_NAMES = {"Main": "main", "Telephoto": "telephoto", "Wide": "wide"}
 """The translation keys of the view names the server gives; any other keeps the server's name."""
@@ -267,6 +276,24 @@ class KestrelCamera(KestrelCameraEntity[KestrelCoordinator], CameraEntity):
             except KestrelError as error:
                 LOGGER.warning("Couldn't stop %s moving: %s", camera.id, error)
 
+    async def async_prepare_stream(self, duration: float) -> None:
+        """Refuse: only a small stream is made ready."""
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="no_small_stream"
+        )
+
+
+@dataclass
+class ReadyStream:
+    """A small stream kept running for a display that may ask for it."""
+
+    stream: Stream
+    settings: DynamicStreamSettings
+    """Home Assistant's own settings for the camera. The stream has a copy that
+    keeps it running meanwhile, so these stay as the user set them."""
+    until: float
+    cancel_end: CALLBACK_TYPE
+
 
 class KestrelSmallCamera(KestrelCamera):
     """A picture's small stream, for a player that can't decode the main one."""
@@ -279,6 +306,137 @@ class KestrelSmallCamera(KestrelCamera):
         """Make the small stream's camera, its unique id after its picture's."""
         super().__init__(coordinator, camera, view)
         self._attr_unique_id = f"{self._attr_unique_id}_small_stream"
+        self._ready: ReadyStream | None = None
+
+    @override
+    async def async_create_stream(self) -> Stream | None:
+        """Cut the stream at every key frame, and give a display time to fetch one kept ready."""
+        new = self.stream is None
+        stream = await super().async_create_stream()
+        if stream is None:
+            return None
+        if new:
+            # Home Assistant's segment length is for every camera, with no setting for one
+            try:
+                stream._stream_settings = replace(  # noqa: SLF001
+                    stream._stream_settings,  # noqa: SLF001
+                    min_segment_duration=SHORTEST_SEGMENT,
+                )
+            except (AttributeError, TypeError) as error:
+                LOGGER.warning(
+                    "Can't shorten the segments of %s, so displays are further behind: %s",
+                    self.entity_id,
+                    error,
+                )
+        # Unwatched, the idle timer still runs out every minute and takes back any
+        # address given out, even one a display is just about to open
+        elif (
+            self._ready is not None
+            and (output := stream.outputs().get(HLS_PROVIDER)) is not None
+            and output.last_segment is not None
+        ):
+            output.idle_timer.awake()
+        return stream
+
+    @override
+    async def async_prepare_stream(self, duration: float) -> None:
+        """Run the stream until `duration` seconds after the latest call, without waiting for it."""
+        if not self.is_on:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="camera_off"
+            )
+        source = await self.stream_source()
+        if (
+            source is None
+            or (stream := self.stream or await self.async_create_stream()) is None
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="no_small_stream"
+            )
+        # The address has the server's port and the sign-in, which can change. A
+        # stream already playing isn't interrupted: it's read at the next start.
+        stream.source = source
+
+        # Nothing below waits until the end is timed, so no other call or removal
+        # comes between, and whatever happens after that, it ends
+        until = self.hass.loop.time() + duration
+        if self._ready is None:
+            stream.add_provider(HLS_PROVIDER)
+            self._ready = ReadyStream(
+                stream,
+                stream.dynamic_stream_settings,
+                until,
+                async_call_later(self.hass, duration, self._time_up),
+            )
+            stream.dynamic_stream_settings = replace(
+                stream.dynamic_stream_settings, preload_stream=True
+            )
+        elif until > self._ready.until:
+            self._ready.cancel_end()
+            self._ready.until = until
+            self._ready.cancel_end = async_call_later(
+                self.hass, duration, self._time_up
+            )
+        ready = self._ready
+        await stream.start()
+        # A stream that was just stopping takes its outputs with it, this one's too
+        if self._ready is ready:
+            stream.add_provider(HLS_PROVIDER)
+
+    async def _time_up(self, _now: datetime) -> None:
+        """Stop the stream at the end of its time."""
+        await self._end_ready()
+
+    @callback
+    @override
+    def _handle_coordinator_update(self) -> None:
+        """Stop a stream kept ready once the camera is off or can't be reached."""
+        super()._handle_coordinator_update()
+        if self._ready is None:
+            return
+        off = self.camera is not None and not self.is_on
+        if off or not self.available or self.streams is None:
+            self.hass.async_create_task(
+                self._end_ready(
+                    watched=off and not self._ready.settings.preload_stream
+                ),
+                f"{DOMAIN} end {self.entity_id}",
+            )
+
+    @override
+    async def async_will_remove_from_hass(self) -> None:
+        """Stop a stream kept ready."""
+        await self._end_ready(watched=True)
+        await super().async_will_remove_from_hass()
+
+    async def _end_ready(self, *, watched: bool = False) -> None:
+        """Stop keeping the stream ready, and stop it unless it's in use, or even then with `watched`."""
+        ready, self._ready = self._ready, None
+        if ready is None:
+            return
+        ready.cancel_end()
+        stream = ready.stream
+        # Only a player has an access token, and only a recording another output
+        if not watched and (
+            ready.settings.preload_stream
+            or stream.access_token is not None
+            or stream.outputs().keys() - {HLS_PROVIDER}
+        ):
+            stream.dynamic_stream_settings = ready.settings
+            # So it ends even if the player never comes for its first segment
+            stream.add_provider(HLS_PROVIDER).idle_timer.start()
+            return
+
+        # Off the camera first, so nobody asking meanwhile starts it again, and
+        # back after, as Home Assistant keeps every stream it has ever made
+        self.stream = None
+        stream.dynamic_stream_settings.preload_stream = False
+        for output in stream.outputs().values():
+            await stream.remove_provider(output)
+        await stream.stop()
+        stream.dynamic_stream_settings = ready.settings
+        if self.stream is None:
+            self.stream = stream
 
     @override
     def _set_name(self, view: CameraView | None) -> None:

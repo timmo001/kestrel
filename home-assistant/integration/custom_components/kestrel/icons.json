@@ -140,6 +140,9 @@
   "services": {
     "ptz_move": {
       "service": "mdi:pan"
+    },
+    "prepare_stream": {
+      "service": "mdi:timer-play-outline"
     }
   }
 }

@@ -30,3 +30,17 @@ ptz_move:
           step: 0.1
           unit_of_measurement: s
           mode: box
+prepare_stream:
+  target:
+    entity:
+      integration: kestrel
+      domain: camera
+  fields:
+    duration:
+      default: 60
+      selector:
+        number:
+          min: 10
+          max: 300
+          unit_of_measurement: s
+          mode: box
