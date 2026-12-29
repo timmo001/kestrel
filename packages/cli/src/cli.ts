@@ -24,6 +24,7 @@ import {
   type CameraEvent,
   type CameraId,
   type Details,
+  type LightState,
   type RecordedDay,
   type Recording,
   type Settings,
@@ -110,6 +111,7 @@ type Output =
   | Details
   | Settings
   | { readonly cameras: ReadonlyArray<Camera> }
+  | LightState
   | { readonly recordings: ReadonlyArray<Recording> }
   | { readonly days: ReadonlyArray<RecordedDay> }
   | { readonly events: ReadonlyArray<CameraEvent> }
@@ -336,6 +338,7 @@ const cameras = Command.make(
         each.still ? ["still"] : [],
         each.recordings ? ["recordings"] : [],
         each.events ? ["events"] : [],
+        each.controls.light ? ["light"] : [],
       ].flat();
 
       yield* Console.log(
@@ -346,6 +349,46 @@ const cameras = Command.make(
 ).pipe(
   Command.withDescription(
     "Every camera's id, its label or name, and what it can do, with its live stream names",
+  ),
+);
+
+const light = Command.make(
+  "light",
+  {
+    json,
+    camera,
+    on: Flag.Boolean("on").pipe(
+      Flag.withDescription("Turn it on"),
+      Flag.withDefault(false),
+    ),
+    off: Flag.Boolean("off").pipe(
+      Flag.withDescription("Turn it off"),
+      Flag.withDefault(false),
+    ),
+  },
+  Effect.fn("light")(function* ({ json, camera, on, off }) {
+    if (on && off) {
+      return yield* new ClientError({
+        message: "Give one of --on and --off, not both",
+      });
+    }
+
+    const id = yield* resolveCamera(camera);
+    const params = cameraParts(id);
+
+    const state = yield* (yield* ServerClient).call((api) =>
+      on || off
+        ? api.cameras.setLight({ params, payload: { on } })
+        : api.cameras.light({ params }),
+    );
+
+    if (json) return yield* printJson(state);
+
+    yield* Console.log(`${id}'s light is ${state.on ? "on" : "off"}`);
+  }),
+).pipe(
+  Command.withDescription(
+    "Whether a camera's light is on; --on or --off to switch it, waiting for the camera to report it",
   ),
 );
 
@@ -1669,6 +1712,7 @@ const callable = Command.make("kestrel").pipe(
     details,
     sources,
     cameras,
+    light,
     recordings,
     download,
     days,
@@ -1725,6 +1769,7 @@ const cli = Command.make("kestrel").pipe(
     details,
     sources,
     cameras,
+    light,
     recordings,
     download,
     days,

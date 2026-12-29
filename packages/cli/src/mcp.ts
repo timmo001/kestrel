@@ -12,6 +12,7 @@ import {
   cameraParts,
   Details,
   EventKind,
+  LightState,
   LocalDate,
   LocalMonth,
   RecordedDay,
@@ -81,6 +82,20 @@ const Cameras = Tool.make("cameras", {
   description:
     "Every camera's id, name and what it can do, with its live stream names",
   success: Schema.Struct({ cameras: Schema.Array(Camera) }),
+  failure: ClientError,
+  failureMode: "return",
+}).annotate(Tool.Readonly, true);
+
+const Light = Tool.make("light", {
+  description:
+    "Whether a camera's light is on, for a camera whose controls have one",
+  parameters: Schema.Struct({
+    camera: Schema.String.annotate({
+      description:
+        "The camera's id, such as swann/3; while there's one source, its own id, such as 3",
+    }),
+  }),
+  success: LightState,
   failure: ClientError,
   failureMode: "return",
 }).annotate(Tool.Readonly, true);
@@ -198,6 +213,7 @@ const Tools = Toolkit.make(
   DetailsTool,
   Sources,
   Cameras,
+  Light,
   Recordings,
   Days,
   Events,
@@ -252,6 +268,15 @@ const handlers = Effect.gen(function* () {
       client
         .call((api) => api.cameras.list())
         .pipe(Effect.map((list) => ({ cameras: list }))),
+    light: Effect.fn("mcp.light")(function* ({ camera }) {
+      const id = yield* resolveCamera(camera).pipe(
+        Effect.provideService(ServerClient, client),
+      );
+
+      return yield* client.call((api) =>
+        api.cameras.light({ params: cameraParts(id) }),
+      );
+    }),
     recordings: Effect.fn("mcp.recordings")(function* ({ camera, date }) {
       const id = yield* resolveCamera(camera).pipe(
         Effect.provideService(ServerClient, client),

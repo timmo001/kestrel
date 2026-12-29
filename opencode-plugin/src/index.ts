@@ -120,7 +120,7 @@ export default Plugin.define({
         draft.namespace({
           name: namespace,
           description:
-            "Your cameras through the Kestrel server: what needs you, each source's connection and storage, cameras, recordings by day, motion and PIR events, saving footage as MP4, and what the server does by itself.",
+            "Your cameras through the Kestrel server: what needs you, each source's connection and storage, cameras and their lights, recordings by day, motion and PIR events, saving footage as MP4, and what the server does by itself.",
         });
 
         for (const tool of manifest.success.tools) {

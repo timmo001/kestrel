@@ -1,6 +1,6 @@
 ---
 name: kestrel
-description: Read your cameras' status, recordings and motion or PIR events through the Kestrel server, from recorders, Reolink cameras and hubs, stream cameras, Bambu Lab printers and live web pages, save recorded video as MP4, and see what the server is doing and how much of the machine it uses. Use when asked whether the recorder or a camera is working, what was recorded on a day, when motion or PIR was last seen, where to watch a camera live, to save footage from a time, or whether the server is copying recordings or using too much memory or CPU.
+description: Read your cameras' status, recordings and motion or PIR events through the Kestrel server, from recorders, Reolink cameras and hubs, stream cameras, Bambu Lab printers and live web pages, turn a camera's light on or off, save recorded video as MP4, and see what the server is doing and how much of the machine it uses. Use when asked whether the recorder or a camera is working, what was recorded on a day, when motion or PIR was last seen, where to watch a camera live, to check or switch a printer's or camera's light, to save footage from a time, or whether the server is copying recordings or using too much memory or CPU.
 ---
 
 # Kestrel
@@ -8,12 +8,13 @@ description: Read your cameras' status, recordings and motion or PIR events thro
 Prefer the `kestrel` Code Mode namespace, then the MCP server
 (`kestrel mcp`); fall back to the CLI with `--json`. They talk to the
 server at `KESTREL_SERVER`, else the one `kestrel pair` saved, else
-`http://127.0.0.1:7380`. Every operation only reads from the sources;
+`http://127.0.0.1:7380`. Every operation but `light_set`, which turns a
+camera's light on or off, only reads from the sources;
 `download` writes a file here, `pair` saves a token,
 `config copy` (`config_copy` in Code Mode) replaces another server's
 settings, and the `backup_` tools make, download, delete or restore
 backups, so they're the writes: Code Mode asks the person before each, and
-MCP leaves them out. Only run `config copy`, `backup_make`,
+MCP leaves them out. Only run `light_set`, `config copy`, `backup_make`,
 `backup_remove` or `backup_restore` when the person asks for it.
 
 A server only answers paired devices. When a call says this CLI needs
@@ -40,7 +41,11 @@ for the recorder's channel 3.
    `enabled` is `false` for a camera turned off in Settings, which has no
    live video or still but keeps its recordings.
    A camera with `still` has a picture at
-   `<server>/api/cameras/<source>/<camera>/still`. `sources` gives each
+   `<server>/api/cameras/<source>/<camera>/still`. One whose `controls` have
+   `light` as `true`, such as a printer's, has a light: `light` says whether
+   it's on, and `light_set` (`kestrel light -c <camera> --on` or `--off`)
+   switches it, failing with why when the camera doesn't report the change.
+   `sources` gives each
    source's kind and settings, whether it's on, the names given to cameras
    and the cameras turned off, as the
    Settings page shows them; secrets are left out, and `secrets` says which
