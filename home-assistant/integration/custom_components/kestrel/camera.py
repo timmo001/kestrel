@@ -309,7 +309,6 @@ class KestrelSmallCamera(KestrelCamera):
         self._removed = True
         async with self._keeping:
             await self._stop_stream()
-            self.stream = None
         await super().async_will_remove_from_hass()
 
     @callback
@@ -336,7 +335,6 @@ class KestrelSmallCamera(KestrelCamera):
             # The address has the server's port and the sign-in, which can change
             if self.stream is not None and self.stream.source != source:
                 await self._stop_stream()
-                self.stream = None
             try:
                 stream = await self.async_create_stream()
             except HomeAssistantError as error:
@@ -364,13 +362,17 @@ class KestrelSmallCamera(KestrelCamera):
             await self._stop_stream()
 
     async def _stop_stream(self) -> None:
-        """Stop the stream, whoever is watching."""
-        if self.stream is None:
+        """Stop the stream, whoever is watching.
+
+        It's taken off the camera first, so nobody asking meanwhile starts it again.
+        """
+        stream, self.stream = self.stream, None
+        if stream is None:
             return
-        self.stream.dynamic_stream_settings.preload_stream = False
-        for output in self.stream.outputs().values():
-            await self.stream.remove_provider(output)
-        await self.stream.stop()
+        stream.dynamic_stream_settings.preload_stream = False
+        for output in stream.outputs().values():
+            await stream.remove_provider(output)
+        await stream.stop()
 
     @override
     def _set_name(self, view: CameraView | None) -> None:

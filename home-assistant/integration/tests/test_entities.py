@@ -526,6 +526,29 @@ async def test_small_stream_kept_ready(
     assert workers() == 0
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "streams")
+async def test_small_stream_asked_for_while_it_stops(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    kestrel: MagicMock,
+) -> None:
+    """A display asking while the old address's stream stops gets the new one, not one nothing would stop."""
+    await keep_small(hass, config_entry, kestrel)
+    small = get_camera_from_entity_id(hass, "camera.front_small_stream")
+    stop = Stream.stop
+    asked = []
+
+    async def ask_then_stop(stream: Stream) -> None:
+        asked.append(await small.async_create_stream())
+        await stop(stream)
+
+    kestrel.rtsp_url.return_value = "rtsp://192.0.2.10:7999/hub_1_sub_small"
+    with patch.object(Stream, "stop", autospec=True, side_effect=ask_then_stop):
+        await refresh(hass, config_entry)
+    assert asked
+    assert all(stream is small.stream for stream in asked)
+
+
 async def test_ptz_move(
     hass: HomeAssistant, config_entry: MockConfigEntry, kestrel: MagicMock
 ) -> None:
