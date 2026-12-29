@@ -23,6 +23,7 @@ import {
   type Camera,
   type CameraEvent,
   type CameraId,
+  type CameraStatus,
   type Details,
   type LightState,
   type RecordedDay,
@@ -30,6 +31,7 @@ import {
   type Settings,
   type SourceId,
   type SourceInfo,
+  type StatusValue,
   version,
 } from "@timmo001/kestrel-core";
 import {
@@ -112,6 +114,7 @@ type Output =
   | Settings
   | { readonly cameras: ReadonlyArray<Camera> }
   | LightState
+  | CameraStatus
   | { readonly recordings: ReadonlyArray<Recording> }
   | { readonly days: ReadonlyArray<RecordedDay> }
   | { readonly events: ReadonlyArray<CameraEvent> }
@@ -339,6 +342,7 @@ const cameras = Command.make(
         each.recordings ? ["recordings"] : [],
         each.events ? ["events"] : [],
         each.controls.light ? ["light"] : [],
+        each.status ? ["status"] : [],
       ].flat();
 
       yield* Console.log(
@@ -389,6 +393,62 @@ const light = Command.make(
 ).pipe(
   Command.withDescription(
     "Whether a camera's light is on; --on or --off to switch it, waiting for the camera to report it",
+  ),
+);
+
+/** How long is left, such as `1 h 5 min`. */
+const durationText = (seconds: number) => {
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+
+  if (minutes === 0) return "under a minute";
+
+  return [
+    hours === 0 ? [] : [`${hours} h`],
+    minutes % 60 === 0 ? [] : [`${minutes % 60} min`],
+  ]
+    .flat()
+    .join(" ");
+};
+
+/** A camera's value for people, or nothing while it has none. */
+const statusText = (each: StatusValue) => {
+  if (each.value === null) return [];
+
+  switch (each.kind) {
+    case "percent":
+      return [`${each.name}  ${Math.round(each.value)}%`];
+    case "duration":
+      return [`${each.name}  ${durationText(each.value)}`];
+    case "state":
+    case "text":
+      return [`${each.name}  ${each.value}`];
+  }
+};
+
+const cameraStatus = Command.make(
+  "camera-status",
+  { json, camera },
+  Effect.fn("cameraStatus")(function* ({ json, camera }) {
+    const id = yield* resolveCamera(camera);
+
+    const found = yield* (yield* ServerClient).call((api) =>
+      api.cameras.status({ params: cameraParts(id) }),
+    );
+
+    if (json) return yield* printJson(found);
+
+    const lines = found.values.flatMap(statusText);
+
+    if (lines.length === 0) {
+      return yield* Console.log(`${id} hasn't said what it's doing yet`);
+    }
+
+    for (const line of lines) yield* Console.log(line);
+  }),
+).pipe(
+  Command.withDescription(
+    "What one camera is busy with, such as how far a printer's print is and how long is left; `kestrel status` is the server's own",
   ),
 );
 
@@ -1713,6 +1773,7 @@ const callable = Command.make("kestrel").pipe(
     sources,
     cameras,
     light,
+    cameraStatus,
     recordings,
     download,
     days,
@@ -1770,6 +1831,7 @@ const cli = Command.make("kestrel").pipe(
     sources,
     cameras,
     light,
+    cameraStatus,
     recordings,
     download,
     days,
