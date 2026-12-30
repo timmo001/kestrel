@@ -20,6 +20,7 @@ from homeassistant.components.camera import (
 )
 from homeassistant.components.camera.prefs import get_dynamic_camera_stream_settings
 from homeassistant.components.stream import Stream
+from homeassistant.components.stream.core import Part, Segment, StreamOutput
 from homeassistant.const import (
     STATE_OFF,
     STATE_ON,
@@ -625,28 +626,197 @@ async def test_prepare_stream_refused(
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_small_stream_segments(
-    hass: HomeAssistant, small: KestrelSmallCamera, caplog: pytest.LogCaptureFixture
+    hass: HomeAssistant, small: KestrelSmallCamera
 ) -> None:
-    """Segments are cut at each key frame, or stay as they are where they're shorter or have no such value."""
-    settings = hass.data["stream"]["settings"]
-    usual = settings.min_segment_duration
-    stream = await small.async_create_stream()
-    assert stream._stream_settings.min_segment_duration == SHORTEST_SEGMENT
+    """Segments are cut at each key frame in a stream started by preparing it, and only then."""
+    usual = hass.data["stream"]["settings"].min_segment_duration
+    assert usual > SHORTEST_SEGMENT
+
+    await async_request_stream(hass, SMALL, "hls")
+    assert segment_length(small) == usual
+    # Already running, so it stays as it is
+    await prepare(hass)
+    assert segment_length(small) == usual
+    await small.stream.stop()
+    await pass_time(hass, 61)
+    assert workers() == 0
+
+    # Prepared, then watched past its time until its player leaves
+    await prepare(hass)
+    assert segment_length(small) == SHORTEST_SEGMENT
+    await async_request_stream(hass, SMALL, "hls")
+    assert segment_length(small) == SHORTEST_SEGMENT
+    await pass_time(hass, 61)
+    assert workers() == 1
+    await pass_time(hass, 61)
+    assert workers() == 0
+
+    await async_request_stream(hass, SMALL, "hls")
+    assert segment_length(small) == usual
+    await small.stream.stop()
     assert hass.data["stream"]["settings"].min_segment_duration == usual
 
-    small.stream = None
-    hass.data["stream"]["settings"] = replace(settings, min_segment_duration=1.9)
-    stream = await small.async_create_stream()
-    assert stream._stream_settings.min_segment_duration == 1.9
 
-    small.stream = None
-    with patch(
-        "homeassistant.components.stream._convert_stream_options",
-        return_value=({}, object()),
-    ):
-        assert await small.async_create_stream() is small.stream is not None
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_small_stream_segments_already_shorter(
+    hass: HomeAssistant, small: KestrelSmallCamera
+) -> None:
+    """Preparing a stream never makes its segments longer."""
+    hass.data["stream"]["settings"] = replace(
+        hass.data["stream"]["settings"], min_segment_duration=1.9
+    )
+    await prepare(hass)
+    assert segment_length(small) == 1.9
+    await pass_time(hass, 61)
+
+
+def segment_length(small: KestrelSmallCamera) -> float:
+    """Get the segment length the running stream and its playlist both have."""
+    length = small.stream._stream_settings.min_segment_duration
+    assert small.stream.outputs()["hls"].target_duration == length
+    return length
+
+
+async def prepare_and_wait(hass: HomeAssistant, **data: float) -> asyncio.Task[None]:
+    """Prepare the small stream with the wait, as far as it gets by itself."""
+    call = asyncio.create_task(prepare(hass, wait=True, **data))
+    await turn()
+    return call
+
+
+async def turn() -> None:
+    """Let everything ready to run do so, without waiting for a call that waits."""
+    for _ in range(20):
+        await asyncio.sleep(0)
+
+
+async def read(stream: Stream, sequence: int, *, finished: bool = True) -> None:
+    """Read a segment and its first part, the only one if it's finished."""
+    segment = Segment(
+        sequence, b"", 0, dt_util.utcnow(), list(stream.outputs().values())
+    )
+    await turn()
+    segment.async_add_part(Part(1, True, b""), 3.8 if finished else 0)
+    await turn()
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+@pytest.mark.parametrize("running", [False, True])
+async def test_prepare_stream_wait(
+    hass: HomeAssistant, small: KestrelSmallCamera, *, running: bool
+) -> None:
+    """Every call gets its answer once the third segment has a part, even if another gives up, and later ones at once."""
+    if running:
+        await async_request_stream(hass, SMALL, "hls")
+    first, second, leaving = [await prepare_and_wait(hass) for _ in range(3)]
+    thread = small.stream._thread
+    leaving.cancel()
+    await read(small.stream, 0)
+    await read(small.stream, 1)
+    third = Segment(2, b"", 0, dt_util.utcnow(), list(small.stream.outputs().values()))
+    await turn()
+    assert not first.done()
+    assert not second.done()
+
+    third.async_add_part(Part(1, True, b""), 0)
+    async with asyncio.timeout(5):
+        await asyncio.gather(first, second)
+        await prepare(hass, wait=True)
+    assert small.stream._thread is thread
+    # The end of its time, then its player's
+    await pass_time(hass, 91)
+    await pass_time(hass, 61)
+    assert workers() == 0
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_prepare_stream_wait_limit(
+    hass: HomeAssistant, small: KestrelSmallCamera
+) -> None:
+    """A stream that's slow to start ends the wait without an error, and still has its time left."""
+    with patch("custom_components.kestrel.camera.LONGEST_WAIT", 0.05):
+        call = await prepare_and_wait(hass)
+        await read(small.stream, 0)
+        assert not call.done()
+        await call
+    await pass_time(hass, 59)
+    assert workers() == 1
+    await pass_time(hass, 61)
+    assert workers() == 0
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_prepare_stream_wait_outlasts_duration(
+    hass: HomeAssistant, small: KestrelSmallCamera
+) -> None:
+    """The stream isn't stopped while a call waits, and a cancelled call doesn't keep it for good."""
+    call = await prepare_and_wait(hass, duration=10)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=29))
+    await turn()
+    assert not call.done()
+    assert workers() == 1
+
+    call.cancel()
+    await pass_time(hass, 41)
+    assert workers() == 0
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+@pytest.mark.parametrize("gone", ["reload", "off", "server"])
+async def test_prepare_stream_wait_ends(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    kestrel: MagicMock,
+    small: KestrelSmallCamera,
+    gone: str,
+) -> None:
+    """The wait fails once the camera or its server goes, and leaves nothing running."""
+    call = await prepare_and_wait(hass)
+    if gone == "reload":
+        await hass.config_entries.async_reload(config_entry.entry_id)
+    else:
+        if gone == "server":
+            kestrel.server.side_effect = KestrelConnectionError("gone")
+        else:
+            kestrel.cameras.return_value = [replace(SMALL_CAMERA, enabled=False), MOVER]
+        await config_entry.runtime_data.coordinator.async_refresh()
+    async with asyncio.timeout(5):
+        with pytest.raises(HomeAssistantError) as error:
+            await call
+    assert error.value.translation_key == "stream_ended"
+    await settle(hass)
+    assert workers() == 0
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+@pytest.mark.parametrize("missing", ["get_segments", "settings"])
+async def test_prepare_stream_without_private_parts(
+    hass: HomeAssistant,
+    small: KestrelSmallCamera,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    missing: str,
+) -> None:
+    """A Home Assistant that has changed gets one warning, no wait and its own segments."""
+    usual = hass.data["stream"]["settings"].min_segment_duration
+    if missing == "settings":
         await small.async_create_stream()
-    assert caplog.text.count("Can't shorten the segments") == 1
+        # Still there for Home Assistant itself, but not to be changed
+        monkeypatch.setattr(
+            Stream,
+            "_stream_settings",
+            property(lambda _: hass.data["stream"]["settings"]),
+            raising=False,
+        )
+    else:
+        monkeypatch.delattr(StreamOutput, missing)
+    async with asyncio.timeout(5):
+        await prepare(hass, wait=True)
+        await prepare(hass, wait=True)
+    assert workers() == 1
+    assert segment_length(small) == usual
+    assert caplog.text.count("Can't tell when") == 1
+    await pass_time(hass, 61)
 
 
 async def test_ptz_move(

@@ -10,7 +10,7 @@ it on, for smart displays that can't decode the main one.
 import asyncio
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Any, override
+from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.camera import (
     Camera as CameraEntity,
@@ -40,15 +40,24 @@ from .const import DOMAIN, LOGGER
 from .coordinator import KestrelCoordinator
 from .entity import KestrelCameraEntity, add_per_camera
 
+if TYPE_CHECKING:
+    from homeassistant.components.stream import StreamSettings
+    from homeassistant.components.stream.core import StreamOutput
+
 PARALLEL_UPDATES = 0
 
 MOVE_EVERY = 0.5
 """How often a move is sent again while it lasts: the camera stops a second after the last."""
 
 SHORTEST_SEGMENT = 3.4
-"""The least a segment of a small stream lasts, in seconds, so each key frame starts one.
+"""The least a segment of a prepared small stream lasts, in seconds, so each key frame starts one.
 
-A Cast display starts three segments behind, however long they are."""
+A Cast display starts three segments behind, however long they are. With ones
+this short it stutters on a stream that's only just starting, so any other
+start keeps Home Assistant's own length."""
+
+LONGEST_WAIT = 30
+"""The most preparing a stream waits until it plays steadily, in seconds."""
 
 VIEW_NAMES = {"Main": "main", "Telephoto": "telephoto", "Wide": "wide"}
 """The translation keys of the view names the server gives; any other keeps the server's name."""
@@ -276,7 +285,7 @@ class KestrelCamera(KestrelCameraEntity[KestrelCoordinator], CameraEntity):
             except KestrelError as error:
                 LOGGER.warning("Couldn't stop %s moving: %s", camera.id, error)
 
-    async def async_prepare_stream(self, duration: float) -> None:
+    async def async_prepare_stream(self, duration: float, *, wait: bool) -> None:
         """Refuse: only a small stream is made ready."""
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="no_small_stream"
@@ -295,6 +304,20 @@ class ReadyStream:
     cancel_end: CALLBACK_TYPE
 
 
+def _plays_steadily(output: StreamOutput) -> bool:
+    """Whether two segments are finished and the third has its first part.
+
+    A Cast display decides how far behind to play from the first list it reads,
+    and with less in it keeps stopping to wait for more.
+    """
+    finished = sum(segment.complete for segment in output.get_segments())
+    last = output.last_segment
+    # Until the third has a part it isn't in the list
+    return finished > 2 or (
+        finished == 2 and last is not None and not last.complete and bool(last.parts)
+    )
+
+
 class KestrelSmallCamera(KestrelCamera):
     """A picture's small stream, for a player that can't decode the main one."""
 
@@ -307,42 +330,77 @@ class KestrelSmallCamera(KestrelCamera):
         super().__init__(coordinator, camera, view)
         self._attr_unique_id = f"{self._attr_unique_id}_small_stream"
         self._ready: ReadyStream | None = None
+        self._usual_settings: StreamSettings | None = None
+        """Home Assistant's own segment settings, while the stream has shorter ones."""
+        self._can_wait = True
 
     @override
     async def async_create_stream(self) -> Stream | None:
-        """Cut the stream at every key frame, and give a display time to fetch one kept ready."""
-        new = self.stream is None
+        """Start with Home Assistant's own segments, and give a display time to fetch one kept ready."""
         stream = await super().async_create_stream()
         if stream is None:
             return None
-        if new:
-            # Home Assistant's segment length is for every camera, with no setting for one
-            try:
-                settings = stream._stream_settings  # noqa: SLF001
-                # It's already shorter with low latency streaming turned off
-                if settings.min_segment_duration > SHORTEST_SEGMENT:
-                    stream._stream_settings = replace(  # noqa: SLF001
-                        settings, min_segment_duration=SHORTEST_SEGMENT
-                    )
-            except (AttributeError, TypeError) as error:
-                LOGGER.warning(
-                    "Can't shorten the segments of %s, so displays are further behind: %s",
-                    self.entity_id,
-                    error,
-                )
+        if self._ready is None:
+            # A stream has outputs from just before it starts until it stops
+            if self._usual_settings is not None and not stream.outputs():
+                stream._stream_settings = self._usual_settings  # noqa: SLF001
+                self._usual_settings = None
         # Unwatched, the idle timer still runs out every minute and takes back any
         # address given out, even one a display is just about to open
         elif (
-            self._ready is not None
-            and (output := stream.outputs().get(HLS_PROVIDER)) is not None
-            and output.last_segment is not None
-        ):
+            output := stream.outputs().get(HLS_PROVIDER)
+        ) is not None and output.last_segment is not None:
             output.idle_timer.awake()
         return stream
 
+    def _shorten_segments(self, stream: Stream) -> None:
+        """Cut a stream that's about to start at every key frame, if its start can be waited for."""
+        if not self._can_wait:
+            return
+        # Home Assistant's segment length is for every camera, with no setting for one
+        try:
+            from homeassistant.components.stream.core import (  # noqa: PLC0415
+                StreamOutput,
+            )
+
+            for needed in ("get_segments", "last_segment", "part_recv"):
+                getattr(StreamOutput, needed)
+            settings = stream._stream_settings  # noqa: SLF001
+            # It's already shorter with low latency streaming turned off
+            if settings.min_segment_duration > SHORTEST_SEGMENT:
+                stream._stream_settings = replace(  # noqa: SLF001
+                    settings, min_segment_duration=SHORTEST_SEGMENT
+                )
+                self._usual_settings = settings
+        except (AttributeError, ImportError, TypeError) as error:
+            self._cannot_wait(error)
+
+    def _cannot_wait(self, error: Exception) -> None:
+        """Say once that Home Assistant has changed, and prepare streams its usual way from now on."""
+        self._can_wait = False
+        LOGGER.warning(
+            "Can't tell when %s is ready to play, so displays may be further behind or stutter at first: %s",
+            self.entity_id,
+            error,
+        )
+
+    async def _wait_until_steady(
+        self, ready: ReadyStream, output: StreamOutput
+    ) -> None:
+        """Wait until the stream plays steadily or has ended, or `LONGEST_WAIT` at most."""
+        try:
+            async with asyncio.timeout(LONGEST_WAIT):
+                while self._ready is ready and not _plays_steadily(output):
+                    # Nothing arrives from a stream that has ended, so look now and then
+                    await output.part_recv(timeout=1)
+        except TimeoutError:
+            LOGGER.debug("%s is slow to start", self.entity_id)
+        except (AttributeError, TypeError) as error:
+            self._cannot_wait(error)
+
     @override
-    async def async_prepare_stream(self, duration: float) -> None:
-        """Run the stream until `duration` seconds after the latest call, without waiting for it."""
+    async def async_prepare_stream(self, duration: float, *, wait: bool) -> None:
+        """Run the stream until `duration` seconds after the latest call, and `wait` until it plays steadily."""
         if not self.is_on:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="camera_off"
@@ -361,6 +419,11 @@ class KestrelSmallCamera(KestrelCamera):
 
         # Nothing below waits until the end is timed, so no other call or removal
         # comes between, and whatever happens after that, it ends
+        if self._ready is None and not stream.outputs():
+            self._shorten_segments(stream)
+        if wait and self._can_wait:
+            # However long the wait, `duration` is still left after it
+            duration += LONGEST_WAIT
         until = self.hass.loop.time() + duration
         if self._ready is None:
             stream.add_provider(HLS_PROVIDER)
@@ -383,7 +446,13 @@ class KestrelSmallCamera(KestrelCamera):
         await stream.start()
         # A stream that was just stopping takes its outputs with it, this one's too
         if self._ready is ready:
-            stream.add_provider(HLS_PROVIDER)
+            output = stream.add_provider(HLS_PROVIDER)
+            if wait and self._can_wait:
+                await self._wait_until_steady(ready, output)
+        if wait and self._ready is not ready:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="stream_ended"
+            )
 
     async def _time_up(self, _now: datetime) -> None:
         """Stop the stream at the end of its time."""

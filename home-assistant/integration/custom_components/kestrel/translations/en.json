@@ -321,6 +321,9 @@
     "server_too_old": {
       "message": "{name} runs Kestrel {version}, and the integration needs {needed} or later."
     },
+    "stream_ended": {
+      "message": "The small stream stopped before it was ready: the camera was turned off, Kestrel can't be reached or the integration reloaded."
+    },
     "unknown_media": {
       "message": "Unknown recording: {identifier}"
     }
@@ -357,6 +360,10 @@
         "duration": {
           "name": "Duration",
           "description": "How long to keep it ready after the latest call."
+        },
+        "wait": {
+          "name": "Wait until ready",
+          "description": "Finish once the stream can play without stopping, or after 30 seconds at most. Use it right before playing the stream."
         }
       }
     }

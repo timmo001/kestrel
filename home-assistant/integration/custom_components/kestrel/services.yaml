@@ -44,3 +44,7 @@ prepare_stream:
           max: 300
           unit_of_measurement: s
           mode: box
+    wait:
+      default: false
+      selector:
+        boolean:

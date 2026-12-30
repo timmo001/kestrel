@@ -2,7 +2,7 @@
 
 from homeassistant.components.camera import DOMAIN as CAMERA_DOMAIN
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import service
+from homeassistant.helpers import config_validation as cv, service
 import probatio
 
 from .const import DOMAIN
@@ -11,6 +11,7 @@ ATTR_PAN = "pan"
 ATTR_TILT = "tilt"
 ATTR_SECONDS = "seconds"
 ATTR_DURATION = "duration"
+ATTR_WAIT = "wait"
 
 DIRECTION = probatio.All(probatio.Coerce(float), probatio.Range(min=-1, max=1))
 
@@ -41,6 +42,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             probatio.Optional(ATTR_DURATION, default=60): probatio.All(
                 probatio.Coerce(float), probatio.Range(min=10, max=300)
             ),
+            probatio.Optional(ATTR_WAIT, default=False): cv.boolean,
         },
         func="async_prepare_stream",
     )
