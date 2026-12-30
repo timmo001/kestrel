@@ -146,6 +146,8 @@ export interface Player {
 }
 
 export interface PlayerEvents {
+  /** It was given a clip, whose video is still to come. */
+  readonly onStart: () => void;
   /** Why video stopped coming, such as the recorder dropping the download. */
   readonly onProblem: (message: string) => void;
   /** The server answered a load with video, so any earlier problem is past. */
@@ -524,6 +526,7 @@ export const playerFor = (
 
     current = clip;
     startedFrom = start;
+    events.onStart();
 
     // Without Media Source Extensions, such as on an iPhone, the browser
     // plays the MP4 as it arrives, seeking only within what has loaded. The

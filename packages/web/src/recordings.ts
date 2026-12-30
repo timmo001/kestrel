@@ -388,6 +388,12 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
   /** Whether the kept position has been offered, which is once. */
   let resumed = false;
 
+  /**
+   * Whether the page is opening on a clip, whose tiles shimmer from the start
+   * rather than show black until it loads.
+   */
+  let opening = false;
+
   /** Each playing camera's recordings on the picked day, earliest first. */
   let tracks: ReadonlyArray<Track> = [];
 
@@ -1595,7 +1601,7 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
       );
     }
 
-    player?.setCameras(tracks, camera);
+    player?.setCameras(tracks, camera, opening ? ticked : []);
 
     // The clock carries on into another day where that has recordings after
     // it. Where it hasn't, the day left would stay on the picture
@@ -1772,6 +1778,12 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
       showView();
       zoom.show();
       showState();
+    } else if (opening) {
+      player?.setCameras(
+        ticked.map((id) => ({ camera: id, recordings: [] })),
+        camera,
+        ticked,
+      );
     }
 
     if (cameraSelect !== null) cameraSelect.values = [...ticked];
@@ -1918,6 +1930,11 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     };
 
     if (wanted.date !== day || !sameCameras(wanted.cameras, ticked)) {
+      opening =
+        player?.clip() === undefined &&
+        (search.at === undefined
+          ? !resumed && saved.position !== undefined
+          : search.at !== playedAt);
       await show(wanted);
     } else if (wanted.camera !== camera) {
       // Another of the same cameras picked: it moves first, with no reload
@@ -1958,6 +1975,12 @@ export const recordingsPage = (options: RecordingsOptions): RecordingsPage => {
     }
 
     resumed = true;
+
+    // Its clip shimmers by itself now, or there was none to play
+    if (opening) {
+      opening = false;
+      player?.settle();
+    }
   };
 
   /**

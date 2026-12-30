@@ -68,6 +68,8 @@ export interface Group extends Omit<Player, "view"> {
     picked: CameraId,
     pending?: ReadonlyArray<CameraId>,
   ) => void;
+  /** Stops the `pending` ones shimmering, as no more is coming for them. */
+  readonly settle: () => void;
   /** Shows the picked camera alone, or every camera again, on the same clock. */
   readonly solo: (on: boolean) => void;
   /**
@@ -584,14 +586,11 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
 
     figure.className = "player-tile";
     figure.dataset.camera = camera;
-    // A shimmer from when a clip starts loading until its first frame, so
-    // the picture fades in rather than popping in
     // Where the clip first played from, to tell running out partway through
     // it from a slow start
     let playedFrom: number | undefined;
 
     video.addEventListener("loadstart", () => {
-      figure.dataset.loading = "";
       running.delete(tile);
       playedFrom = undefined;
     });
@@ -610,11 +609,16 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
       }
     });
 
-    for (const type of ["loadeddata", "emptied"]) {
-      video.addEventListener(type, () => {
-        delete figure.dataset.loading;
-      });
-    }
+    // A shimmer from when the tile's given a clip until its first frame, so
+    // the picture fades in rather than popping in. The last clip can empty
+    // out after that, which leaves the next one's shimmer be
+    video.addEventListener("loadeddata", () => {
+      delete figure.dataset.loading;
+    });
+
+    video.addEventListener("emptied", () => {
+      if (player.clip() === undefined) delete figure.dataset.loading;
+    });
 
     video.className = "player-video";
     video.muted = true;
@@ -666,6 +670,9 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
     );
 
     const player = playerFor(video, {
+      onStart: () => {
+        figure.dataset.loading = "";
+      },
       onProblem: showProblem,
       onLoad: () => showProblem(undefined),
       // The clock runs on from the end of the recording keeping it; a
@@ -844,6 +851,9 @@ export const playerGroup = (grid: HTMLElement, events: GroupEvents): Group => {
 
       // Cameras joining part way through come in at the clock's time
       if (at !== undefined) void Promise.all(align(at, false));
+    },
+    settle: () => {
+      for (const tile of tiles.values()) delete tile.figure.dataset.pending;
     },
     solo: (on) => {
       if (on === alone) return;

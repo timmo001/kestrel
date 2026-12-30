@@ -1616,7 +1616,8 @@ gw-setting-row:has(> .whats-new-dot)::part(control) {
   text-align: center;
 }
 
-.player-stage:not([data-idle]) .player-idle {
+.player-stage:not([data-idle]) .player-idle,
+.player-stage:has(.player-tile[data-pending]) .player-idle {
   display: none;
 }
 
