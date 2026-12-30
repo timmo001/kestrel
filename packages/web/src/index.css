@@ -648,6 +648,13 @@ gw-setting-row:has(> .whats-new-dot)::part(control) {
   opacity: 0;
 }
 
+/* The grey goes out under the video as that fades in, or the tile would show
+   black first. Loading again, it's grey at once */
+.live-tile:not([data-loading]),
+.player-tile:not([data-loading], [data-pending]) {
+  transition: background-color 200ms ease-out;
+}
+
 .player-tile > video {
   transition: opacity 200ms ease-out;
 }
