@@ -271,7 +271,7 @@ const slowStartWait = 30_000;
 const stalledAfter = 10_000;
 const longestStall = 60_000;
 
-/** The longest a held frame stays over a video that plays but draws nothing. */
+/** The longest a held frame or the shimmer waits on a video that plays but draws nothing. */
 const drawnWait = 2000;
 
 /** The longest break between frames that still counts as them flowing. */
@@ -1304,19 +1304,27 @@ export const livePage = (): LivePage => {
 
     if (live === null) return;
 
+    const load = {};
+
+    loads.set(player, load);
     player.toggleAttribute("data-loading", true);
 
-    // Playing ends its shimmer, and the tile's while it's the one shown, and
-    // its held frame once it's drawn. Media events don't bubble, so the player
-    // listens as they pass down
+    // Once it plays and is drawn, its shimmer and its held frame go. Media
+    // events don't bubble, so the player listens as they pass down
     player.addEventListener(
       "playing",
       () => {
         const frame = held.get(player);
 
-        player.removeAttribute("data-loading");
+        // Started again since, only the new start ends its shimmer
+        const loaded = () => {
+          if (loads.get(player) === load) endLoading(tile, player);
+        };
 
-        if (player === tile.player) delete tile.figure.dataset.loading;
+        // A held frame covers the big one until it's drawn, so its video fades
+        // in under that
+        if (frame !== undefined && player === tile.player) loaded();
+        else whenDrawn(player, loaded);
 
         if (frame !== undefined) dropHeldOnceDrawn(tile, player, frame);
         else if (player === tile.player) {
@@ -1340,6 +1348,17 @@ export const livePage = (): LivePage => {
 
     player.dataset["stream"] = name;
     player.src = streamAddress(name);
+  };
+
+  /** Each player still loading, with the start it's loading from. */
+  const loads = new WeakMap<LivePlayer, object>();
+
+  /** Ends a player's shimmer, and the tile's while it's the one shown. */
+  const endLoading = (tile: Tile, player: LivePlayer) => {
+    loads.delete(player);
+    player.removeAttribute("data-loading");
+
+    if (player === tile.player) delete tile.figure.dataset.loading;
   };
 
   /** Each player's last frame from before a pause, by player. */
@@ -1387,29 +1406,17 @@ export const livePage = (): LivePage => {
   };
 
   /**
-   * Takes a playing player's held frame away once its video is on the screen,
-   * or after `drawnWait` where it never draws. A video plays before it draws,
-   * and Android shows it black until then.
+   * Calls `then` once a playing player's video is on the screen, or after
+   * `drawnWait` where it never draws. A video plays before it draws, and
+   * Android shows it black until then. `then` can be called twice, and after
+   * a pause, so it checks it's still wanted.
    */
-  const dropHeldOnceDrawn = (
-    tile: Tile,
-    player: LivePlayer,
-    frame: HTMLCanvasElement,
-  ) => {
+  const whenDrawn = (player: LivePlayer, then: () => void) => {
     const video = player.querySelector("video");
-
-    const drop = () => {
-      // Paused again, or held anew, its frame is still wanted
-      if (paused || held.get(player) !== frame) return;
-
-      held.delete(player);
-      // The view shown may be another by now, with a frame of its own held
-      showHeld(tile);
-    };
 
     // Only its sound plays, so there's no picture to wait for
     if (video === null || video.videoWidth === 0) {
-      drop();
+      then();
 
       return;
     }
@@ -1417,9 +1424,25 @@ export const livePage = (): LivePage => {
     // The browser calls as it picks a frame, before that's on the screen. By
     // the next one, the first has had a camera frame's time to get there
     video.requestVideoFrameCallback(() => {
-      video.requestVideoFrameCallback(drop);
+      video.requestVideoFrameCallback(then);
     });
-    setTimeout(drop, drawnWait);
+    setTimeout(then, drawnWait);
+  };
+
+  /** Takes a playing player's held frame away once its video is drawn. */
+  const dropHeldOnceDrawn = (
+    tile: Tile,
+    player: LivePlayer,
+    frame: HTMLCanvasElement,
+  ) => {
+    whenDrawn(player, () => {
+      // Paused again, or held anew, its frame is still wanted
+      if (paused || held.get(player) !== frame) return;
+
+      held.delete(player);
+      // The view shown may be another by now, with a frame of its own held
+      showHeld(tile);
+    });
   };
 
   /**
@@ -1921,7 +1944,11 @@ export const livePage = (): LivePage => {
         for (const player of [tile.player, tile.inset]) {
           const frame = player === null ? undefined : frameOf(tile, player);
 
-          if (player !== null && frame !== undefined) held.set(player, frame);
+          if (player !== null && frame !== undefined) {
+            held.set(player, frame);
+            // Paused before its video was drawn, its frame shows instead
+            endLoading(tile, player);
+          }
 
           player?.ondisconnect();
         }
