@@ -21,7 +21,7 @@
     "@timmo001/groundwork-mobile": "0.118.0",
     "@timmo001/groundwork-pwa": "0.118.0",
     "@timmo001/groundwork-tokens": "0.118.0",
-    "@timmo001/groundwork-ui": "0.116.0",
+    "@timmo001/groundwork-ui": "0.118.0",
     "@timmo001/kestrel-core": "workspace:*",
     "@timmo001/kestrel-server": "workspace:*",
     "effect": "4.2.3"
