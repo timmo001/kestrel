@@ -160,22 +160,30 @@ data:
   format: hls
 ```
 
-It plays without sound, 12 to 16 seconds behind on a Google Cast display. The
-other camera entities stay as they are, so recording still uses the main
-stream. There's no such entity for a camera whose small stream isn't H.264, or
+It plays without sound, 17 to 20 seconds behind on a Google Cast display, or 12
+to 16 when it's [prepared](#open-it-faster). The other camera entities stay as
+they are, so recording still uses the main stream. There's no such entity for a camera whose small stream isn't H.264, or
 with a server too old to offer one.
 
 #### Open it faster
 
 Nothing reads the small stream until a display asks for it, so the display
-waits while it starts. The **Prepare small stream** action,
-`kestrel.prepare_stream`, starts it early, such as when a sensor sees someone
-walk up to the door. Call it about 20 seconds or more before the display asks,
-and the video is there to open at once.
+waits while it starts, about 18 to 25 seconds, then plays without stopping. The
+**Prepare small stream** action, `kestrel.prepare_stream`, starts it early, such as when a sensor sees someone walk up to the door. Call
+it about 20 seconds or more before the display asks, and the video is there to
+open at once, and less far behind.
 
-| Field    | What it is                                                              | Default |
-| -------- | ----------------------------------------------------------------------- | ------- |
-| Duration | How many seconds to keep it ready after the latest call, from 10 to 300 | 60      |
+| Field                     | What it is                                                              | Default |
+| ------------------------- | ----------------------------------------------------------------------- | ------- |
+| Duration (`duration`)     | How many seconds to keep it ready after the latest call, from 10 to 300 | 60      |
+| Wait until ready (`wait`) | Finish only once the stream can play without stopping                   | Off     |
+
+A display that opens a prepared stream too soon keeps stopping to wait for
+more, so call the action again with `wait` on right before
+`camera.play_stream`. It finishes at once if the stream is ready, and after 30
+seconds at most, so the display still gets a stream that's slow to start. The
+stream then stays ready for the duration after the wait, and up to 30 seconds
+longer.
 
 ```yaml
 triggers:
@@ -202,6 +210,11 @@ actions:
         entity_id: event.front_door_detection
         attribute: event_type
         state: doorbell
+      - action: kestrel.prepare_stream
+        target:
+          entity_id: camera.front_door_small_stream
+        data:
+          wait: true
       - action: camera.play_stream
         target:
           entity_id: camera.front_door_small_stream
@@ -215,8 +228,13 @@ visitor who may wait before ringing. Calling it again while it runs is
 harmless: it doesn't interrupt a display, and only moves the end later. When the time is up the stream stops, or if
 something is playing it, once that stops. It also stops when the camera is
 turned off in Kestrel, when Kestrel can't be reached, and when the integration
-reloads, and only another call starts it again. The action fails on a camera
-that's turned off, and on any entity but a small stream.
+reloads, and only another call starts it again. The integration checks on
+Kestrel every 30 seconds, so it can take that long to notice Kestrel is away.
+
+The action fails on a camera that's turned off, and on any entity but a small
+stream. With `wait` on it also fails if the stream ends before it's ready, for
+any of those reasons. Once a camera shows as unavailable, Home Assistant skips
+the action for it without an error.
 
 While it runs, Home Assistant reads the camera all the time, so use a sensor
 that's on for minutes a day rather than hours, and leave it out for a camera
