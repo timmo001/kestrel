@@ -1,16 +1,20 @@
-On Android, moving a camera, unpausing Live and changing quality no longer make the cameras flash black.
+Small streams no longer stutter when a Google Cast display opens them cold, and opening a page on Android no longer flashes the old one back.
 
 ### Highlights
 
-- **Fixed:** Cameras no longer flash black when pressing Move or Done
-- **Fixed:** Cameras keep their picture when unpausing or changing quality
+- **New:** Prepare small stream can wait until the stream is ready
+- **Fixed:** Small streams no longer stutter on a cold start
+- **Fixed:** Opening a page on Android no longer flashes the old page
 
-### Move without the flash
+### Small streams start without stuttering
 
-On Android, pressing **Move** or **Done** could show the cameras black for a moment as they changed places. They now glide to their new places instead.
+0.7.79 cut small streams into shorter pieces so displays would be less far behind. It also brought a stutter: a display that opened a stream that was only just starting kept stopping to wait for more.
 
-### The last picture stays until the new one is ready
+- **Prepare small stream** (`kestrel.prepare_stream`) has a new option, **Wait until ready** (`wait`). The action then finishes once a display can play the stream without stopping, or after 30 seconds at most. Use it right before `camera.play_stream`, and a cold start no longer stutters.
+- A small stream that wasn't prepared goes back to longer pieces, which fixes the stutter. It plays 17 to 20 seconds behind on a Google Cast display, or 12 to 16 when it's prepared.
 
-A camera now keeps its last picture until its new video is really showing. Before, the picture went as soon as the video started to play, which on Android is a moment before there's anything to see, so unpausing and changing quality flashed black too.
+Both need the Home Assistant integration's update, which takes effect once Home Assistant restarts. [Open it faster](https://kestrel.timmo.dev/home-assistant#open-it-faster) has an example automation.
 
-Live can still flash black on Android when you open a page or change its layout in other ways. That's being worked on in timmo001/kestrel#33.
+### Pages open without the flash on Android
+
+Opening a page in the Android app could show the page you came from again for a moment. It no longer does. Live can still flash in other cases, which is being worked on in timmo001/kestrel#33.
