@@ -13,8 +13,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@effect/platform-node-shared": "4.2.2",
-    "effect": "4.2.2"
+    "@effect/platform-node-shared": "4.2.3",
+    "effect": "4.2.3"
   },
   "devDependencies": {
     "@effect/tsgo": "0.81.1",

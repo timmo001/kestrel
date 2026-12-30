@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@timmo001/kestrel-core": "workspace:*",
-    "effect": "4.2.2"
+    "effect": "4.2.3"
   },
   "devDependencies": {
     "@effect/tsgo": "0.81.1",
