@@ -396,6 +396,17 @@ export const steering = (options: SteeringOptions): Steering => {
 
   // Over the camera being set up, which shows through
   panel.live = true;
+  panel.askBeforeClose = true;
+  panel.discardQuestion = "Discard the new preset's name?";
+
+  /** The new preset's name typed so far, which filling the panel again keeps. */
+  let draft = "";
+
+  // The rest saves as it's changed, so `live` leaves asking to this
+  const keepDraft = (typed: string) => {
+    draft = typed;
+    panel.dirty = typed.trim() !== "";
+  };
 
   function note(text: string) {
     message.textContent = text;
@@ -598,6 +609,8 @@ export const steering = (options: SteeringOptions): Steering => {
       saveRow.setAttribute("align", "end");
       newName.label = "Save where it points now";
       newName.placeholder = "Name";
+      newName.value = draft;
+      newName.addEventListener("input", () => keepDraft(newName.value));
       newName.setAttribute("maxlength", "32");
       newName.setAttribute("size", "small");
       save.setAttribute("icon", phPlus);
@@ -607,8 +620,14 @@ export const steering = (options: SteeringOptions): Steering => {
 
         if (typed === "") return;
 
+        keepDraft("");
         void change(PtzCommand.cases.SavePreset.make({ name: typed })).then(
-          fillPanel,
+          (taken) => {
+            // Still there to try again, unless another's been typed since
+            if (!taken && draft === "") keepDraft(typed);
+
+            fillPanel();
+          },
         );
       };
 
@@ -762,9 +781,16 @@ export const steering = (options: SteeringOptions): Steering => {
   }
 
   setupButton.addEventListener("click", () => {
+    keepDraft("");
     fillPanel();
     panel.show();
-    void refresh().then(fillPanel);
+
+    const before = current?.state;
+
+    // Filled again only with something new, as that drops what's being typed
+    void refresh().then(() => {
+      if (current?.state !== before) fillPanel();
+    });
   });
 
   const zoomTo = (level: number) => {
