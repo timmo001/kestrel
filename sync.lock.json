@@ -2,8 +2,8 @@
   "copies": {
     "packages/android/android/shell/build.gradle.kts": {
       "item": "android-shell",
-      "sha": "d1c701d3394fc7311899cf0a9a0e92e38f9eb0ff",
-      "hash": "d2756d34efb60b6b3afd89368dcb76cc86920726c7fe20e0929bb7cb617ed4fe"
+      "sha": "574cb00cd7f28a55440513977178dcdd4a52b202",
+      "hash": "57b72fb53e83d15f5a3c81e6dbbf21df7bcba25d873b3e11287e816617f5577d"
     },
     "packages/android/android/shell/consumer-rules.pro": {
       "item": "android-shell",
