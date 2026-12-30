@@ -1,20 +1,30 @@
-Small streams no longer stutter when a Google Cast display opens them cold, and opening a page on Android no longer flashes the old one back.
+Cameras no longer blink black as Live opens on Android, and bottom sheets can be swiped closed and resized.
 
 ### Highlights
 
-- **New:** Prepare small stream can wait until the stream is ready
-- **Fixed:** Small streams no longer stutter on a cold start
-- **Fixed:** Opening a page on Android no longer flashes the old page
+- **New:** Bottom sheets resize and close with a swipe
+- **Fixed:** Cameras no longer blink black as Live opens on Android
+- **Fixed:** Cameras in Recordings stay grey while they load
+- **Fixed:** Camera setup asks before discarding an unsaved preset name
 
-### Small streams start without stuttering
+### Cameras load without the black blink
 
-0.7.79 cut small streams into shorter pieces so displays would be less far behind. It also brought a stutter: a display that opened a stream that was only just starting kept stopping to wait for more.
+On Android, each camera could turn black for a moment as Live opened, between its loading grey and its picture. The grey now stays until the picture is there.
 
-- **Prepare small stream** (`kestrel.prepare_stream`) has a new option, **Wait until ready** (`wait`). The action then finishes once a display can play the stream without stopping, or after 30 seconds at most. Use it right before `camera.play_stream`, and a cold start no longer stutters.
-- A small stream that wasn't prepared goes back to longer pieces, which fixes the stutter. It plays 17 to 20 seconds behind on a Google Cast display, or 12 to 16 when it's prepared.
+In Recordings, cameras now stay grey while they load instead of turning black first. A short moment of black is left as the page opens.
 
-Both need the Home Assistant integration's update, which takes effect once Home Assistant restarts. [Open it faster](https://kestrel.timmo.dev/home-assistant#open-it-faster) has an example automation.
+Part of the work in timmo001/kestrel#33.
 
-### Pages open without the flash on Android
+### Bottom sheets swipe and resize
 
-Opening a page in the Android app could show the page you came from again for a moment. It no longer does. Live can still flash in other cases, which is being worked on in timmo001/kestrel#33.
+On a phone, bottom sheets open at their content's height, or at half the screen when it's longer. Drag one to make it bigger or smaller, or swipe it down to close it. The bar at the top works with a mouse and the keyboard too.
+
+This comes with [Groundwork 0.116.0](https://github.com/timmo001/groundwork/releases/tag/0.116.0).
+
+### Unsaved preset names are kept
+
+The camera setup sheet now asks before it discards a new preset's name you haven't saved. If saving the preset fails, the name stays so you can try again.
+
+### Other changes
+
+- **Home Assistant**: the integration hasn't changed since 0.7.81, so this release needs no Home Assistant update.
