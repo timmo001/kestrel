@@ -20,14 +20,17 @@ from homeassistant.components.camera import (
 )
 from homeassistant.components.camera.prefs import get_dynamic_camera_stream_settings
 from homeassistant.components.stream import Stream
+from homeassistant.components.stream.core import Part, Segment
 from homeassistant.const import (
+    EVENT_HOMEASSISTANT_STARTED,
     STATE_OFF,
     STATE_ON,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
     Platform,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core_config import async_process_ha_core_config
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -43,6 +46,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
+    async_mock_service,
     snapshot_platform,
 )
 from syrupy.assertion import SnapshotAssertion
@@ -647,6 +651,197 @@ async def test_small_stream_segments(
         assert await small.async_create_stream() is small.stream is not None
         await small.async_create_stream()
     assert caplog.text.count("Can't shorten the segments") == 1
+
+
+@pytest.fixture
+async def played(
+    hass: HomeAssistant, small: KestrelSmallCamera
+) -> AsyncGenerator[list[ServiceCall]]:
+    """Collect what a display is given to play, and stop what's still playing at the end."""
+    await async_process_ha_core_config(hass, {"internal_url": "http://ha.test:8123"})
+    yield async_mock_service(hass, "media_player", "play_media")
+    if small.stream is not None:
+        await small._stop_stream(small.stream)
+
+
+async def play(hass: HomeAssistant) -> asyncio.Task[None]:
+    """Play the small stream on a display, as far as it gets by itself."""
+    playing = asyncio.create_task(
+        hass.services.async_call(
+            "camera",
+            "play_stream",
+            {"entity_id": SMALL, "media_player": "media_player.display"},
+            blocking=True,
+        )
+    )
+    await turn()
+    return playing
+
+
+async def turn() -> None:
+    """Let everything ready to run do so, without waiting for a player that waits."""
+    for _ in range(20):
+        await asyncio.sleep(0)
+
+
+async def read(stream: Stream, sequence: int, *, finished: bool = True) -> Segment:
+    """Read a segment and its first part, the only one if it's finished."""
+    segment = Segment(
+        sequence, b"", 0, dt_util.utcnow(), list(stream.outputs().values())
+    )
+    await turn()
+    segment.async_add_part(Part(1, True, b""), 3.8 if finished else 0)
+    await turn()
+    return segment
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_play_waits_until_steady(
+    hass: HomeAssistant, small: KestrelSmallCamera, played: list[ServiceCall]
+) -> None:
+    """A display gets a cold stream once its third segment has a part, and a running one at once."""
+    playing = await play(hass)
+    assert workers() == 1
+    await read(small.stream, 0)
+    await read(small.stream, 1)
+    third = Segment(2, b"", 0, dt_util.utcnow(), list(small.stream.outputs().values()))
+    await turn()
+    assert not playing.done()
+    assert not played
+
+    third.async_add_part(Part(1, True, b""), 0)
+    await playing
+    assert len(played) == 1
+
+    await (await play(hass))
+    assert len(played) == 2
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_play_waits_no_longer_than_its_limit(
+    hass: HomeAssistant, small: KestrelSmallCamera, played: list[ServiceCall]
+) -> None:
+    """A stream that's slow to start is played anyway, and keeps running."""
+    with patch("custom_components.kestrel.camera.LONGEST_WAIT", 0.05):
+        playing = await play(hass)
+        await read(small.stream, 0)
+        assert not playing.done()
+        await playing
+    assert len(played) == 1
+    assert workers() == 1
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_only_a_player_waits(
+    hass: HomeAssistant, small: KestrelSmallCamera, played: list[ServiceCall]
+) -> None:
+    """A recording would miss its start, a preload holds up others and a voice assistant gives up."""
+    async with asyncio.timeout(5):
+        with patch.object(Stream, "async_record", autospec=True) as record:
+            await hass.services.async_call(
+                "camera",
+                "record",
+                {"entity_id": SMALL, "filename": "front.mp4"},
+                blocking=True,
+            )
+        record.assert_awaited_once()
+        assert workers() == 0
+
+        settings = await get_dynamic_camera_stream_settings(hass, SMALL)
+        settings.preload_stream = True
+        hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+        await settle(hass)
+        assert workers() == 1
+        settings.preload_stream = False
+
+        assert await async_request_stream(hass, SMALL, "hls")
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+@pytest.mark.parametrize("prepared", [False, True])
+@pytest.mark.parametrize("gone", ["reload", "off", "server", "small stream", "caller"])
+async def test_play_stops_waiting(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    kestrel: MagicMock,
+    played: list[ServiceCall],
+    *,
+    gone: str,
+    prepared: bool,
+) -> None:
+    """The wait ends with the camera, its server or its caller, and leaves nothing running."""
+    if prepared:
+        await prepare(hass)
+    playing = await play(hass)
+    assert not playing.done()
+    assert workers() == 1
+
+    if gone == "caller":
+        playing.cancel()
+    elif gone == "reload":
+        await hass.config_entries.async_reload(config_entry.entry_id)
+    else:
+        if gone == "server":
+            kestrel.server.side_effect = KestrelConnectionError("gone")
+        else:
+            camera = replace(SMALL_CAMERA, enabled=False) if gone == "off" else CAMERA
+            kestrel.cameras.return_value = [camera, MOVER]
+        await config_entry.runtime_data.coordinator.async_refresh()
+    async with asyncio.timeout(5):
+        with pytest.raises(
+            asyncio.CancelledError if gone == "caller" else HomeAssistantError
+        ):
+            await playing
+    await settle(hass)
+    assert not played
+    # One made ready is for whoever asks next
+    assert workers() == (1 if prepared and gone == "caller" else 0)
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_play_while_others_stop(
+    hass: HomeAssistant, small: KestrelSmallCamera, played: list[ServiceCall]
+) -> None:
+    """A display still waiting keeps the stream when another gives up and when its ready time ends."""
+    await prepare(hass)
+    playing, leaving = await play(hass), await play(hass)
+    leaving.cancel()
+    await turn()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await turn()
+    assert small._ready is None
+    assert workers() == 1
+
+    await read(small.stream, 0)
+    await read(small.stream, 1)
+    await read(small.stream, 2, finished=False)
+    await playing
+    assert len(played) == 1
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "homeassistant.components.camera.helper.async_stream_endpoint_url",
+        "homeassistant.components.stream.core.StreamOutput.get_segments",
+    ],
+)
+async def test_play_without_waiting(
+    hass: HomeAssistant,
+    small: KestrelSmallCamera,
+    played: list[ServiceCall],
+    caplog: pytest.LogCaptureFixture,
+    missing: str,
+) -> None:
+    """A Home Assistant with no way to tell when to play says so once, and plays at once."""
+    with patch(missing, new=None):
+        async with asyncio.timeout(5):
+            await (await play(hass))
+            await (await play(hass))
+    assert len(played) == 2
+    assert workers() == 1
+    assert caplog.text.count("Can't tell when") == 1
 
 
 async def test_ptz_move(

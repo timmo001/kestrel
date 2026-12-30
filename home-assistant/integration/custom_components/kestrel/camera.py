@@ -10,7 +10,7 @@ it on, for smart displays that can't decode the main one.
 import asyncio
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Any, override
+from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.camera import (
     Camera as CameraEntity,
@@ -19,6 +19,8 @@ from homeassistant.components.camera import (
     WebRTCCandidate,
     WebRTCError,
     WebRTCSendMessage,
+    async_request_stream,
+    helper as camera_helper,
 )
 from homeassistant.components.camera.prefs import DynamicStreamSettings
 from homeassistant.components.stream import HLS_PROVIDER, Stream
@@ -26,6 +28,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.frame import get_current_frame
 from kestrelconnector import (
     Camera,
     CameraView,
@@ -40,6 +43,9 @@ from .const import DOMAIN, LOGGER
 from .coordinator import KestrelCoordinator
 from .entity import KestrelCameraEntity, add_per_camera
 
+if TYPE_CHECKING:
+    from homeassistant.components.stream.core import StreamOutput
+
 PARALLEL_UPDATES = 0
 
 MOVE_EVERY = 0.5
@@ -49,6 +55,9 @@ SHORTEST_SEGMENT = 3.4
 """The least a segment of a small stream lasts, in seconds, so each key frame starts one.
 
 A Cast display starts three segments behind, however long they are."""
+
+LONGEST_WAIT = 30
+"""The most a player waits for a small stream that's just starting, in seconds."""
 
 VIEW_NAMES = {"Main": "main", "Telephoto": "telephoto", "Wide": "wide"}
 """The translation keys of the view names the server gives; any other keeps the server's name."""
@@ -295,6 +304,36 @@ class ReadyStream:
     cancel_end: CALLBACK_TYPE
 
 
+def _player_can_wait() -> bool:
+    """Whether a player that can wait for an address is what's asking for the stream.
+
+    Home Assistant asks a camera for its stream the same way for a player, a
+    recording, a still and a preload, so only the calling function tells them
+    apart. Whatever goes through `async_request_stream` gives up sooner: Google
+    Assistant after 2 seconds, Alexa after 8.
+    """
+    caller = get_current_frame(2)
+    return (
+        caller.f_code is camera_helper.async_stream_endpoint_url.__code__
+        and caller.f_back is not None
+        and caller.f_back.f_code is not async_request_stream.__code__
+    )
+
+
+def _plays_steadily(output: StreamOutput) -> bool:
+    """Whether two segments are finished and the third has its first part.
+
+    A Cast display decides how far behind to play from the first list it reads,
+    and with less in it keeps stopping to wait for more.
+    """
+    finished = sum(segment.complete for segment in output.get_segments())
+    last = output.last_segment
+    # Until the third has a part it isn't in the list
+    return finished > 2 or (
+        finished == 2 and last is not None and not last.complete and bool(last.parts)
+    )
+
+
 class KestrelSmallCamera(KestrelCamera):
     """A picture's small stream, for a player that can't decode the main one."""
 
@@ -307,9 +346,87 @@ class KestrelSmallCamera(KestrelCamera):
         super().__init__(coordinator, camera, view)
         self._attr_unique_id = f"{self._attr_unique_id}_small_stream"
         self._ready: ReadyStream | None = None
+        self._can_wait = True
+        self._waiting: list[StreamOutput] = []
+        """What each waiting player waits on. One taken off by anything else stops waiting."""
 
     @override
     async def async_create_stream(self) -> Stream | None:
+        """Cut the stream at every key frame, and give it to a player once it plays steadily."""
+        try:
+            wait = self._can_wait and _player_can_wait()
+        except AttributeError as error:
+            wait = False
+            self._cannot_wait(error)
+        stream = await self._create_stream()
+        if wait and stream is not None and self.available and self.streams is not None:
+            try:
+                await self._wait_until_steady(stream)
+            except (AttributeError, TypeError) as error:
+                self._cannot_wait(error)
+        return stream
+
+    def _cannot_wait(self, error: Exception) -> None:
+        """Say once that Home Assistant has changed, and give every address at once from now on."""
+        self._can_wait = False
+        LOGGER.warning(
+            "Can't tell when %s is ready to play, so displays may stutter at first: %s",
+            self.entity_id,
+            error,
+        )
+
+    async def _wait_until_steady(self, stream: Stream) -> None:
+        """Start the stream and wait until it plays steadily, or `LONGEST_WAIT` at most."""
+        output = stream.add_provider(HLS_PROVIDER)
+        if _plays_steadily(output):
+            return
+        self._waiting.append(output)
+        ended = False
+        try:
+            async with asyncio.timeout(LONGEST_WAIT):
+                await stream.start()
+                while output in self._waiting and not _plays_steadily(output):
+                    await output.part_recv()
+        except TimeoutError:
+            LOGGER.debug("%s is slow to start, playing it anyway", self.entity_id)
+        except asyncio.CancelledError:
+            ended = True
+            raise
+        finally:
+            if output in self._waiting:
+                self._waiting.remove(output)
+            else:
+                ended = True
+            if ended:
+                # A task of its own, as the caller may be cancelled
+                self.hass.async_create_task(
+                    self._end_unused(stream), f"{DOMAIN} end {self.entity_id}"
+                )
+        if ended:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="stream_ended"
+            )
+
+    @callback
+    def _stop_waiting(self) -> None:
+        """End every player's wait, with no address."""
+        waiting, self._waiting = self._waiting, []
+        for output in waiting:
+            output.part_put()
+
+    async def _end_unused(self, stream: Stream) -> None:
+        """Stop a stream started for a player that never got its address, unless it's in use."""
+        if (
+            self.stream is stream
+            and self._ready is None
+            and not self._waiting
+            and not stream.dynamic_stream_settings.preload_stream
+            and stream.access_token is None
+            and not stream.outputs().keys() - {HLS_PROVIDER}
+        ):
+            await self._stop_stream(stream)
+
+    async def _create_stream(self) -> Stream | None:
         """Cut the stream at every key frame, and give a display time to fetch one kept ready."""
         new = self.stream is None
         stream = await super().async_create_stream()
@@ -392,12 +509,13 @@ class KestrelSmallCamera(KestrelCamera):
     @callback
     @override
     def _handle_coordinator_update(self) -> None:
-        """Stop a stream kept ready once the camera is off or can't be reached."""
+        """Stop a stream kept ready or waited for once the camera is off or can't be reached."""
         super()._handle_coordinator_update()
-        if self._ready is None:
-            return
         off = self.camera is not None and not self.is_on
-        if off or not self.available or self.streams is None:
+        if not off and self.available and self.streams is not None:
+            return
+        self._stop_waiting()
+        if self._ready is not None:
             self.hass.async_create_task(
                 self._end_ready(
                     watched=off and not self._ready.settings.preload_stream
@@ -407,7 +525,8 @@ class KestrelSmallCamera(KestrelCamera):
 
     @override
     async def async_will_remove_from_hass(self) -> None:
-        """Stop a stream kept ready."""
+        """Stop a stream kept ready or waited for."""
+        self._stop_waiting()
         await self._end_ready(watched=True)
         await super().async_will_remove_from_hass()
 
@@ -421,6 +540,7 @@ class KestrelSmallCamera(KestrelCamera):
         # Only a player has an access token, and only a recording another output
         if not watched and (
             ready.settings.preload_stream
+            or self._waiting
             or stream.access_token is not None
             or stream.outputs().keys() - {HLS_PROVIDER}
         ):
@@ -429,14 +549,18 @@ class KestrelSmallCamera(KestrelCamera):
             stream.add_provider(HLS_PROVIDER).idle_timer.start()
             return
 
+        stream.dynamic_stream_settings.preload_stream = False
+        await self._stop_stream(stream)
+        stream.dynamic_stream_settings = ready.settings
+
+    async def _stop_stream(self, stream: Stream) -> None:
+        """Stop a stream, whoever is playing it."""
         # Off the camera first, so nobody asking meanwhile starts it again, and
         # back after, as Home Assistant keeps every stream it has ever made
         self.stream = None
-        stream.dynamic_stream_settings.preload_stream = False
         for output in stream.outputs().values():
             await stream.remove_provider(output)
         await stream.stop()
-        stream.dynamic_stream_settings = ready.settings
         if self.stream is None:
             self.stream = stream
 

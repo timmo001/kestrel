@@ -321,6 +321,9 @@
     "server_too_old": {
       "message": "{name} runs Kestrel {version}, and the integration needs {needed} or later."
     },
+    "stream_ended": {
+      "message": "This camera was turned off or can't be reached any more, so it can't be played."
+    },
     "unknown_media": {
       "message": "Unknown recording: {identifier}"
     }
