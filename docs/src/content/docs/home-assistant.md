@@ -168,7 +168,16 @@ with a server too old to offer one.
 #### Open it faster
 
 Nothing reads the small stream until a display asks for it, so the display
-waits while it starts. The **Prepare small stream** action,
+waits while it starts. Kestrel gives the display the stream once there's enough
+of it to play without stopping, so the picture comes about 15 to 20 seconds
+after `camera.play_stream`, or a few seconds after when it's already running. If
+the stream is slow to start, the display gets it after 30 seconds anyway and may
+stutter at first. The action finishes once the display has the stream, and fails
+if the camera is turned off or Kestrel can't be reached meanwhile. Google
+Assistant and Alexa give up sooner than that, so when they or the Home Assistant
+phone app ask, they get the stream at once and it may stutter at first.
+
+The **Prepare small stream** action,
 `kestrel.prepare_stream`, starts it early, such as when a sensor sees someone
 walk up to the door. Call it about 20 seconds or more before the display asks,
 and the video is there to open at once.
