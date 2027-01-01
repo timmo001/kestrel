@@ -26,12 +26,14 @@ export interface AlertRegistration {
   }) => Promise<ReadonlyArray<ShownAlert>>;
 }
 
-/** Whether an alert has passed its `data.expires`. */
-const expired = ({ data }: Pick<ShownAlert, "data">) =>
-  Number(decodePushPayload(JSON.stringify(data))?.data?.["expires"]) <=
-  Date.now();
+export const shownAlerts = (
+  registration: AlertRegistration,
+  now: () => number = Date.now,
+) => {
+  /** Whether an alert has passed its `data.expires`. */
+  const expired = ({ data }: Pick<ShownAlert, "data">) =>
+    Number(decodePushPayload(JSON.stringify(data))?.data?.["expires"]) <= now();
 
-export const shownAlerts = (registration: AlertRegistration) => {
   const showing = new Set<Promise<void>>();
 
   let reading: Promise<void> | undefined;
