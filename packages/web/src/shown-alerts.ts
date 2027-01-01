@@ -35,6 +35,8 @@ export const shownAlerts = (registration: AlertRegistration) => {
   const showing = new Set<Promise<void>>();
 
   let reading: Promise<void> | undefined;
+
+  /** The tag of the last alert to arrive, which may not be the last shown. */
   let latest = "";
 
   /**
@@ -45,8 +47,6 @@ export const shownAlerts = (registration: AlertRegistration) => {
    */
   const show = (title: string, options?: PushNotificationOptions) => {
     const again = options?.image?.startsWith("data:") === true;
-
-    if (!again) latest = options?.tag ?? "";
 
     const shown = (reading ?? Promise.resolve())
       .then(() =>
@@ -100,17 +100,21 @@ export const shownAlerts = (registration: AlertRegistration) => {
     read((shown) => shown, filter);
 
   /**
-   * Closes the alerts whose `data.expires` has passed, but for the last of
-   * those it waited for: it has only just arrived, and a push that shows
-   * nothing costs the site its push in some browsers. A browser can't time a
-   * notification out itself.
+   * Closes the alerts whose `data.expires` has passed, but for the last to
+   * arrive if it waited for one: it has only just arrived, and a push that
+   * shows nothing costs the site its push in some browsers. A browser can't
+   * time a notification out itself. A push gives the tag of the alert that
+   * came with it, as `servePush` may hold one back and show a later one first.
    */
-  const closeExpired = () =>
-    read((shown, arrived) => {
+  const closeExpired = (arrived?: string) => {
+    if (arrived !== undefined) latest = arrived;
+
+    return read((shown, kept) => {
       for (const notification of shown)
-        if (notification.tag !== arrived && expired(notification))
+        if (notification.tag !== kept && expired(notification))
           notification.close();
     }).catch(() => undefined);
+  };
 
   return { show, getNotifications, closeExpired };
 };

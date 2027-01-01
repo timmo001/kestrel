@@ -71,7 +71,7 @@ const browser = () => {
         tag,
         image === undefined ? { tag, data } : { tag, data, image },
       ),
-      alerts.closeExpired(),
+      alerts.closeExpired(tag),
     ]);
   };
 

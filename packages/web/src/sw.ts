@@ -98,7 +98,15 @@ servePush(
 
 // Added after `servePush`'s listener, so the push's own alert is on its way
 self.addEventListener("push", (event) => {
-  event.waitUntil(alerts.closeExpired());
+  const payload = decodePushPayload(event.data?.text() ?? "");
+
+  // The tag `servePush` shows it with. A push that only closes has none
+  const arrived =
+    payload === undefined || payload.ongoing?.cancel === true
+      ? undefined
+      : (payload.ongoing?.id ?? payload.tag ?? "");
+
+  event.waitUntil(alerts.closeExpired(arrived));
 });
 
 // One page plays the sound, so two open tabs don't play it twice: the one
