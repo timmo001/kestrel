@@ -12,8 +12,7 @@ bun = "1.5.0"
 "github:AlexxIT/go2rtc" = "1.11.0"
 # The linters the shared hk pre-push hook runs.
 uv = "0.14.0"
-# yamllint's PyYAML has no wheels for Python 3.15 yet, which mise lock needs.
-python = "3.14.11"
+python = "3.15.3"
 "pipx:yamllint" = "1.38.0"
 "npm:markdownlint-cli2" = "0.25.0"
 actionlint = "1.7.12"
@@ -174,13 +173,14 @@ run = [
 
 # The Python library the Home Assistant integration talks to the server
 # with, published to PyPI as kestrel-connector with each release. Its
-# Python and aiohttp follow Home Assistant's.
+# Python and aiohttp follow Home Assistant's, so uv finds or downloads that
+# Python rather than using the one above.
 [tasks."install:connector"]
 description = "Install the Python connector and its test requirements into connector/python/.venv"
 dir = "connector/python"
 sources = ["pyproject.toml", "requirements_test.txt"]
 run = [
-  "uv venv --allow-existing",
+  "uv venv --python 3.14 --allow-existing",
   "uv pip install --requirement requirements_test.txt --editable .",
 ]
 
@@ -213,12 +213,13 @@ dir = "connector/python"
 run = "uv run --no-sync pytest"
 
 # The Home Assistant integration, published to timmo001/ha-integration-kestrel
-# with each release. Its tests run against the connector here.
+# with each release. Its tests run against the connector here, on the same
+# Python.
 [tasks."install:integration"]
 description = "Install the Home Assistant integration's test dependencies into home-assistant/integration/.venv"
 dir = "home-assistant/integration"
 sources = ["pyproject.toml", "uv.lock", "../../connector/python/pyproject.toml"]
-run = "uv sync --frozen"
+run = "uv sync --frozen --python 3.14"
 
 [tasks."format:integration"]
 description = "Fix lint findings and format the Home Assistant integration with Ruff"
