@@ -20,7 +20,7 @@
     "@effect/platform-bun": "4.2.3",
     "@effect/platform-node-shared": "4.2.3",
     "@timmo001/groundwork-pwa": "0.128.0",
-    "@timmo001/groundwork-tokens": "0.120.0",
+    "@timmo001/groundwork-tokens": "0.128.0",
     "@timmo001/kestrel-core": "workspace:*",
     "@timmo001/kestrel-detect": "workspace:*",
     "@timmo001/kestrel-format-mp4": "workspace:*",
